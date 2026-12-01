@@ -132,7 +132,6 @@ export class FieldExpressionExtension implements FormlyExtension {
 
         checkLocked = true;
         try {
-          // ponytail: initial-tree budget; add an override if valid dynamic forms need more passes.
           const maxPasses = Math.max(100, 2 * this.countFields(field));
           const options = field.options;
           // Rebuilds preserve supplied values, but defaults may need clearing after visibility changes.

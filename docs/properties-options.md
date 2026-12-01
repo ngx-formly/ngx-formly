@@ -316,7 +316,3 @@ A plain `SignalFormControl` rejects the imperative Reactive Forms API with `NG01
 - An array or object mutated in place and set again does not notify signals that read `fieldTree().value()`. Set a new reference instead.
 - `emitEvent: false` on `disable()`, `enable()`, `reset()`, `setErrors()`, `setValue()` and `updateValueAndValidity()` silences `statusChanges` and the parent's events, unless an earlier call in the same change detection changed the status without it, or the call runs in a `valueChanges` subscriber of the control. `setValue()` also silences `valueChanges`. The `events` stream still emits when the effects run. `onlySelf: true` keeps value and status updates local to the control.
 - An error routed to a child with `errorPath` is dropped when that child revalidates on its own, until the group validator runs again.
-
-#### UI adapters
-
-The unit tests of every UI adapter were run with the option enabled. Bootstrap, Material, Ionic, Kendo, NG-ZORRO, PrimeNG and NativeScript pass.

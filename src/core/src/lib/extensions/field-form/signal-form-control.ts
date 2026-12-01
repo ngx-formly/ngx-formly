@@ -142,7 +142,6 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
     // The dirty and touched effects of SignalFormControl emit their event, then call markAsPristine() or
     // markAsUntouched() on `parent`, which also resets every sibling. That `parent` read returns null and the
     // ancestors are recomputed instead, as a FormControl does.
-    // ponytail: relies on that order in @angular/forms 22.2-22.3; the sibling specs fail if it changes.
     const base = this as unknown as { emitControlEvent(event: ControlEvent): void };
     const emitControlEvent = base.emitControlEvent.bind(this);
     base.emitControlEvent = (event: ControlEvent) => {
