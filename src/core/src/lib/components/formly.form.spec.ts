@@ -379,6 +379,24 @@ describe('FormlyForm Component', () => {
       expect(modelChange).toHaveBeenCalledWith({ name: 'bar' });
     });
 
+    it.each([
+      [false, true],
+      [true, false],
+    ])('should update fieldTree().required() from %s to %s when the fields input is replaced', (from, to) => {
+      const { form, setInputs } = renderComponent(
+        { model: { name: '' }, fields: [{ key: 'name', type: 'input', props: { required: from } }] },
+        signalForms,
+      );
+      const name = form.get('name') as SignalFormControl<string>;
+      expect(name.fieldTree().required()).toBe(from);
+
+      setInputs({ fields: [{ key: 'name', type: 'input', props: { required: to } }] });
+
+      expect(form.get('name')).toBe(name);
+      expect(name.hasError('required')).toBe(to);
+      expect(name.fieldTree().required()).toBe(to);
+    });
+
     it('should rebuild with a new SignalFormControl value when the host replaces the model', () => {
       const model = signal<any>({ name: 'foo' });
       const { form, detectChanges } = renderComponent({ model, fields: [{ key: 'name', type: 'input' }] }, signalForms);
