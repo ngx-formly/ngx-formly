@@ -11,7 +11,6 @@ import externalLibrariesMd from '../../../../docs/external-libraries.md?raw' wit
 import faqMd from '../../../../docs/faq.md?raw' with { loader: 'text' };
 import mcpMd from '../../../../docs/mcp.md?raw' with { loader: 'text' };
 import webMcpMd from '../../../../docs/web-mcp.md?raw' with { loader: 'text' };
-import migrationV12Md from '../../../../UPGRADE-12.0.md?raw' with { loader: 'text' };
 import migrationV11Md from '../../../../UPGRADE-11.0.md?raw' with { loader: 'text' };
 import migrationV10Md from '../../../../UPGRADE-10.0.md?raw' with { loader: 'text' };
 import migrationV9Md from '../../../../UPGRADE-9.0.md?raw' with { loader: 'text' };
@@ -35,7 +34,6 @@ export const GUIDE_CONTENTS: Record<string, string> = {
   faq: faqMd,
   mcp: mcpMd,
   'web-mcp': webMcpMd,
-  v12: migrationV12Md,
   v11: migrationV11Md,
   v10: migrationV10Md,
   v9: migrationV9Md,
