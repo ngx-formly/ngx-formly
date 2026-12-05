@@ -1,6 +1,10 @@
-import { FormArray, FormControl, FormGroup } from '@angular/forms';
+import { Injector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
+import { SignalFormControl } from '@angular/forms/signals/compat';
 import { FormlyFieldConfig } from '@ngx-formly/core';
-import { registerControl, unregisterControl } from './utils';
+import { clearControl, registerControl, unregisterControl } from './utils';
+import { FormlySignalFormControl } from './signal-form-control';
 
 describe('registerControl', () => {
   it('FormArray', () => {
@@ -80,6 +84,23 @@ describe('registerControl', () => {
     field.formControl.enable();
     expect(field.props.disabled).toBe(false);
   });
+
+  it.each([false, true])(
+    'should stop syncing "props.disabled" from a detached control with signalForms=%s',
+    (signalForms) => {
+      const field: FormlyFieldConfig = { key: 'test', props: { disabled: false }, parent: {} };
+      const control = signalForms
+        ? new FormlySignalFormControl('', false, () => {}, TestBed.inject(Injector))
+        : new FormControl('');
+      registerControl(field, control);
+
+      field.formControl = null;
+      control.disable();
+      TestBed.tick();
+
+      expect(field.props.disabled).toBe(false);
+    },
+  );
 
   it('should replace existing control with the field one', () => {
     const field = {
@@ -202,5 +223,32 @@ describe('unregisterControl', () => {
     unregisterControl(field);
     expect(parent.get('test.0')).toBeNull();
     expect(field.formControl.parent).toBeNull();
+  });
+});
+
+describe('clearControl', () => {
+  it('should clear child validation silently and preserve errors set on the parent', () => {
+    const name = new FormControl('', Validators.required);
+    const form = new FormGroup({ name });
+    form.setErrors({ server: true });
+    const onEvent = vi.fn();
+    form.events.subscribe(onEvent);
+    name.events.subscribe(onEvent);
+
+    clearControl(form);
+
+    expect(name.errors).toBeNull();
+    expect(form.errors).toEqual({ server: true });
+    expect(onEvent).not.toHaveBeenCalled();
+  });
+
+  it('should not call the imperative validator setters on a SignalFormControl', () => {
+    const name = TestBed.runInInjectionContext(() => new SignalFormControl(''));
+    const form = new FormGroup({ name, age: new FormControl(25, Validators.required) });
+
+    // Would throw NG01920 if setValidators/setAsyncValidators were called on `name`.
+    clearControl(form as any);
+
+    expect(form.get('age').validator).toBeNull();
   });
 });
