@@ -6,13 +6,19 @@ import {
   Validators,
   ValidatorFn,
   AsyncValidatorFn,
-  FormControl,
   AbstractControl,
 } from '@angular/forms';
 import { signal } from '@angular/core';
 import { metadata, REQUIRED } from '@angular/forms/signals';
 import { getFieldValue, defineHiddenProp, hasKey, getKeyPath, observe } from '../../utils';
-import { registerControl, findControl, updateValidity, isSignalFormControl, acceptsImperativeApi } from './utils';
+import {
+  registerControl,
+  findControl,
+  updateValidity,
+  isSignalFormControl,
+  acceptsImperativeApi,
+  isLeafControl,
+} from './utils';
 import { FormlySignalFormControl } from './signal-form-control';
 import { of } from 'rxjs';
 
@@ -81,7 +87,7 @@ export class FieldFormExtension implements FormlyExtension {
           { ...controlOptions, initialValueIsDefault: true },
         );
       }
-    } else if (control instanceof FormControl || control instanceof FormlySignalFormControl) {
+    } else if (isLeafControl(control)) {
       const value = hasKey(field) ? getFieldValue(field) : field.defaultValue;
       (control as { defaultValue: unknown }).defaultValue = value;
     }
@@ -121,7 +127,7 @@ export class FieldFormExtension implements FormlyExtension {
     if (hasKey(field) || !field.parent || (!hasKey(field) && !field.fieldGroup)) {
       const { formControl: c } = field;
       if (c) {
-        if (hasKey(field) && (c instanceof FormControl || c instanceof FormlySignalFormControl)) {
+        if (hasKey(field) && isLeafControl(c)) {
           if (disabled && c.enabled) {
             c.disable({ emitEvent: false, onlySelf: true });
             markForCheck = true;

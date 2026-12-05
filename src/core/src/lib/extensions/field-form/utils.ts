@@ -14,6 +14,10 @@ export function acceptsImperativeApi(control: AbstractControl | null | undefined
   return !isSignalFormControl(control) || control instanceof FormlySignalFormControl;
 }
 
+export function isLeafControl(control: unknown): control is FormControl | FormlySignalFormControl {
+  return control instanceof FormControl || control instanceof FormlySignalFormControl;
+}
+
 export function canSetDisabledState(field: FormlyFieldConfigCache): boolean {
   return !!field.formControl && field.cascadeDisabled !== false && acceptsImperativeApi(field.formControl);
 }
@@ -170,12 +174,12 @@ export function registerControl(
         }
       });
       observe<AbstractControl>(field, ['formControl'], ({ previousValue, currentValue }) => {
-        if (previousValue instanceof FormControl) {
+        if (isLeafControl(previousValue)) {
           (
             previousValue as FormControl & { _unregisterOnDisabledChange(fn: (disabled: boolean) => void): void }
           )._unregisterOnDisabledChange(disabledObserver.setValue);
         }
-        if (currentValue instanceof FormControl || currentValue instanceof FormlySignalFormControl) {
+        if (isLeafControl(currentValue)) {
           currentValue.registerOnDisabledChange(disabledObserver.setValue);
         }
       });

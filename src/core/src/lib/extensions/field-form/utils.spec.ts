@@ -1,8 +1,10 @@
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { SignalFormControl } from '@angular/forms/signals/compat';
 import { FormlyFieldConfig } from '@ngx-formly/core';
 import { clearControl, registerControl, unregisterControl } from './utils';
+import { FormlySignalFormControl } from './signal-form-control';
 
 describe('registerControl', () => {
   it('FormArray', () => {
@@ -82,6 +84,23 @@ describe('registerControl', () => {
     field.formControl.enable();
     expect(field.props.disabled).toBe(false);
   });
+
+  it.each([false, true])(
+    'should stop syncing "props.disabled" from a detached control with signalForms=%s',
+    (signalForms) => {
+      const field: FormlyFieldConfig = { key: 'test', props: { disabled: false }, parent: {} };
+      const control = signalForms
+        ? new FormlySignalFormControl('', false, () => {}, TestBed.inject(Injector))
+        : new FormControl('');
+      registerControl(field, control);
+
+      field.formControl = null;
+      control.disable();
+      TestBed.tick();
+
+      expect(field.props.disabled).toBe(false);
+    },
+  );
 
   it('should replace existing control with the field one', () => {
     const field = {

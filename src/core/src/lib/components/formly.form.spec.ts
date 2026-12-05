@@ -504,6 +504,36 @@ describe('FormlyForm Component', () => {
       expect(query('formly-validation-message')).not.toBeNull();
     });
 
+    it('should update the error message when the errors change but the status stays invalid', () => {
+      const { form, query, detectChanges } = renderComponent(
+        {
+          model: { name: '' },
+          fields: [
+            {
+              key: 'name',
+              type: 'input',
+              props: { required: true, minLength: 3 },
+              validation: { messages: { required: 'Required', minLength: 'Too short' } },
+            },
+          ],
+        },
+        signalForms,
+      );
+      form.markAllAsTouched();
+      TestBed.tick();
+      detectChanges();
+      expect(query('formly-validation-message').nativeElement.textContent).toContain('Required');
+
+      const input = query<HTMLInputElement>('input').nativeElement;
+      input.value = 'a';
+      input.dispatchEvent(new Event('input'));
+      TestBed.tick();
+      detectChanges();
+
+      expect(form.get('name').errors).toEqual({ minLength: expect.anything() });
+      expect(query('formly-validation-message').nativeElement.textContent).toContain('Too short');
+    });
+
     it('should stop the SignalFormControl effects when the form is destroyed', () => {
       const { form, fixture } = renderComponent(
         { model: { name: 'foo' }, fields: [{ key: 'name', type: 'input' }] },

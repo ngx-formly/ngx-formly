@@ -55,6 +55,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
   // Last value that valueChanges emitted, or that a call with `emitEvent: false` asked not to emit.
   private handledValue: unknown;
   private readonly emitValue: (value: unknown) => void;
+  private readonly emitStatus: (status: FormControlStatus) => void;
   // Above 0 while valueChanges emits: subscriber calls belong to the change being emitted.
   private valueEmitDepth = 0;
   // Status the parent was already updated for by the call that changed it.
@@ -105,6 +106,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
     // that clears and sets an error on this control), so an unchanged status is not emitted.
     const statusChanges = this.statusChanges;
     const emit = statusChanges.emit.bind(statusChanges);
+    this.emitStatus = (status) => untracked(() => emit(status));
     statusChanges.emit = (status: FormControlStatus) => {
       const parentSynced = status === this.parentSyncedStatus;
       this.parentSyncedStatus = undefined;
@@ -115,7 +117,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
           // Status only, as FormControl.setErrors() does: the parent's own validators and errors are kept.
           (this.parent as unknown as ParentInternals | null)?._updateControlsErrors(true, this);
         }
-        emit(status);
+        this.emitStatus(status);
       }
     };
 
@@ -207,6 +209,15 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
     this.updateParent(opts);
   }
 
+  // The status effect only runs when the status changes; a FormControl emits it after every validation run.
+  private emitValidationRun(opts?: EventOptions): void {
+    if (opts?.emitEvent !== false) {
+      this.lastStatus = this.status;
+      this.statusEmitPending = false;
+      this.emitStatus(this.status);
+    }
+  }
+
   // The status effect emits this control's status unless `emitEvent: false`; the parent is updated here.
   private updateParent(opts?: EventOptions, sourceControl?: AbstractControl): void {
     this.trackStatusOptions(opts);
@@ -275,6 +286,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
       if (options?.emitEvent !== false) {
         this.emitValue(value);
       }
+      this.emitValidationRun(options);
       this.updateParent(options, this);
     });
   }
@@ -317,6 +329,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
 
   override setErrors(errors: ValidationErrors | null, opts?: { emitEvent?: boolean }): void {
     this.manualErrors.set(errors);
+    this.emitValidationRun(opts);
     this.trackStatusOptions(opts);
     // Same internal call as FormControl.setErrors(): recomputes the status of the ancestors only.
     (this.parent as unknown as ParentInternals | null)?._updateControlsErrors(opts?.emitEvent !== false, this);
@@ -325,6 +338,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
   override updateValueAndValidity(opts?: EventOptions): void {
     this.manualErrors.set(undefined);
     this.revalidate.update((count) => count + 1);
+    this.emitValidationRun(opts);
     this.updateParent(opts, this);
   }
 

@@ -668,13 +668,7 @@ describe('FormlySignalFormControl', () => {
         TestBed.tick();
 
         expect(control.parent.invalid).toBe(true);
-        expect(events).toEqual(
-          emitEvent === false
-            ? []
-            : signalForms
-              ? ['parent:INVALID', 'control:INVALID']
-              : ['control:INVALID', 'parent:INVALID'],
-        );
+        expect(events).toEqual(emitEvent === false ? [] : ['control:INVALID', 'parent:INVALID']);
       });
 
       // Signal form controls emit once per tick: the last emitted status must still match the current one.
