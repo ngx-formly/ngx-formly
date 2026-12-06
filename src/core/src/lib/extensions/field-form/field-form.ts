@@ -8,9 +8,8 @@ import {
   AsyncValidatorFn,
   AbstractControl,
 } from '@angular/forms';
-import { signal } from '@angular/core';
 import { metadata, REQUIRED } from '@angular/forms/signals';
-import { getFieldValue, defineHiddenProp, hasKey, getKeyPath, observe } from '../../utils';
+import { getFieldValue, defineHiddenProp, hasKey, getKeyPath } from '../../utils';
 import {
   registerControl,
   findControl,
@@ -21,10 +20,6 @@ import {
 } from './utils';
 import { FormlySignalFormControl } from './signal-form-control';
 import { of } from 'rxjs';
-
-// Formly reuses the control when the fields input is replaced, so `required()` must follow
-// whichever field currently owns it, not the one that created it.
-const requiredMetadata = new WeakMap<AbstractControl, (change: { currentValue: unknown }) => void>();
 
 export class FieldFormExtension implements FormlyExtension {
   private root: FormlyFieldConfigCache;
@@ -92,25 +87,23 @@ export class FieldFormExtension implements FormlyExtension {
       (control as { defaultValue: unknown }).defaultValue = value;
     }
 
-    const setRequired = requiredMetadata.get(control);
-    if (setRequired) {
-      observe(field, ['props', 'required'], setRequired);
-    }
-
     registerControl(field, control);
   }
 
   private createSignalFormControl(field: FormlyFieldConfigCache): AbstractControl {
-    // Validation runs through Formly's validators; this only exposes `required()` on the field tree.
-    const isRequired = signal(!!field.props.required);
-    const control = new FormlySignalFormControl(
+    // Validation runs through Formly's validators; this only exposes `required()` on the field tree,
+    // merged over the visible fields that share the control.
+    const control: FormlyFieldConfigCache['formControl'] = new FormlySignalFormControl(
       getFieldValue(field),
       !!field.props.disabled,
-      (p) => metadata(p, REQUIRED, () => isRequired()),
+      (p, validated) =>
+        metadata(p, REQUIRED, () => {
+          validated();
+          return !!control._fields?.some((f) => !f._hide && f.props?.required);
+        }),
       field.options._injector,
       field.modelOptions.updateOn,
     );
-    requiredMetadata.set(control, ({ currentValue }) => isRequired.set(!!currentValue));
 
     return control;
   }

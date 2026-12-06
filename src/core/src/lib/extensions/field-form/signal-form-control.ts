@@ -68,7 +68,8 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
   constructor(
     public defaultValue: unknown,
     isDisabled: boolean,
-    schema: SchemaFn<unknown>,
+    // `validated` is read by rules that must re-run on every validation run, as the validators do.
+    schema: (p: Parameters<SchemaFn<unknown>>[0], validated: () => void) => void,
     injector?: Injector,
     private readonly updateStrategy?: UpdateOn,
   ) {
@@ -92,7 +93,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
 
           return toSignalErrors(errors, control);
         });
-        schema(p);
+        schema(p, revalidate);
       },
       { injector },
     );

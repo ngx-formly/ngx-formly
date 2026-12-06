@@ -397,6 +397,37 @@ describe('FormlyForm Component', () => {
       expect(name.fieldTree().required()).toBe(to);
     });
 
+    it.each([
+      [true, false],
+      [false, true],
+    ])('should merge required() of fields sharing a key (%s, %s)', (first, second) => {
+      const fields: FormlyFieldConfig[] = [
+        { key: 'name', type: 'input', props: { required: first } },
+        { key: 'name', type: 'input', props: { required: second } },
+      ];
+      const { form, detectChanges } = renderComponent({ model: { name: '' }, fields }, signalForms);
+      const name = form.get('name') as SignalFormControl<string>;
+      expect(name.hasError('required')).toBe(true);
+      expect(name.fieldTree().required()).toBe(true);
+
+      const requiredField = first ? fields[0] : fields[1];
+      requiredField.props.required = false;
+      detectChanges();
+      expect(name.hasError('required')).toBe(false);
+      expect(name.fieldTree().required()).toBe(false);
+
+      requiredField.props.required = true;
+      requiredField.hide = true;
+      detectChanges();
+      expect(name.hasError('required')).toBe(false);
+      expect(name.fieldTree().required()).toBe(false);
+
+      requiredField.hide = false;
+      detectChanges();
+      expect(name.hasError('required')).toBe(true);
+      expect(name.fieldTree().required()).toBe(true);
+    });
+
     it('should rebuild with a new SignalFormControl value when the host replaces the model', () => {
       const model = signal<any>({ name: 'foo' });
       const { form, detectChanges } = renderComponent({ model, fields: [{ key: 'name', type: 'input' }] }, signalForms);
