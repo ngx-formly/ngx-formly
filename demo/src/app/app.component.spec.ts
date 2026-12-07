@@ -139,15 +139,20 @@ describe('Website navigation', () => {
     [archived, [`${latest} (latest)`, previous, `${archived} (current)`]],
   ] as const)('orders the version menu with %s selected and migration guides last', async (currentVersion, labels) => {
     const fixture = TestBed.createComponent(AppComponent);
-    const menu = structuredClone(fixture.componentInstance.menu);
-    const migrations = menu
-      .find((section) => section.path === '/guide')
-      .items.find((item) => item.path === '/guide/migration');
-    const upcoming = `/guide/migration/v${major + 1}`;
-    if (!migrations.items.some((guide) => guide.path === upcoming)) {
-      migrations.items.unshift({ path: upcoming, label: 'Upcoming release' });
-    }
-    fixture.componentInstance.menu = menu;
+    const releases = [`v${major + 1}`, latest, previous, third, archived];
+    fixture.componentInstance.menu = [
+      {
+        path: '/guide',
+        label: 'Guides',
+        items: [
+          {
+            path: '/guide/migration',
+            label: 'Migration guides',
+            items: releases.map((label) => ({ label, path: `/guide/migration/${label}` })),
+          },
+        ],
+      },
+    ];
     Object.defineProperty(fixture.componentInstance, 'currentVersion', { value: currentVersion });
     fixture.autoDetectChanges();
     await fixture.whenStable();
