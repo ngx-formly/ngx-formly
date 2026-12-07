@@ -5,10 +5,11 @@ import {
   FormlyFieldConfig,
   FormlyConfig,
   FormlyValidationMessage,
+  FormlyValidationMessagesPipe,
   LegacyFormlyValidationMessage,
 } from '../core';
 import { defer, of, Subject } from 'rxjs';
-import { delayWhen } from 'rxjs/operators';
+import { delay, delayWhen } from 'rxjs/operators';
 import { DebugElement } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
@@ -102,7 +103,7 @@ describe('FormlyValidationMessage Component', () => {
     },
   );
 
-  it.each([false, true])('uses the latest label for a pending message with showAllErrors=%s', (showAllErrors) => {
+  it.each([false, true])('uses the latest label inline and in the summary with showAllErrors=%s', (showAllErrors) => {
     const response = new Subject<void>();
     let label = 'Title';
     const config: FormlyFieldConfig = {
@@ -114,6 +115,10 @@ describe('FormlyValidationMessage Component', () => {
     const message = defer(() => of(`${config.props.label} is required.`).pipe(delayWhen(() => response)));
     config.validation.messages = { required: () => message };
     const { query, detectChanges } = renderComponent(config);
+    const summary = vi.fn();
+    const subscription = new FormlyValidationMessagesPipe(TestBed.inject(FormlyConfig))
+      .transform(config)
+      .subscribe(summary);
 
     label = 'City';
     config.options.checkExpressions(config);
@@ -121,7 +126,40 @@ describe('FormlyValidationMessage Component', () => {
     response.next();
     detectChanges();
     expect(validationMessageContent(query)).toBe('City is required.');
+    expect(summary).toHaveBeenLastCalledWith([{ field: config, error: 'required', message: 'City is required.' }]);
+    subscription.unsubscribe();
   });
+
+  it.each([false, true])(
+    'keeps an unrelated pending translation inline and in the summary with showAllErrors=%s',
+    (showAllErrors) => {
+      vi.useFakeTimers();
+      const translate = vi.fn(() => of('Required').pipe(delay(30)));
+      const message = defer(translate);
+      let description = '';
+      const { field, query, detectChanges } = renderComponent({
+        key: 'name',
+        props: { required: true },
+        expressions: { 'props.description': () => description },
+        validation: { showAllErrors, messages: { required: () => message } },
+      });
+      const summary = vi.fn();
+      const subscription = new FormlyValidationMessagesPipe(TestBed.inject(FormlyConfig))
+        .transform(field)
+        .subscribe(summary);
+      translate.mockClear();
+      for (let step = 1; step <= 3; step++) {
+        description = String(step);
+        field.options.checkExpressions(field);
+        vi.advanceTimersByTime(10);
+      }
+      detectChanges();
+      expect(validationMessageContent(query)).toBe('Required');
+      expect(summary).toHaveBeenLastCalledWith([{ field, error: 'required', message: 'Required' }]);
+      expect(translate).not.toHaveBeenCalled();
+      subscription.unsubscribe();
+    },
+  );
 
   it.each(['minLength', 'maxLength'])('keeps custom error messages separate from the built-in %s error', (name) => {
     const { field, query, detectChanges } = renderComponent({

@@ -3,7 +3,7 @@ import { AbstractControl } from '@angular/forms';
 import { isObservable, Observable, of, Subscription } from 'rxjs';
 import { FormlyFieldConfig, FormlyFormOptionsCache, FormlyValueChangeEvent } from '../models';
 import { FormlyConfig } from '../services/formly.config';
-import { getValidationMessage } from './validation-message';
+import { getValidationMessage, ValidationMessageContext } from './validation-message';
 import { defineHiddenProp } from '../utils';
 
 export interface FormlyValidationMessageEntry {
@@ -37,6 +37,7 @@ export class FormlyValidationMessagesPipe implements PipeTransform {
           {
             control: AbstractControl;
             message: string | Observable<string>;
+            context?: ValidationMessageContext;
             entry: FormlyValidationMessageEntry;
             subscription: Subscription;
           }
@@ -169,7 +170,7 @@ export class FormlyValidationMessagesPipe implements PipeTransform {
 
             const previous = fieldMessages.get(error);
             // Re-evaluate field context, but retain unchanged streams and their latest translations.
-            if (previous?.message === message) {
+            if (previous?.message === message && (!previous?.context || previous.context.isCurrent())) {
               return;
             }
             previous?.subscription.unsubscribe();
@@ -181,12 +182,13 @@ export class FormlyValidationMessagesPipe implements PipeTransform {
             const state = {
               control: field.formControl,
               message,
+              context: isObservable(message) ? new ValidationMessageContext(field) : undefined,
               entry: null as FormlyValidationMessageEntry,
               subscription: new Subscription(),
             };
             fieldMessages.set(error, state);
             state.subscription.add(
-              (isObservable(message) ? message : of(message)).subscribe({
+              (isObservable(message) ? state.context.observe(message) : of(message)).subscribe({
                 next: (message) => {
                   state.entry = { field, error, message };
                   emit();

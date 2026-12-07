@@ -270,6 +270,27 @@ export function defineHiddenProp(field: any, prop: string, defaultValue: any) {
 }
 
 type IObserveFn<T> = (change: { currentValue: T; previousValue?: T; firstChange: boolean }) => void;
+let observedReads: Map<() => unknown, unknown> | undefined;
+
+/** Record the Formly properties read synchronously by a contextual message. */
+export function withObservedReads<T>(reads: Map<() => unknown, unknown>, run: (stop: () => void) => T): T {
+  const previous = observedReads;
+  observedReads = reads;
+  const stop = () => {
+    if (observedReads === reads) observedReads = previous;
+  };
+  try {
+    return run(stop);
+  } finally {
+    stop();
+  }
+}
+
+export function recordObservedRead<T>(read: () => T, value: T): T {
+  observedReads?.set(read, value);
+  return value;
+}
+
 export interface IObserver<T> {
   setValue: (value: T, emitEvent?: boolean) => void;
   unsubscribe: () => void;
@@ -342,10 +363,11 @@ export function observe<T = any>(o: IObserveTarget<T>, paths: string[], setFn?: 
     setFn({ currentValue: state.value, firstChange: true });
     if (state.onChange.length >= 1 && isObject(target)) {
       const { enumerable } = Object.getOwnPropertyDescriptor(target, key) || { enumerable: true };
+      const read = () => target[key];
       Object.defineProperty(target, key, {
         enumerable,
         configurable: true,
-        get: () => state.value,
+        get: () => recordObservedRead(read, state.value),
         set: (currentValue) => {
           if (currentValue !== state.value) {
             const previousValue = state.value;
