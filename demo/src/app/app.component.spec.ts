@@ -43,7 +43,7 @@ describe('Website navigation', () => {
           { path: '', component: TestPageComponent },
           { path: 'guide', component: TestPageComponent },
           { path: 'guide/getting-started', component: TestPageComponent },
-          { path: 'guide/migration', pathMatch: 'full', redirectTo: 'guide/migration/v11' },
+          { path: 'guide/migration', pathMatch: 'full', redirectTo: 'guide/migration/v12' },
           { path: 'guide/migration/:id', component: TestPageComponent },
           { path: 'examples/introduction', component: TestPageComponent },
           { path: 'examples/form-options/reset-model', component: TestPageComponent },
@@ -149,7 +149,7 @@ describe('Website navigation', () => {
 
     items[3].click();
     await fixture.whenStable();
-    expect(TestBed.inject(Router).url).toBe('/guide/migration/v11');
+    expect(TestBed.inject(Router).url).toBe('/guide/migration/v12');
   });
 
   it.each([false, true])('cycles themes directly and remembers the selection (mobile: %s)', async (mobile) => {
@@ -279,7 +279,7 @@ describe('Website navigation', () => {
     const drawer: MatSidenav = fixture.debugElement.query(By.directive(MatSidenav)).componentInstance;
     await drawer.open();
     fixture.detectChanges();
-    expect(sidebar.querySelector('a[href="/guide/migration/v11"]')).toBeNull();
+    expect(sidebar.querySelector('a[href="/guide/migration/v12"]')).toBeNull();
 
     const entry = sidebar.querySelector<HTMLButtonElement>('[data-menu-label="Migration guides"]');
     entry.focus();
@@ -288,7 +288,7 @@ describe('Website navigation', () => {
     fixture.detectChanges();
     expect(router.url).toBe('/guide');
     expect(sidebar.querySelector('a[href="/guide/faq"]')).toBeNull();
-    expect(sidebar.querySelectorAll('.menu-children a')).toHaveLength(8);
+    expect(sidebar.querySelectorAll('.menu-children a')).toHaveLength(9);
     expect(sidebar.querySelector('[aria-current="page"]')).toBeNull();
     expect(drawer.opened).toBe(true);
 

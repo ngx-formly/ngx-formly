@@ -15,8 +15,6 @@ import {
 } from '../models';
 import { FieldWrapper } from '../templates/field.wrapper';
 
-declare const ngDevMode: unknown;
-
 function defaultShowValidation(field: FieldType) {
   return field.formControl?.touched || field.options.parentForm?.submitted || !!field.field.validation?.show;
 }
@@ -138,15 +136,6 @@ export class FormlyConfig {
       reverseDeepMerge(field, extendDefaults);
     }
 
-    if (field?.optionsTypes) {
-      field.optionsTypes.forEach((option) => {
-        const defaultOptions = this.getType(option).defaultOptions;
-        if (defaultOptions) {
-          reverseDeepMerge(field, defaultOptions);
-        }
-      });
-    }
-
     const componentRef = this.resolveFieldTypeRef(field);
     if (componentRef?.instance?.defaultOptions) {
       reverseDeepMerge(field, componentRef.instance.defaultOptions);
@@ -242,15 +231,6 @@ export class FormlyConfig {
 
   addValidatorMessage(name: string, message: ValidationMessageOption['message']) {
     this.messages[name] = message;
-    if (typeof ngDevMode === 'undefined' || ngDevMode) {
-      const deprecated: Record<string, string> = { minlength: 'minLength', maxlength: 'maxLength' };
-      if (deprecated[name]) {
-        console.warn(
-          `Formly deprecation: passing validation messages key '${name}' is deprecated since v6.0, use '${deprecated[name]}' instead.`,
-        );
-        this.messages[deprecated[name]] = message;
-      }
-    }
   }
 
   getValidatorMessage(name: string) {

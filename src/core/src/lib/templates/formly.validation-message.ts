@@ -27,7 +27,7 @@ export class FormlyValidationMessage implements OnChanges {
   constructor(private config: FormlyConfig) {}
 
   ngOnChanges() {
-    const EXPR_VALIDATORS = FORMLY_VALIDATORS.map((v) => `templateOptions.${v}`);
+    const EXPR_VALIDATORS = FORMLY_VALIDATORS.map((v) => `props.${v}`);
     const controlChanges = new Observable<FormlyFieldConfig['formControl']>((subscriber) => {
       const observer = observe<FormlyFieldConfig['formControl']>(this.field, ['formControl'], ({ currentValue }) =>
         subscriber.next(currentValue),

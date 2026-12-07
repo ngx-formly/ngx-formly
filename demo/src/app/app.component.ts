@@ -24,6 +24,8 @@ import { MatIcon } from '@angular/material/icon';
 import { MatSidenavContainer, MatSidenav, MatSidenavContent } from '@angular/material/sidenav';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 
+const packageMajor = Number(version.split('.')[0]);
+
 @Component({
   selector: 'formly-root',
   templateUrl: './app.component.html',
@@ -63,13 +65,14 @@ export class AppComponent implements OnInit, OnDestroy {
   menu = APP_MENU;
   readonly menuPath = signal<MenuItem[]>([]);
   readonly activeMenuPath = signal<MenuItem[]>([]);
-  readonly currentVersion = `v${version.split('.')[0]}`;
+  readonly currentVersion = `v${packageMajor}`;
   get versions(): string[] {
     const versions = this.menu
       .find((section) => section.path === '/guide')
       .items.find((item) => item.path === '/guide/migration')
-      .items.slice(0, 3)
-      .map(({ path }) => path.split('/').pop());
+      .items.map(({ path }) => path.split('/').pop())
+      .filter((release) => Number(release.slice(1)) <= packageMajor)
+      .slice(0, 3);
 
     return [versions[0], versions[1], versions.includes(this.currentVersion) ? versions[2] : this.currentVersion];
   }

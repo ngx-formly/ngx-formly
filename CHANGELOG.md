@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## Unreleased (v12)
+
+### Breaking changes
+
+* **core:** Replace `templateOptions`, `FormlyTemplateOptions`, and the inherited `to` getter with `props`, `FormlyFieldProps`, and `this.props`. Use `props` in select fields, JSON Schema widget overrides, and map callbacks.
+* **core:** Replace `expressionProperties` and `hideExpression` with `expressions` and `expressions.hide`. Callbacks receive the field. String expressions can read `field` directly. Formly no longer binds `this.field`.
+* **core:** Replace `optionsTypes` with presets or explicit defaults. Use `minLength` and `maxLength` for length props, built-in error keys, and local or global messages.
+* **nativescript:** Replace `FormlyNsTextareaFieldModule` with `FormlyNsTextAreaFieldModule`.
+
+See the [v12 upgrade guide](UPGRADE-12.0.md) for examples and default precedence.
+
 ## [11.4.0](https://github.com/ngx-formly/ngx-formly/compare/v11.3.0...v11.4.0) (2026-12-07)
 
 ### Features

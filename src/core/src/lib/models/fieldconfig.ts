@@ -60,22 +60,13 @@ export interface FormlyFieldConfig<Props = FormlyFieldProps & { [additionalPrope
    */
   props?: Props;
 
-  /** @deprecated Use `props` instead. */
-  templateOptions?: FormlyTemplateOptions;
-
   /**
    * An object with a few useful properties
    * - `validation.messages`: A map of message names that will be displayed when the field has errors.
    * - `validation.show`: A boolean you as the developer can set to force displaying errors whatever the state of field. This is useful when you're trying to call the user's attention to some fields for some reason.
    */
   validation?: {
-    messages?: { [messageProperties: string]: ValidationMessageOption['message'] } & {
-      /** @deprecated use `minLength` */
-      minlength?: ValidationMessageOption['message'];
-
-      /** @deprecated use `maxLength` */
-      maxlength?: ValidationMessageOption['message'];
-    };
+    messages?: { [messageProperties: string]: ValidationMessageOption['message'] };
     show?: boolean;
     /** Display all configured error messages for this field. Defaults to false. */
     showAllErrors?: boolean;
@@ -130,20 +121,6 @@ export interface FormlyFieldConfig<Props = FormlyFieldProps & { [additionalPrope
    * Set to `false` on each mutually exclusive alternative to isolate parsers and validators.
    */
   shareFormControl?: boolean;
-
-  /**
-   * Conditionally hiding Field based on values from other Fields
-   * @deprecated use `expressions: { hide: ... }`
-   */
-  hideExpression?: boolean | string | ((model: any, formState: any, field?: FormlyFieldConfig) => boolean);
-
-  /**
-   * An object where the key is a property to be set on the main field config and the value is an expression used to assign that property.
-   * @deprecated use `expressions`
-   */
-  expressionProperties?: {
-    [property: string]: string | ((model: any, formState: any, field?: FormlyFieldConfig) => any) | Observable<any>;
-  };
 
   /**
    * An object where the key is a property to be set on the main field config and the value is an expression used to assign that property.
@@ -223,17 +200,9 @@ export interface FormlyFieldConfig<Props = FormlyFieldProps & { [additionalPrope
    * It provides you more control like running validators, calculating status, and resetting state.
    */
   readonly formControl?: AbstractControl;
-
-  /** @deprecated */
-  optionsTypes?: string[];
 }
 
 export type FormlyAttributeEvent = (field: FormlyFieldConfig, event?: any) => void;
-
-/**  @deprecated */
-export interface FormlyTemplateOptions extends FormlyFieldProps {
-  [additionalProperties: string]: any;
-}
 
 export interface FormlyFieldProps {
   type?: string;
@@ -251,12 +220,8 @@ export interface FormlyFieldProps {
   min?: number;
 
   minLength?: number;
-  /** @deprecated use `minLength` */
-  minlength?: number;
 
   maxLength?: number;
-  /** @deprecated use `maxLength` */
-  maxlength?: number;
 
   pattern?: string | RegExp;
   required?: boolean;

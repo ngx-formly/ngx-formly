@@ -73,7 +73,7 @@ describe('JSON validator editor', () => {
   });
 
   it('keeps warnings alongside the qualified pass and clears back to empty', async () => {
-    paste('[{"hideExpression":true}]');
+    paste('[{"fieldgroup":[]}]');
     await settle();
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('No structural errors found.');
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('1 warning');

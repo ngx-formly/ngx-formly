@@ -107,6 +107,10 @@ existing UI library. Keep address values when their section is hidden."
 | Angular >= 4    | `@ngx-formly/core@2.x` | [Upgrade to v2](UPGRADE-2.0.md)      |
 | Angular >= 2    | `ng-formly@1.x`       |                                    |
 
+#### Upgrading to v12
+
+Migrate deprecated field options, expressions, and validation messages before upgrading. See the [v12 upgrade guide](UPGRADE-12.0.md).
+
 #### Upgrading to v11
 
 Formly v11 requires Angular 22 or newer and supports zoneless applications.

@@ -43,7 +43,7 @@ describe('Documentation search', () => {
   });
 
   it('includes every migration page and searches its content', () => {
-    expect(searchDocuments(SEARCH_INDEX, 'migration guides')).toHaveLength(8);
+    expect(searchDocuments(SEARCH_INDEX, 'migration guides')).toHaveLength(9);
     expect(
       searchDocuments(SEARCH_INDEX, 'provideFormlyCore').some((result) => result.path === '/guide/migration/v10'),
     ).toBe(true);

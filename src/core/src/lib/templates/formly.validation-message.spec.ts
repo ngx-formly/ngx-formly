@@ -95,6 +95,21 @@ describe('FormlyValidationMessage Component', () => {
     expect(validationMessageContent(query)).toBe('Updated');
   });
 
+  it.each(['minLength', 'maxLength'])('keeps custom error messages separate from the built-in %s error', (name) => {
+    const { field, query, detectChanges } = renderComponent({
+      key: 'title',
+      defaultValue: name === 'minLength' ? 'a' : 'abc',
+      props: { [name]: 2 },
+      validation: { messages: { [name.toLowerCase()]: 'Custom error' } },
+    });
+    expect(Object.keys(field.formControl.errors)).toEqual([name]);
+    expect(validationMessageContent(query)).toBe(name === 'minLength' ? 'Minimum Length.' : 'Maximum Length Exceeded.');
+
+    field.formControl.setErrors({ [name.toLowerCase()]: true });
+    detectChanges();
+    expect(validationMessageContent(query)).toBe('Custom error');
+  });
+
   it('should refresh a contextual message after rebuilding an unchanged expression', () => {
     let text = 'Before';
     const message = () => text;
@@ -234,6 +249,26 @@ describe.each([FormlyValidationMessage, LegacyFormlyValidationMessage])('%s comp
     component.field.formControl.setErrors({ forwarded: { errorPath: 'child' }, required: true });
     expect(component.errorMessage).toBeUndefined();
     expect(next).toHaveBeenLastCalledWith(undefined);
+    subscription.unsubscribe();
+  });
+
+  it('refreshes the message on a canonical validator expression event', () => {
+    const config = new FormlyConfig();
+    config.addValidatorMessage('minLength', (_, field) => `Minimum ${field.props.minLength}`);
+    config.addValidatorMessage('minlength', 'Custom validator');
+    const component = new MessageComponent(config);
+    const fieldChanges = new Subject<FormlyValueChangeEvent>();
+    const field = { formControl: new FormControl(), props: { minLength: 2 }, options: { fieldChanges } };
+    component.field = field;
+    field.formControl.setErrors({ minLength: true });
+    component.ngOnChanges();
+    const next = vi.fn();
+    const subscription = component.errorMessage$.subscribe(next);
+    expect(next).toHaveBeenLastCalledWith('Minimum 2');
+
+    field.props.minLength = 3;
+    fieldChanges.next({ field, type: 'expressionChanges', property: 'props.minLength', value: 3 });
+    expect(next).toHaveBeenLastCalledWith('Minimum 3');
     subscription.unsubscribe();
   });
 

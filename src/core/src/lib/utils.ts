@@ -421,7 +421,7 @@ export function isNoopNgZone(ngZone: NgZone) {
 }
 
 export function isHiddenField(field: FormlyFieldConfig) {
-  const isHidden = (f: FormlyFieldConfig) => f.hide || f.expressions?.hide || f.hideExpression;
+  const isHidden = (f: FormlyFieldConfig) => f.hide || f.expressions?.hide;
   let setDefaultValue = !field.resetOnHide || !isHidden(field);
   if (!isHidden(field) && field.resetOnHide) {
     let parent = field.parent;

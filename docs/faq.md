@@ -75,13 +75,9 @@ fields: FormlyFieldConfig[] = [
 ];
 ```
 
-## What does `templateOptions` and `props` in Formly:
+## How do I pass options to a field template?
 
-`templateOptions` is an alias to `props`, which allows passing extra option to the field ui template. For example we can use it to pass a custom label/placeholder or set the input field as required.
-
-### Usage
-
-The following example will mark the field as `required` and set label to `Name`
+Use `props` to configure the field's UI. This input displays the label `Name` and requires a value.
 
 ```ts
 fields: FormlyFieldConfig[] = [
