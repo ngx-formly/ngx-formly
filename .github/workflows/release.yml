@@ -4,24 +4,43 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
-  id-token: write
-  contents: write
+  contents: read
 
 jobs:
   build:
+    if: github.event_name == 'push' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.pack.outputs.packages }}
+      tag: ${{ steps.release.outputs.tag }}
+      revision: ${{ steps.release.outputs.revision }}
 
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
+      - name: Select the tagged source
+        id: release
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            tag="v$(jq -r .version package.json)"
+            git checkout --detach "refs/tags/$tag"
+          fi
+          if [[ "$tag" != "v$(jq -r .version package.json)" ]]; then
+            echo "Release tag $tag does not match package.json" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-node@v6
         with:
           node-version-file: ".node-version"
-          registry-url: "https://registry.npmjs.org"
           cache: "npm"
 
       - name: Install Dependencies
@@ -36,30 +55,76 @@ jobs:
           node --test build/archive-docs.test.mjs build/github-release.test.mjs build/publish.test.mjs
           node --test build/mcp.test.mjs
 
-      - name: npm publish
-        run: npm run publish
+      - name: Pack tested packages
+        id: pack
+        run: |
+          mkdir release-tarballs
+          npm pack ./dist/@ngx-formly/* --ignore-scripts --json --pack-destination release-tarballs > "$RUNNER_TEMP/packed.json"
+          echo "packages=$(jq -c 'map({name, filename})' "$RUNNER_TEMP/packed.json")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-tarballs
+          path: release-tarballs/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Publish ${{ matrix.package.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.build.outputs.packages) }}
+    concurrency:
+      group: npm-${{ needs.build.outputs.tag }}-${{ matrix.package.name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".node-version"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-tarballs
+          path: release-tarballs
+      - name: Publish package to npm
+        env:
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          PACKAGE_NAME: ${{ matrix.package.name }}
+          TARBALL: ${{ matrix.package.filename }}
+        run: node build/publish-package.mjs "./release-tarballs/$TARBALL" "$PACKAGE_NAME" "$RELEASE_TAG"
 
   github-release:
-    needs: build
+    needs: [build, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.build.outputs.revision }}
 
       - uses: actions/setup-node@v6
         with:
           node-version-file: ".node-version"
 
       - name: Publish GitHub release notes from CHANGELOG.md
-        run: npm run github-release
+        run: GITHUB_REF_NAME="$RELEASE_TAG" npm run github-release
         env:
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   archive-docs:
-    needs: build
-    if: endsWith(github.ref_name, '.0.0')
+    needs: [build, publish]
+    if: endsWith(needs.build.outputs.tag, '.0.0')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -70,6 +135,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ needs.build.outputs.revision }}
           fetch-depth: 0
 
       - uses: actions/setup-node@v6
@@ -77,7 +143,8 @@ jobs:
           node-version-file: ".node-version"
 
       - name: Archive previous major documentation
-        run: node build/archive-docs.mjs
+        run: GITHUB_REF_NAME="$RELEASE_TAG" node build/archive-docs.mjs
         env:
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: cadca557-5879-4239-bddc-13b61b9e867f

@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.4.0](https://github.com/ngx-formly/ngx-formly/compare/v11.3.0...v11.4.0) (2026-12-07)
+
+### Features
+
+* **core:** Set `cascadeDisabled: false` on a container `fieldGroup` to let its children control their own disabled state. By default, disabling a group disables its children. See the [expression guide](https://github.com/ngx-formly/ngx-formly/blob/v11.4.0/docs/expression-properties.md#container-groups-and-cascadedisabled) ([#4277](https://github.com/ngx-formly/ngx-formly/pull/4277)).
+* **optimus-ui:** Add `@ngx-formly/optimus-ui` for inputs, textareas, checkboxes, radios, selects, and an optional datepicker. Register the adapter with `withFormlyOptimusUI()`. The `ng add` schematic also accepts `--ui-theme=optimus-ui`. See the [installation guide](https://github.com/ngx-formly/ngx-formly/blob/v11.4.0/src/ui/optimus-ui/README.md#installation) ([#4278](https://github.com/ngx-formly/ngx-formly/pull/4278)).
+
+### Deprecations
+
+* **primeng:** Deprecate `@ngx-formly/primeng` in favor of `@ngx-formly/optimus-ui`. Existing PrimeNG applications can migrate their packages, providers, and theme imports using the [migration guide](https://github.com/ngx-formly/ngx-formly/blob/v11.4.0/src/ui/optimus-ui/README.md#migrate-from-primeng) ([#4278](https://github.com/ngx-formly/ngx-formly/pull/4278)).
+
+### Bug fixes
+
+* **core:** Skip duplicate `expressionChanges` events when a form rebuild leaves an expression value unchanged. Rebuilds still report changes and corrections to out-of-sync field properties, refresh select options, and keep validation messages current ([#4268](https://github.com/ngx-formly/ngx-formly/pull/4268)).
+* **core:** Restore the visible field's validators when all fields sharing a control have been hidden and one is shown again ([#4280](https://github.com/ngx-formly/ngx-formly/pull/4280)).
+* **json-schema:** Mark the form dirty when a user switches a `oneOf` or `anyOf` branch. Initial selection and programmatic branch changes preserve pristine state ([#4275](https://github.com/ngx-formly/ngx-formly/pull/4275)).
+
 ## [11.3.0](https://github.com/ngx-formly/ngx-formly/compare/v11.2.0...v11.3.0) (2026-11-16)
 
 ### Features

@@ -149,6 +149,38 @@ describe('FormlyForm Component', () => {
       expect(form.valid).toEqual(false);
     });
 
+    it('should restore required validation when a field sharing a key is shown again', () => {
+      const model = { name: '', a: false, b: false };
+      const { form, fields, options, detectChanges } = renderComponent({
+        model,
+        fields: [
+          { key: 'name', type: 'input', expressions: { hide: 'model.a' } },
+          { key: 'name', type: 'input', props: { required: true }, expressions: { hide: 'model.b' } },
+        ],
+      });
+      const control = form.get('name');
+      expect(control.hasError('required')).toBe(true);
+
+      const checkVisibility = () => {
+        options.detectChanges(fields[0].parent);
+        detectChanges();
+      };
+
+      model.b = true;
+      checkVisibility();
+      expect(form.valid).toBe(true);
+
+      model.a = true;
+      checkVisibility();
+      expect(form.get('name')).toBeNull();
+
+      model.b = false;
+      checkVisibility();
+      expect(form.get('name')).toBe(control);
+      expect(control.hasError('required')).toBe(true);
+      expect(form.invalid).toBe(true);
+    });
+
     it('should call the validation only once during build', () => {
       const fooValidator = { expression: () => false };
       const spy = vi.spyOn(fooValidator, 'expression');
