@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file. See [standa
 
 * **core:** Replace `templateOptions`, `FormlyTemplateOptions`, and the inherited `to` getter with `props`, `FormlyFieldProps`, and `this.props`. Use `props` in select fields, JSON Schema widget overrides, and map callbacks.
 * **core:** Replace `expressionProperties` with `expressions`. Replace `hideExpression` with `hide` for a boolean or `expressions.hide` for conditional visibility. Callbacks receive the field. String expressions can read `field` directly. Formly no longer binds `this.field`.
-* **core:** Replace `optionsTypes` with presets or explicit defaults. Use `minLength` and `maxLength` for length props, built-in error keys, and local or global messages.
+* **core:** Replace `optionsTypes` with presets or explicit defaults. Replace `minlength` and `maxlength` with `minLength` and `maxLength` for Formly length props, built-in error keys, and local or global messages.
 * **nativescript:** Replace `FormlyNsTextareaFieldModule` with `FormlyNsTextAreaFieldModule`.
 
 See the [v12 upgrade guide](UPGRADE-12.0.md) for examples and default precedence.

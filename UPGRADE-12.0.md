@@ -28,7 +28,7 @@ Move `expressionProperties` entries to `expressions` and rename expression targe
 - expressionProperties: {
 -   'templateOptions.disabled': (model, formState, field) => formState.locked || model.country !== 'CH',
 + expressions: {
-+   'props.disabled': (field) => field.options.formState.locked || field.model.country !== 'CH',
++   'props.disabled': (field) => field.options?.formState?.locked || field.model.country !== 'CH',
 +   hide: (field) => !field.model.hasAddress,
   },
 - hideExpression: (model) => !model.hasAddress,
@@ -91,7 +91,7 @@ Use `props` inside `widget.formlyConfig`. The `map` callback receives the field 
 ```ts
 const schema = { type: 'string' as const, widget: { formlyConfig: { props: { label: 'City' } } } };
 const field = formlyJsonschema.toFieldConfig(schema, {
-  map: (field) => ({ ...field, props: { ...field.props, placeholder: field.props.label } }),
+  map: (field) => ({ ...field, props: { ...field.props, placeholder: field.props?.label } }),
 });
 ```
 
