@@ -1,5 +1,6 @@
 import { SEARCH_INDEX } from './search-index';
 import { searchDocuments } from './search';
+import { migrationGuides } from '../../guides/migrations.testing';
 
 vi.mock('../../guides/guides.content', () => ({
   GUIDE_CONTENTS: {
@@ -43,7 +44,8 @@ describe('Documentation search', () => {
   });
 
   it('includes every migration page and searches its content', () => {
-    expect(searchDocuments(SEARCH_INDEX, 'migration guides')).toHaveLength(9);
+    const paths = searchDocuments(SEARCH_INDEX, 'migration guides').map((result) => result.path);
+    expect(new Set(paths)).toEqual(new Set(migrationGuides.map((guide) => guide.path)));
     expect(
       searchDocuments(SEARCH_INDEX, 'provideFormlyCore').some((result) => result.path === '/guide/migration/v10'),
     ).toBe(true);

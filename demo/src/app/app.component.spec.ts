@@ -8,6 +8,8 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { AppComponent } from './app.component';
+import { guidesRoutes } from './guides/guides.routes';
+import { migrationGuides } from './guides/migrations.testing';
 import { version } from '../../../package.json';
 
 let mockSearchLoadFails = false;
@@ -27,6 +29,8 @@ vi.mock('./shared/search/search-index', () => ({
 class TestPageComponent {}
 
 describe('Website navigation', () => {
+  const major = Number(version.split('.')[0]);
+  const [latest, previous, third, archived] = [0, 1, 2, 5].map((offset) => `v${major - offset}`);
   let systemTheme: BehaviorSubject<{ matches: boolean }>;
   let smallDevice: BehaviorSubject<{ matches: boolean }>;
 
@@ -41,10 +45,13 @@ describe('Website navigation', () => {
         provideNoopAnimations(),
         provideRouter([
           { path: '', component: TestPageComponent },
-          { path: 'guide', component: TestPageComponent },
-          { path: 'guide/getting-started', component: TestPageComponent },
-          { path: 'guide/migration', pathMatch: 'full', redirectTo: 'guide/migration/v12' },
-          { path: 'guide/migration/:id', component: TestPageComponent },
+          { path: 'guide', pathMatch: 'full', component: TestPageComponent },
+          {
+            path: 'guide',
+            children: guidesRoutes.map((route) =>
+              route.component ? { ...route, component: TestPageComponent } : route,
+            ),
+          },
           { path: 'examples/introduction', component: TestPageComponent },
           { path: 'examples/form-options/reset-model', component: TestPageComponent },
           { path: 'api/core', component: TestPageComponent },
@@ -126,12 +133,21 @@ describe('Website navigation', () => {
   });
 
   it.each([
-    ['v11', ['v11 (current)', 'v10', 'v9']],
-    ['v10', ['v11 (latest)', 'v10 (current)', 'v9']],
-    ['v9', ['v11 (latest)', 'v10', 'v9 (current)']],
-    ['v6', ['v11 (latest)', 'v10', 'v6 (current)']],
-  ])('orders the version menu with %s selected and migration guides last', async (currentVersion, labels) => {
+    [latest, [`${latest} (current)`, previous, third]],
+    [previous, [`${latest} (latest)`, `${previous} (current)`, third]],
+    [third, [`${latest} (latest)`, previous, `${third} (current)`]],
+    [archived, [`${latest} (latest)`, previous, `${archived} (current)`]],
+  ] as const)('orders the version menu with %s selected and migration guides last', async (currentVersion, labels) => {
     const fixture = TestBed.createComponent(AppComponent);
+    const menu = structuredClone(fixture.componentInstance.menu);
+    const migrations = menu
+      .find((section) => section.path === '/guide')
+      .items.find((item) => item.path === '/guide/migration');
+    const upcoming = `/guide/migration/v${major + 1}`;
+    if (!migrations.items.some((guide) => guide.path === upcoming)) {
+      migrations.items.unshift({ path: upcoming, label: 'Upcoming release' });
+    }
+    fixture.componentInstance.menu = menu;
     Object.defineProperty(fixture.componentInstance, 'currentVersion', { value: currentVersion });
     fixture.autoDetectChanges();
     await fixture.whenStable();
@@ -141,8 +157,8 @@ describe('Website navigation', () => {
     const items = [...document.querySelectorAll<HTMLAnchorElement>('[role="menu"] [role="menuitem"]')];
     expect(items.map((item) => item.textContent.trim())).toEqual([...labels, 'Migration guides']);
     expect(items[0].getAttribute('href')).toBe('https://formly.dev/');
-    expect(items[1].getAttribute('href')).toBe('https://v10.formly.dev/');
-    expect(items[2].getAttribute('href')).toBe(`https://${currentVersion === 'v6' ? 'v6' : 'v9'}.formly.dev/`);
+    expect(items[1].getAttribute('href')).toBe(`https://${previous}.formly.dev/`);
+    expect(items[2].getAttribute('href')).toBe(`https://${currentVersion === archived ? archived : third}.formly.dev/`);
     expect(
       items.filter((item) => item.getAttribute('aria-disabled') === 'true').map((item) => item.textContent.trim()),
     ).toEqual([`${currentVersion} (current)`]);
@@ -288,7 +304,9 @@ describe('Website navigation', () => {
     fixture.detectChanges();
     expect(router.url).toBe('/guide');
     expect(sidebar.querySelector('a[href="/guide/faq"]')).toBeNull();
-    expect(sidebar.querySelectorAll('.menu-children a')).toHaveLength(9);
+    expect(Array.from(sidebar.querySelectorAll('.menu-children a'), (link) => link.getAttribute('href'))).toEqual(
+      migrationGuides.map((guide) => guide.path),
+    );
     expect(sidebar.querySelector('[aria-current="page"]')).toBeNull();
     expect(drawer.opened).toBe(true);
 
