@@ -73,26 +73,54 @@ describe('FormlyValidationMessage Component', () => {
     },
   );
 
-  it.each([true, false])('retains a translated message across rebuilds with showAllErrors=%s', (showAllErrors) => {
-    const translation = new Subject<string>();
-    const subscribe = vi.spyOn(translation, 'subscribe');
-    const { field, query, detectChanges } = renderComponent({
+  it.each([true, false])(
+    'retains a translated message across props changes and rebuilds with showAllErrors=%s',
+    (showAllErrors) => {
+      const translation = new Subject<string>();
+      const subscribe = vi.spyOn(translation, 'subscribe');
+      let label = 'Title';
+      const { field, query, detectChanges } = renderComponent({
+        key: 'title',
+        props: { required: true },
+        expressions: { 'props.label': () => label },
+        validation: { showAllErrors, messages: { required: () => translation } },
+      });
+      translation.next('Required');
+      detectChanges();
+      expect(validationMessageContent(query)).toBe('Required');
+      subscribe.mockClear();
+
+      label = 'City';
+      field.options.checkExpressions(field);
+      field.options.build();
+      detectChanges();
+      expect(validationMessageContent(query)).toBe('Required');
+      expect(subscribe).not.toHaveBeenCalled();
+      translation.next('Updated');
+      detectChanges();
+      expect(validationMessageContent(query)).toBe('Updated');
+    },
+  );
+
+  it.each([false, true])('uses the latest label for a pending message with showAllErrors=%s', (showAllErrors) => {
+    const response = new Subject<void>();
+    let label = 'Title';
+    const config: FormlyFieldConfig = {
       key: 'title',
       props: { required: true },
-      validation: { showAllErrors, messages: { required: () => translation } },
-    });
-    translation.next('Required');
-    detectChanges();
-    expect(validationMessageContent(query)).toBe('Required');
-    subscribe.mockClear();
+      expressions: { 'props.label': () => label },
+      validation: { showAllErrors },
+    };
+    const message = defer(() => of(`${config.props.label} is required.`).pipe(delayWhen(() => response)));
+    config.validation.messages = { required: () => message };
+    const { query, detectChanges } = renderComponent(config);
 
-    field.options.build();
+    label = 'City';
+    config.options.checkExpressions(config);
+    expect(config.props.label).toBe('City');
+    response.next();
     detectChanges();
-    expect(validationMessageContent(query)).toBe('Required');
-    expect(subscribe).not.toHaveBeenCalled();
-    translation.next('Updated');
-    detectChanges();
-    expect(validationMessageContent(query)).toBe('Updated');
+    expect(validationMessageContent(query)).toBe('City is required.');
   });
 
   it.each(['minLength', 'maxLength'])('keeps custom error messages separate from the built-in %s error', (name) => {

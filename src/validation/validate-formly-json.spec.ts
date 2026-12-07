@@ -186,6 +186,10 @@ describe('Formly JSON configuration validation', () => {
     ["templateOptions['disabled']", 'props.disabled'],
     ["['templateOptions']['maxlength']", 'props.maxLength'],
     ["templateOptions['custom.key']", "props['custom.key']"],
+    ['parent.templateOptions.label', 'parent.props.label'],
+    ['fieldGroup[0].templateOptions.label', 'fieldGroup[0].props.label'],
+    ['parent.fieldGroup[1]["props"].maxlength', 'parent.fieldGroup[1].props.maxLength'],
+    ['fieldArray.hideExpression', 'fieldArray.hide'],
   ])('suggests a working replacement for expression target %s', (target, replacement) => {
     expect(check([{ expressions: { [target]: 'model.value' } }]).diagnostics).toEqual([
       expect.objectContaining({
@@ -203,6 +207,8 @@ describe('Formly JSON configuration validation', () => {
         {
           expressions: {
             'model.templateOptions.minlength': 'model.limit',
+            'parent.model.templateOptions.label': 'model.value',
+            'fieldGroup[0].props.attributes.maxlength': 'model.limit',
             'props.attributes.maxlength': 'model.limit',
             'validation.messages.minlength': 'model.message',
             'props["custom.minlength"]': 'model.limit',

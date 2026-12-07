@@ -44,11 +44,17 @@ describe('FieldExpressionExtension', () => {
       expect(field.props).toMatchObject({ label: 'Address city CH', description: 'Address city CH', readonly: false });
     });
 
-    it.each(['hide', 'props.disabled'])('reports the invalid %s expression', (target) => {
+    it.each(['hide', 'props.disabled'])('keeps reporting an invalid %s expression until corrected', (target) => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
-      expect(() => createFieldComponent({ key: 'city', expressions: { [target]: 'model.' } }, { config })).toThrow(
-        `[Formly Error] [Expression "${target}"] Invalid expression: model.`,
-      );
+      const field: FormlyFieldConfig = { key: 'city', expressions: { [target]: 'model.', 'props.label': "'Ready'" } };
+      const error = `[Formly Error] [Expression "${target}"] Invalid expression: model.`;
+      expect(() => createFieldComponent(field, { config })).toThrow(error);
+      expect(() => field.options.build()).toThrow(error);
+
+      field.expressions[target] = 'true';
+      field.options.build();
+      expect(target === 'hide' ? field.hide : field.props.disabled).toBe(true);
+      expect(field.props.label).toBe('Ready');
     });
   });
 

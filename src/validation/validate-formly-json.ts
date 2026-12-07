@@ -286,7 +286,17 @@ function readTargetProperty(path: string) {
 }
 
 function expressionTargetCorrection(target: string): string | undefined {
-  const root = readTargetProperty(target);
+  let path = target;
+  let root = readTargetProperty(path);
+  while (root && ['parent', 'fieldArray', 'fieldGroup'].includes(root.name)) {
+    path = root.rest;
+    if (root.name === 'fieldGroup') {
+      const index = readTargetProperty(path);
+      if (!index || !/^\d+$/.test(index.name)) return undefined;
+      path = index.rest;
+    }
+    root = readTargetProperty(path);
+  }
   if (!root) return undefined;
 
   let replacement: string;
@@ -303,7 +313,9 @@ function expressionTargetCorrection(target: string): string | undefined {
     return `"${root.name}" was removed in v12. Use ${REMOVED_FIELDS[root.name]} in the field configuration instead.`;
   }
 
-  return replacement && `Use "${replacement}" as the expression target.`;
+  if (!replacement) return undefined;
+  const prefix = target.slice(0, target.length - path.length);
+  return `Use "${prefix ? prefix + '.' : ''}${replacement}" as the expression target.`;
 }
 
 function properties(node: Node, path: Path, visit: (name: string, value: Node, path: Path, key: Node) => void) {

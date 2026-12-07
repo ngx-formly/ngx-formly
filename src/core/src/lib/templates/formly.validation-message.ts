@@ -1,7 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, OnChanges } from '@angular/core';
 import { Observable, ReplaySubject, Subscription, combineLatest, defer, isObservable, merge, of } from 'rxjs';
-import { distinctUntilChanged, filter, finalize, map, startWith, switchMap } from 'rxjs/operators';
+import { distinctUntilChanged, filter, finalize, map, startWith, switchMap, tap } from 'rxjs/operators';
 import { FormlyFieldConfig, FormlyFieldConfigCache } from '../models';
 import { FormlyConfig } from '../services/formly.config';
 import { defineHiddenProp, observe } from '../utils';
@@ -59,7 +59,7 @@ export class FormlyValidationMessage implements OnChanges {
       const streams = new Map<Observable<string>, { latest: ReplaySubject<string>; subscription: Subscription }>();
       const activeSources = new Map<
         Observable<string>,
-        { control: FormlyFieldConfig['formControl']; value: unknown }
+        { control: FormlyFieldConfig['formControl']; value: unknown; pending: boolean }
       >();
       const isCurrent = (source: Observable<string>) => {
         const context = activeSources.get(source);
@@ -67,11 +67,12 @@ export class FormlyValidationMessage implements OnChanges {
         return context && context.control === control && Object.is(context.value, control?.value);
       };
       const observeMessage = (source: Observable<string>) => {
-        // A contextual message may capture the control value at subscription time.
+        // A contextual message may capture the control value or field props at subscription time.
         const control = this.field.formControl;
-        const context = { control, value: control?.value };
+        const context = { control, value: control?.value, pending: true };
         activeSources.set(source, context);
         return source.pipe(
+          tap(() => (context.pending = false)),
           finalize(() => {
             if (activeSources.get(source) === context) {
               activeSources.delete(source);
@@ -80,7 +81,14 @@ export class FormlyValidationMessage implements OnChanges {
         );
       };
       return changes.pipe(
-        map(() => this.errorMessage),
+        map((change) => {
+          if (typeof change === 'object' && change?.type === 'expressionChanges') {
+            for (const [source, context] of activeSources) {
+              if (context.pending) activeSources.delete(source);
+            }
+          }
+          return this.errorMessage;
+        }),
         distinctUntilChanged(
           (previous, current) => previous === current && (!isObservable(current) || isCurrent(current)),
         ),
