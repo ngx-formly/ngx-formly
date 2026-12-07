@@ -4,8 +4,7 @@ import { Component, Input, provideZonelessChangeDetection } from '@angular/core'
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { createBuilder, createComponent, createFieldComponent } from '@ngx-formly/core/testing';
-import { BehaviorSubject, defer, Observable, of, Subject, Subscription } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, of, Subject, Subscription } from 'rxjs';
 import { FieldArrayType, FormlyConfig, FormlyFieldConfig, FormlyValueChangeEvent } from '../core';
 import { FormlyValidationMessageEntry, FormlyValidationMessagesPipe } from './formly-validation-messages.pipe';
 
@@ -285,26 +284,6 @@ describe('FormlyValidationMessagesPipe', () => {
     expect(result.entries).toEqual([{ field: translated, error: 'required', message: 'Translated' }]);
     translation.next('Updated translation');
     expect(result.entries[0].message).toBe('Updated translation');
-  });
-
-  it('refreshes a translation that captured a prop before the field was rendered', () => {
-    const language = new BehaviorSubject('en');
-    const fieldChanges = new Subject<FormlyValueChangeEvent>();
-    const field = fieldWithErrors(undefined, { props: { placeholder: 'Name' }, options: { fieldChanges } });
-    const translate = vi.fn(() => {
-      const placeholder = field.props.placeholder;
-      return language.pipe(map((locale) => `${locale}: ${placeholder}`));
-    });
-    const message = defer(translate);
-    field.validation = { messages: { required: () => message } };
-    const result = watch(field);
-    expect(result.entries[0].message).toBe('en: Name');
-    field.props.placeholder = 'City';
-    fieldChanges.next({ field, type: 'expressionChanges', property: 'props.placeholder', value: 'City' });
-    expect(result.entries[0].message).toBe('en: City');
-    language.next('fr');
-    expect(result.entries[0].message).toBe('fr: City');
-    expect(translate).toHaveBeenCalledTimes(2);
   });
 
   it.each([

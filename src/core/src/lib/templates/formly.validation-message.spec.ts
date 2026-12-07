@@ -5,11 +5,10 @@ import {
   FormlyFieldConfig,
   FormlyConfig,
   FormlyValidationMessage,
-  FormlyValidationMessagesPipe,
   LegacyFormlyValidationMessage,
 } from '../core';
 import { defer, of, Subject } from 'rxjs';
-import { delay, delayWhen } from 'rxjs/operators';
+import { delayWhen } from 'rxjs/operators';
 import { DebugElement } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
@@ -74,92 +73,27 @@ describe('FormlyValidationMessage Component', () => {
     },
   );
 
-  it.each([true, false])(
-    'retains a translated message across props changes and rebuilds with showAllErrors=%s',
-    (showAllErrors) => {
-      const translation = new Subject<string>();
-      const subscribe = vi.spyOn(translation, 'subscribe');
-      let label = 'Title';
-      const { field, query, detectChanges } = renderComponent({
-        key: 'title',
-        props: { required: true },
-        expressions: { 'props.label': () => label },
-        validation: { showAllErrors, messages: { required: () => translation } },
-      });
-      translation.next('Required');
-      detectChanges();
-      expect(validationMessageContent(query)).toBe('Required');
-      subscribe.mockClear();
-
-      label = 'City';
-      field.options.checkExpressions(field);
-      field.options.build();
-      detectChanges();
-      expect(validationMessageContent(query)).toBe('Required');
-      expect(subscribe).not.toHaveBeenCalled();
-      translation.next('Updated');
-      detectChanges();
-      expect(validationMessageContent(query)).toBe('Updated');
-    },
-  );
-
-  it.each([false, true])('uses the latest label inline and in the summary with showAllErrors=%s', (showAllErrors) => {
-    const response = new Subject<void>();
-    let label = 'Title';
-    const config: FormlyFieldConfig = {
+  it.each([true, false])('retains a translated message across rebuilds with showAllErrors=%s', (showAllErrors) => {
+    const translation = new Subject<string>();
+    const subscribe = vi.spyOn(translation, 'subscribe');
+    const { field, query, detectChanges } = renderComponent({
       key: 'title',
       props: { required: true },
-      expressions: { 'props.label': () => label },
-      validation: { showAllErrors },
-    };
-    const message = defer(() => of(`${config.props.label} is required.`).pipe(delayWhen(() => response)));
-    config.validation.messages = { required: () => message };
-    const { query, detectChanges } = renderComponent(config);
-    const summary = vi.fn();
-    const subscription = new FormlyValidationMessagesPipe(TestBed.inject(FormlyConfig))
-      .transform(config)
-      .subscribe(summary);
-
-    label = 'City';
-    config.options.checkExpressions(config);
-    expect(config.props.label).toBe('City');
-    response.next();
+      validation: { showAllErrors, messages: { required: () => translation } },
+    });
+    translation.next('Required');
     detectChanges();
-    expect(validationMessageContent(query)).toBe('City is required.');
-    expect(summary).toHaveBeenLastCalledWith([{ field: config, error: 'required', message: 'City is required.' }]);
-    subscription.unsubscribe();
-  });
+    expect(validationMessageContent(query)).toBe('Required');
+    subscribe.mockClear();
 
-  it.each([false, true])(
-    'keeps an unrelated pending translation inline and in the summary with showAllErrors=%s',
-    (showAllErrors) => {
-      vi.useFakeTimers();
-      const translate = vi.fn(() => of('Required').pipe(delay(30)));
-      const message = defer(translate);
-      let description = '';
-      const { field, query, detectChanges } = renderComponent({
-        key: 'name',
-        props: { required: true },
-        expressions: { 'props.description': () => description },
-        validation: { showAllErrors, messages: { required: () => message } },
-      });
-      const summary = vi.fn();
-      const subscription = new FormlyValidationMessagesPipe(TestBed.inject(FormlyConfig))
-        .transform(field)
-        .subscribe(summary);
-      translate.mockClear();
-      for (let step = 1; step <= 3; step++) {
-        description = String(step);
-        field.options.checkExpressions(field);
-        vi.advanceTimersByTime(10);
-      }
-      detectChanges();
-      expect(validationMessageContent(query)).toBe('Required');
-      expect(summary).toHaveBeenLastCalledWith([{ field, error: 'required', message: 'Required' }]);
-      expect(translate).not.toHaveBeenCalled();
-      subscription.unsubscribe();
-    },
-  );
+    field.options.build();
+    detectChanges();
+    expect(validationMessageContent(query)).toBe('Required');
+    expect(subscribe).not.toHaveBeenCalled();
+    translation.next('Updated');
+    detectChanges();
+    expect(validationMessageContent(query)).toBe('Updated');
+  });
 
   it.each(['minLength', 'maxLength'])('keeps custom error messages separate from the built-in %s error', (name) => {
     const { field, query, detectChanges } = renderComponent({
@@ -320,27 +254,25 @@ describe.each([FormlyValidationMessage, LegacyFormlyValidationMessage])('%s comp
 
   it('refreshes the message on a canonical validator expression event', () => {
     const config = new FormlyConfig();
-    config.addValidatorMessage('minLength', (_, field) => `${field.props.label}: minimum ${field.props.minLength}`);
+    config.addValidatorMessage('minLength', (_, field) => `Minimum ${field.props.minLength}`);
     config.addValidatorMessage('minlength', 'Custom validator');
     const component = new MessageComponent(config);
     const fieldChanges = new Subject<FormlyValueChangeEvent>();
-    const field = { formControl: new FormControl(), props: { label: 'Name', minLength: 2 }, options: { fieldChanges } };
+    const field = { formControl: new FormControl(), props: { minLength: 2 }, options: { fieldChanges } };
     component.field = field;
     field.formControl.setErrors({ minLength: true });
     component.ngOnChanges();
     const next = vi.fn();
     const subscription = component.errorMessage$.subscribe(next);
-    expect(next).toHaveBeenLastCalledWith('Name: minimum 2');
+    expect(next).toHaveBeenLastCalledWith('Minimum 2');
 
     field.props.minLength = 3;
-    fieldChanges.next({ field, type: 'expressionChanges', property: 'props.minLength', value: 3 });
-    expect(next).toHaveBeenLastCalledWith('Name: minimum 3');
+    fieldChanges.next({ field, type: 'expressionChanges', property: 'props.label', value: 'Name' });
+    fieldChanges.next({ field, type: 'expressionChanges', property: 'templateOptions.minLength', value: 3 });
+    expect(next).toHaveBeenCalledTimes(1);
 
-    field.props.label = 'City';
-    fieldChanges.next({ field: {}, type: 'expressionChanges', property: 'props.label', value: 'City' });
-    expect(next).toHaveBeenCalledTimes(2);
-    fieldChanges.next({ field, type: 'expressionChanges', property: 'props.label', value: 'City' });
-    expect(next).toHaveBeenLastCalledWith('City: minimum 3');
+    fieldChanges.next({ field, type: 'expressionChanges', property: 'props.minLength', value: 3 });
+    expect(next).toHaveBeenLastCalledWith('Minimum 3');
     subscription.unsubscribe();
   });
 

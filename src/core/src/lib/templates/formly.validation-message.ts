@@ -4,8 +4,8 @@ import { Observable, ReplaySubject, Subscription, combineLatest, defer, isObserv
 import { distinctUntilChanged, filter, finalize, map, startWith, switchMap } from 'rxjs/operators';
 import { FormlyFieldConfig, FormlyFieldConfigCache } from '../models';
 import { FormlyConfig } from '../services/formly.config';
-import { defineHiddenProp, observe } from '../utils';
-import { getValidationMessage, ValidationMessageContext } from './validation-message';
+import { FORMLY_VALIDATORS, defineHiddenProp, observe } from '../utils';
+import { getValidationMessage } from './validation-message';
 
 /**
  * The `<formly-validation-message>` component renders the error message of a given `field`.
@@ -27,6 +27,7 @@ export class FormlyValidationMessage implements OnChanges {
   constructor(private config: FormlyConfig) {}
 
   ngOnChanges() {
+    const EXPR_VALIDATORS = FORMLY_VALIDATORS.map((v) => `props.${v}`);
     const controlChanges = new Observable<FormlyFieldConfig['formControl']>((subscriber) => {
       const observer = observe<FormlyFieldConfig['formControl']>(this.field, ['formControl'], ({ currentValue }) =>
         subscriber.next(currentValue),
@@ -50,19 +51,33 @@ export class FormlyValidationMessage implements OnChanges {
       !this.field.options
         ? of(null)
         : this.field.options.fieldChanges.pipe(
-            // A message callback can read any property of its field.
-            filter(({ field, type }) => field === this.field && type === 'expressionChanges'),
+            filter(({ field, type, property }) => {
+              return (
+                field === this.field &&
+                type === 'expressionChanges' &&
+                (property.indexOf('validation') !== -1 || EXPR_VALIDATORS.indexOf(property) !== -1)
+              );
+            }),
           ),
     );
 
     this.errorMessage$ = defer(() => {
       const streams = new Map<Observable<string>, { latest: ReplaySubject<string>; subscription: Subscription }>();
-      const activeSources = new Map<Observable<string>, ValidationMessageContext>();
-      const isCurrent = (source: Observable<string>) => activeSources.get(source)?.isCurrent();
+      const activeSources = new Map<
+        Observable<string>,
+        { control: FormlyFieldConfig['formControl']; value: unknown }
+      >();
+      const isCurrent = (source: Observable<string>) => {
+        const context = activeSources.get(source);
+        const control = this.field.formControl;
+        return context && context.control === control && Object.is(context.value, control?.value);
+      };
       const observeMessage = (source: Observable<string>) => {
-        const context = new ValidationMessageContext(this.field);
+        // A contextual message may capture the control value at subscription time.
+        const control = this.field.formControl;
+        const context = { control, value: control?.value };
         activeSources.set(source, context);
-        return context.observe(source).pipe(
+        return source.pipe(
           finalize(() => {
             if (activeSources.get(source) === context) {
               activeSources.delete(source);
