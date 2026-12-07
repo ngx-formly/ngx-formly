@@ -111,28 +111,6 @@ existing UI library. Keep address values when their section is hidden."
 
 Migrate deprecated field options, expressions, and validation messages before upgrading. See the [v12 upgrade guide](UPGRADE-12.0.md).
 
-#### Upgrading to v11
-
-Formly v11 requires Angular 22 or newer and supports zoneless applications.
-The demo and exported examples run without Zone.js. Formly v11 continues to use
-Angular Reactive Forms; Signal Forms integration is planned for v12.
-The Ionic adapter requires Ionic 9 and uses its standalone components. Initialize Ionic with
-`provideIonicAngular()` from `@ionic/angular` in your application providers.
-The Formly PrimeNG adapter is deprecated. Migrate to Optimus UI using the [adapter migration guide](src/ui/optimus-ui/README.md#migrate-from-primeng).
-
-See the [v11 upgrade guide](UPGRADE-11.0.md) for dependency updates and zoneless migration steps.
-Applications staying on Angular 21 should use Formly v10.
-
-#### Upgrading to v10
-
-Formly v10 requires Angular 21 or newer. Upgrade Angular first, then update all
-`@ngx-formly/*` packages used by your application together to v10.
-The Material, PrimeNG, and NG-ZORRO integrations require version 21 or newer of
-their respective UI libraries. Kendo requires version 21.4.1 or newer, and NativeScript
-requires `@nativescript/angular` 21 or newer. Applications staying on Angular 20 should use Formly v9.
-
-See the [v10 upgrade guide](UPGRADE-10.0.md) for migration steps.
-
 ## Core Team
 
 <table>
