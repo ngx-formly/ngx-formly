@@ -110,7 +110,7 @@ See the [expression properties example](https://formly.dev/docs/examples/field-o
 
 ## 2. Conditional Rendering
 
-The `hide` property is used to set the hide property of your field. The value of this property can be a `boolean`. To make this property conditional we'll use `expressions: { hide: ... }` where the value can  `string`, `function` or `boolean`. Below is an example of each of them.
+Use the top-level `hide` property for a boolean. To make visibility conditional, set `expressions.hide` to a string expression, a function, an observable, or a signal.
 
 First option with *string value*:
 
@@ -145,7 +145,7 @@ You can see an example [here](https://stackblitz.com/edit/angular-formly-ndfcmz?
 },
 ```
 
-Third option with boolean. You can see an example [here](https://stackblitz.com/edit/angular-formly-dpyzb9?file=app/app.component.ts)
+Changing the top-level `hide` boolean directly. You can see an example [here](https://stackblitz.com/edit/angular-formly-dpyzb9?file=app/app.component.ts)
 
 HTML
 ```html

@@ -41,9 +41,12 @@ For a constant `hideExpression: true`, use `hide: true`. String expressions can 
 Replace `optionsTypes` with a field preset or compose the defaults in your field factory. Previously, Formly filled missing values in this order:
 
 1. Values on the field.
-2. Registered type defaults, including inherited defaults.
-3. Each `optionsTypes` entry, in array order. The first entry supplying a value won.
-4. Defaults on the field component instance.
+2. Formly's built-in defaults for the field.
+3. Registered type defaults, including inherited defaults.
+4. Each `optionsTypes` entry, in array order. The first entry supplying a value won.
+5. Defaults on the field component instance.
+
+For example, v11 sets `props.disabled` to `false` on a keyed input before merging `optionsTypes`. A `locked` options type that supplies `disabled: true` therefore leaves the input enabled. A v12 preset runs earlier and its `disabled: true` disables the input. To preserve the old behavior, set `props: { disabled: false }` on the field that uses the preset.
 
 For example, suppose `optionsTypes: ['person', 'contact']` supplied these flat props. Build the preset from lowest to highest priority. Include any overlapping registered type defaults last because the preset is applied before the type is built.
 

@@ -161,18 +161,55 @@ describe('Formly JSON configuration validation', () => {
   });
 
   it.each([
-    ['templateOptions', 'props'],
-    ['hideExpression', 'expressions.hide'],
-    ['expressionProperties', 'expressions'],
-    ['optionsTypes', 'a field preset'],
-  ])('rejects removed field option %s', (name, replacement) => {
-    expect(check([{ fieldGroup: [{ [name]: {} }] }]).diagnostics).toEqual([
+    ['templateOptions', {}, 'props'],
+    ['hideExpression', true, 'hide'],
+    ['hideExpression', false, 'hide'],
+    ['hideExpression', 'model.hidden', 'expressions.hide'],
+    ['expressionProperties', {}, 'expressions'],
+    ['optionsTypes', [], 'a field preset'],
+  ] as const)('rejects removed field option %s with value %j', (name, value, replacement) => {
+    expect(check([{ fieldGroup: [{ [name]: value }] }]).diagnostics).toEqual([
       expect.objectContaining({
         severity: 'error',
         path: [0, 'fieldGroup', 0, name],
         message: `"${name}" was removed in v12. Use ${replacement} instead.`,
       }),
     ]);
+  });
+
+  it.each([
+    ['hideExpression', 'hide'],
+    ['props.minlength', 'props.minLength'],
+    ["props['maxlength']", 'props.maxLength'],
+    ['templateOptions.minlength', 'props.minLength'],
+    ['["templateOptions"].required', 'props.required'],
+    ["templateOptions['disabled']", 'props.disabled'],
+    ["['templateOptions']['maxlength']", 'props.maxLength'],
+    ["templateOptions['custom.key']", "props['custom.key']"],
+  ])('suggests a working replacement for expression target %s', (target, replacement) => {
+    expect(check([{ expressions: { [target]: 'model.value' } }]).diagnostics).toEqual([
+      expect.objectContaining({
+        path: [0, 'expressions', target],
+        severity: 'error',
+        message: `Use "${replacement}" as the expression target.`,
+      }),
+    ]);
+    expect(check([{ expressions: { [replacement]: 'model.value' } }]).diagnostics).toEqual([]);
+  });
+
+  it('preserves custom model paths, native attributes, and custom message keys in expressions', () => {
+    expect(
+      check([
+        {
+          expressions: {
+            'model.templateOptions.minlength': 'model.limit',
+            'props.attributes.maxlength': 'model.limit',
+            'validation.messages.minlength': 'model.message',
+            'props["custom.minlength"]': 'model.limit',
+          },
+        },
+      ]).diagnostics,
+    ).toEqual([]);
   });
 
   it('rejects removed length props and accepts arbitrary validator message keys', () => {

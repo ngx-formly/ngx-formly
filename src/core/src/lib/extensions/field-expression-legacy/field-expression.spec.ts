@@ -22,25 +22,34 @@ function buildField({ model, options, ...field }: FormlyFieldConfigCache): Forml
 }
 
 describe('FieldExpressionExtension', () => {
-  it.each([
+  describe.each([
     ['JavaScript', {}],
     ['CSP-safe', withFormlyFieldExpression()],
-  ] as const)('uses the field argument with the %s expression engine', (_, config) => {
-    const { field } = createFieldComponent(
-      {
-        key: 'city',
-        model: { country: 'CH' },
-        options: { formState: { prefix: 'Address' } },
-        expressions: {
-          'props.label': "formState.prefix + ' ' + field.key + ' ' + model.country",
-          'props.description': (field) => field.props.label,
-          'props.readonly': 'this?.field === field',
+  ] as const)('%s expression engine', (_, config) => {
+    it('uses the field argument', () => {
+      const { field } = createFieldComponent(
+        {
+          key: 'city',
+          model: { country: 'CH' },
+          options: { formState: { prefix: 'Address' } },
+          expressions: {
+            'props.label': "formState.prefix + ' ' + field.key + ' ' + model.country",
+            'props.description': (field) => field.props.label,
+            'props.readonly': 'this?.field === field',
+          },
         },
-      },
-      { config },
-    );
+        { config },
+      );
 
-    expect(field.props).toMatchObject({ label: 'Address city CH', description: 'Address city CH', readonly: false });
+      expect(field.props).toMatchObject({ label: 'Address city CH', description: 'Address city CH', readonly: false });
+    });
+
+    it.each(['hide', 'props.disabled'])('reports the invalid %s expression', (target) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(() => createFieldComponent({ key: 'city', expressions: { [target]: 'model.' } }, { config })).toThrow(
+        `[Formly Error] [Expression "${target}"] Invalid expression: model.`,
+      );
+    });
   });
 
   describe('signal expressions', () => {

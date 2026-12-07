@@ -89,6 +89,7 @@ const PROP_NAMES = [
   'keypress',
   'wheel',
 ];
+const REMOVED_PROPS: Record<string, string> = { minlength: 'minLength', maxlength: 'maxLength' };
 const REMOVED_FIELDS: Record<string, string> = {
   templateOptions: 'props',
   hideExpression: 'expressions.hide',
@@ -163,7 +164,7 @@ export function validateFormlyJson(source: string): ConfigurationValidation {
             break;
           case 'props':
             if (!expect(value, valuePath, ['object'])) break;
-            spelling(value, valuePath, PROP_NAMES, { minlength: 'minLength', maxlength: 'maxLength' });
+            spelling(value, valuePath, PROP_NAMES, REMOVED_PROPS);
             shape(value, valuePath, PROP_SHAPE, true);
             properties(value, valuePath, (prop, child, childPath) => {
               if (prop === 'step' && child.value !== 'any') expect(child, childPath, ['number', 'null']);
@@ -188,12 +189,8 @@ export function validateFormlyJson(source: string): ConfigurationValidation {
           case 'expressions':
             if (expect(value, valuePath, ['object']))
               properties(value, valuePath, (target, child, childPath, targetKey) => {
-                if (/^templateOptions(?:$|[.\[])/.test(target))
-                  report(
-                    targetKey,
-                    childPath,
-                    `Use "${target.replace(/^templateOptions/, 'props')}" as the expression target.`,
-                  );
+                const correction = expressionTargetCorrection(target);
+                if (correction) report(targetKey, childPath, correction);
                 expect(child, childPath, ['string']);
               });
             break;
@@ -261,9 +258,10 @@ export function validateFormlyJson(source: string): ConfigurationValidation {
   }
 
   function spelling(node: Node, path: Path, known: string[], removed: Record<string, string>) {
-    properties(node, path, (name, _, valuePath, key) => {
+    properties(node, path, (name, value, valuePath, key) => {
       if (Object.hasOwn(removed, name)) {
-        report(key, valuePath, `"${name}" was removed in v12. Use ${removed[name]} instead.`);
+        const replacement = name === 'hideExpression' && value.type === 'boolean' ? 'hide' : removed[name];
+        report(key, valuePath, `"${name}" was removed in v12. Use ${replacement} instead.`);
         return;
       }
       if (known.includes(name)) return;
@@ -279,6 +277,33 @@ export function validateFormlyJson(source: string): ConfigurationValidation {
         report(key, valuePath, `Did you mean "${candidates[0]}"? "${name}" may be a custom property.`, 'warning');
     });
   }
+}
+
+// Read only the field and prop names. Leave the rest of a custom target, including quoted keys, untouched.
+function readTargetProperty(path: string) {
+  const match = /^(?:\.?([\w$]+)|\[\s*(['"]?)([\w$]+)\2\s*\])(?=$|\.|\[)/.exec(path);
+  return match && { name: match[1] ?? match[3], rest: path.slice(match[0].length) };
+}
+
+function expressionTargetCorrection(target: string): string | undefined {
+  const root = readTargetProperty(target);
+  if (!root) return undefined;
+
+  let replacement: string;
+  if (root.name === 'props' || root.name === 'templateOptions') {
+    const prop = readTargetProperty(root.rest);
+    if (prop && Object.hasOwn(REMOVED_PROPS, prop.name)) {
+      replacement = `props.${REMOVED_PROPS[prop.name]}${prop.rest}`;
+    } else if (root.name === 'templateOptions') {
+      replacement = prop ? `props.${prop.name}${prop.rest}` : `props${root.rest}`;
+    }
+  } else if (root.name === 'hideExpression' && !root.rest) {
+    replacement = 'hide';
+  } else if (Object.hasOwn(REMOVED_FIELDS, root.name)) {
+    return `"${root.name}" was removed in v12. Use ${REMOVED_FIELDS[root.name]} in the field configuration instead.`;
+  }
+
+  return replacement && `Use "${replacement}" as the expression target.`;
 }
 
 function properties(node: Node, path: Path, visit: (name: string, value: Node, path: Path, key: Node) => void) {

@@ -179,7 +179,10 @@ export class FieldExpressionExtension implements FormlyExtension {
     }
 
     if (typeof expr === 'string') {
-      const evaluate = this._evalStringExpression(expr || 'false', ['model', 'formState', 'field']) || (() => false);
+      const evaluate = this._evalStringExpression(expr || 'false', ['model', 'formState', 'field']);
+      if (!evaluate) {
+        throw new Error(`[Formly Error] [Expression "${path}"] Invalid expression: ${expr}`);
+      }
       expr = (field: FormlyFieldConfigCache, ignoreCache: boolean) =>
         evaluate(field.model, field.options.formState, field, ignoreCache);
     }

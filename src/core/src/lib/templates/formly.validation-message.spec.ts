@@ -254,21 +254,27 @@ describe.each([FormlyValidationMessage, LegacyFormlyValidationMessage])('%s comp
 
   it('refreshes the message on a canonical validator expression event', () => {
     const config = new FormlyConfig();
-    config.addValidatorMessage('minLength', (_, field) => `Minimum ${field.props.minLength}`);
+    config.addValidatorMessage('minLength', (_, field) => `${field.props.label}: minimum ${field.props.minLength}`);
     config.addValidatorMessage('minlength', 'Custom validator');
     const component = new MessageComponent(config);
     const fieldChanges = new Subject<FormlyValueChangeEvent>();
-    const field = { formControl: new FormControl(), props: { minLength: 2 }, options: { fieldChanges } };
+    const field = { formControl: new FormControl(), props: { label: 'Name', minLength: 2 }, options: { fieldChanges } };
     component.field = field;
     field.formControl.setErrors({ minLength: true });
     component.ngOnChanges();
     const next = vi.fn();
     const subscription = component.errorMessage$.subscribe(next);
-    expect(next).toHaveBeenLastCalledWith('Minimum 2');
+    expect(next).toHaveBeenLastCalledWith('Name: minimum 2');
 
     field.props.minLength = 3;
     fieldChanges.next({ field, type: 'expressionChanges', property: 'props.minLength', value: 3 });
-    expect(next).toHaveBeenLastCalledWith('Minimum 3');
+    expect(next).toHaveBeenLastCalledWith('Name: minimum 3');
+
+    field.props.label = 'City';
+    fieldChanges.next({ field: {}, type: 'expressionChanges', property: 'props.label', value: 'City' });
+    expect(next).toHaveBeenCalledTimes(2);
+    fieldChanges.next({ field, type: 'expressionChanges', property: 'props.label', value: 'City' });
+    expect(next).toHaveBeenLastCalledWith('City: minimum 3');
     subscription.unsubscribe();
   });
 

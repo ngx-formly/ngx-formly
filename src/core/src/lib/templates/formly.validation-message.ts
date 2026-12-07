@@ -4,7 +4,7 @@ import { Observable, ReplaySubject, Subscription, combineLatest, defer, isObserv
 import { distinctUntilChanged, filter, finalize, map, startWith, switchMap } from 'rxjs/operators';
 import { FormlyFieldConfig, FormlyFieldConfigCache } from '../models';
 import { FormlyConfig } from '../services/formly.config';
-import { FORMLY_VALIDATORS, defineHiddenProp, observe } from '../utils';
+import { defineHiddenProp, observe } from '../utils';
 import { getValidationMessage } from './validation-message';
 
 /**
@@ -27,7 +27,6 @@ export class FormlyValidationMessage implements OnChanges {
   constructor(private config: FormlyConfig) {}
 
   ngOnChanges() {
-    const EXPR_VALIDATORS = FORMLY_VALIDATORS.map((v) => `props.${v}`);
     const controlChanges = new Observable<FormlyFieldConfig['formControl']>((subscriber) => {
       const observer = observe<FormlyFieldConfig['formControl']>(this.field, ['formControl'], ({ currentValue }) =>
         subscriber.next(currentValue),
@@ -51,13 +50,8 @@ export class FormlyValidationMessage implements OnChanges {
       !this.field.options
         ? of(null)
         : this.field.options.fieldChanges.pipe(
-            filter(({ field, type, property }) => {
-              return (
-                field === this.field &&
-                type === 'expressionChanges' &&
-                (property.indexOf('validation') !== -1 || EXPR_VALIDATORS.indexOf(property) !== -1)
-              );
-            }),
+            // A message callback can read any property of its field.
+            filter(({ field, type }) => field === this.field && type === 'expressionChanges'),
           ),
     );
 
