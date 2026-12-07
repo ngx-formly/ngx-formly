@@ -157,6 +157,10 @@ export class FieldFormExtension implements FormlyExtension {
   ): T[] {
     const validators: (ValidatorFn | AsyncValidatorFn)[] = [];
     const c = field.formControl;
+    if (hasKey(field) && c?._fields?.length === 1) {
+      field = c._fields[0];
+    }
+
     if (c?._fields?.length > 1) {
       c._fields
         .filter((f: FormlyFieldConfigCache) => !f._hide)
