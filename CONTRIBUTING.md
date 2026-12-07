@@ -109,11 +109,17 @@ exports. Edit those sources, then run `npm run build:mcp` to refresh the package
 Run `node --test build/mcp.test.mjs` after building to check content coverage and all four
 tools from an installed tarball without Angular. No separate MCP content registry is maintained.
 
-Pushing a `v*` tag starts npm publication for all packages. The publisher uses the `next` npm
-dist-tag for prereleases, including release candidates, and `latest` for stable versions.
-Run `node --test build/publish.test.mjs` to check tag selection without publishing packages.
+Pushing a `v*` tag builds and tests the tagged source once. Each npm package then has its
+own publish job in `release.yml`. If one upload fails, the other jobs continue. Stable
+versions use the `latest` npm dist-tag and prereleases use `next`.
 
-After npm publication, the separate `github-release` job publishes the matching version's
+After fixing a failed upload, select **Re-run failed jobs** in GitHub Actions. To resume a
+partial release from an older workflow, run `gh workflow run release.yml --ref main`.
+This builds the existing tag matching the version on `main`. Each job checks the npm
+tarball's integrity before skipping an already published version. A mismatch fails that
+job. Run `node --test build/publish.test.mjs` to test this behavior locally.
+
+After every npm package succeeds, the separate `github-release` job publishes the matching version's
 `CHANGELOG.md` entry as the GitHub release notes, including breaking changes and migration
 links. The tag must already exist and match `package.json`; missing or empty entries fail
 the job. Retries update the existing release, including a draft, and preserve its title
@@ -140,7 +146,7 @@ archive to the allowed branches while preserving the production branch and other
 See the [Netlify API reference](https://open-api.netlify.com/#tag/Site/operation/updateSite).
 
 If archiving fails after publication, rerun only the failed `archive-docs` job in GitHub
-Actions. Rerunning the successful publishing job would attempt to publish npm packages again.
+Actions.
 Run `node --test build/archive-docs.test.mjs` to check the archive automation locally;
 the tests use temporary Git repositories and mocked Netlify responses.
 
