@@ -1,13 +1,16 @@
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import menu from '../app.menu.json';
+import { version } from '../../../../package.json';
 
 describe('Migration navigation', () => {
-  it('links to every available upgrade guide, newest first', () => {
+  it('links to every released upgrade guide, newest first', () => {
+    const currentMajor = Number(version.split('.')[0]);
     const versions = readdirSync(resolve(__dirname, '../../../..'))
       .map((file) => /^UPGRADE-(\d+)\.0\.md$/.exec(file)?.[1])
       .filter(Boolean)
       .map(Number)
+      .filter((major) => major <= currentMajor)
       .sort((a, b) => b - a);
     const migrations = menu
       .find((section) => section.path === '/guide')
