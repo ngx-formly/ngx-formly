@@ -33,3 +33,7 @@ export { getFieldValue as ɵgetFieldValue } from './utils';
 export { clone as ɵclone } from './utils';
 export { observe as ɵobserve } from './utils';
 export { hasKey as ɵhasKey } from './utils';
+export { FORMLY_WEB_MCP as ɵFORMLY_WEB_MCP } from './web-mcp-loader';
+export type { FormlyFieldConfigCache as ɵFormlyFieldConfigCache } from './models';
+export { getKeyPath as ɵgetKeyPath, isEqualValue as ɵisEqualValue } from './utils';
+export { getValidationMessage as ɵgetValidationMessage } from './templates/validation-message';

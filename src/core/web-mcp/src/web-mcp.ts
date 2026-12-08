@@ -1,32 +1,16 @@
 import { NgZone } from '@angular/core';
 import { isObservable, Observable, Subscription } from 'rxjs';
-import { FormlyFieldConfig, FormlyFormOptions, FormlyWebMcpOptions } from '../models';
-import { FormlyConfig } from '../services/formly.config';
-import { clone, isEqualValue } from '../utils';
-import { getValidationMessage } from '../templates/validation-message';
-import { FormlyWebMcpField, collectFields, inputSchema, isJson, parsePatch, FormlyWebMcpInputSchema } from './fields';
-
-interface FormlyWebMcpTool {
-  name: string;
-  description: string;
-  inputSchema: FormlyWebMcpInputSchema;
-  annotations: { untrustedContentHint: boolean; consequentialHint?: boolean };
-  execute: (args: unknown, context?: { signal?: AbortSignal }) => Promise<unknown>;
-}
-
-interface FormlyWebMcpModelContext {
-  registerTool(tool: FormlyWebMcpTool, options: { signal: AbortSignal }): unknown;
-}
-
-export function modelContext(): FormlyWebMcpModelContext | undefined {
-  const hosts = globalThis as unknown as {
-    document?: { modelContext?: FormlyWebMcpModelContext };
-    navigator?: { modelContext?: FormlyWebMcpModelContext };
-  };
-  return [hosts.document?.modelContext, hosts.navigator?.modelContext].find(
-    (context) => typeof context?.registerTool === 'function',
-  );
-}
+import {
+  FormlyConfig,
+  FormlyFieldConfig,
+  FormlyFormOptions,
+  FormlyWebMcpOptions,
+  ɵclone as clone,
+  ɵisEqualValue as isEqualValue,
+  ɵgetValidationMessage as getValidationMessage,
+} from '@ngx-formly/core';
+import { FormlyWebMcpField, collectFields, inputSchema, isJson, parsePatch } from './fields';
+import { modelContext } from './model-context';
 
 const formNames = new WeakMap<object, number>();
 const SETTLE_TIMEOUT = 5000;

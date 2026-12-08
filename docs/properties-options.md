@@ -78,7 +78,7 @@ The output shares the `options.fieldChanges` payload shape; it does not forward 
 
 | Attribute            | Type         | Description   |
 | ---------            | -----        | ------------- |
-| webMcp               | `boolean`    | Experimental browser-agent participation. Inherits the nearest group's setting, then `extras.webMcp`, which defaults to false. Children can override either value. See [WebMCP](https://formly.dev/guide/web-mcp). |
+| webMcp               | `boolean`    | Requires `provideFormlyWebMcp()`. Controls browser-agent participation. Inherits the nearest group's setting, then `extras.webMcp`, which defaults to false. Children can override either value. See [WebMCP](https://formly.dev/guide/web-mcp). |
 | key                  | `string`     | The key that relates to the model. This will link the field value to the model. |
 | id                   | `string`     | This allows you to specify the `id` of your field. Note, the `id` is generated if not set. |
 | name                 | `string`     | If you wish, you can specify a specific `name` for your field. This is useful if you're posting the form to a server using techniques of yester-year. |

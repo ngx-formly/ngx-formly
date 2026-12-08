@@ -68,7 +68,7 @@ export interface ConfigOption {
   validationMessages?: ValidationMessageOption[];
   extras?: {
     /**
-     * Default WebMCP participation. Fields and groups can override it. Defaults to false.
+     * Default field participation when `provideFormlyWebMcp()` is registered. Fields and groups can override it. Defaults to false.
      * @experimental
      */
     webMcp?: boolean;
