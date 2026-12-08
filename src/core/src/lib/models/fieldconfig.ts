@@ -23,7 +23,7 @@ type FieldExpressions = { [property: string]: FieldExpression } & {
 
 export interface FormlyFieldConfig<Props = FormlyFieldProps & { [additionalProperties: string]: any }> {
   /**
-   * Whether browser agents can interact with this field through WebMCP.
+   * Whether browser agents can interact with this field when `provideFormlyWebMcp()` is registered.
    * Inherits the nearest enclosing group's setting, then `extras.webMcp`. Children can override either value.
    * Does not permit writes to hidden, disabled, or read-only controls, or expose password values.
    * @experimental
