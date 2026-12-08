@@ -151,3 +151,9 @@ visibility, disabled states, reset behavior, and each UI integration you use. In
 For SSR applications, check the server-rendered form and then interact with it after hydration. Async work needed
 for server rendering must be tracked through Angular's `PendingTasks` or an API that already tracks it, such as
 `HttpClient`.
+
+## Register WebMCP when upgrading to 11.4.1
+
+If you use experimental WebMCP in 11.3.0 or 11.4.0, import `provideFormlyWebMcp` from
+`@ngx-formly/core/web-mcp` and add `provideFormlyWebMcp()` to your providers. Keep your existing
+`webMcp` settings. See the [WebMCP guide](docs/web-mcp.md#enable-webmcp) for provider placement.

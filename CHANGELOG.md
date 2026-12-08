@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.4.1](https://github.com/ngx-formly/ngx-formly/compare/v11.4.0...v11.4.1) (2026-12-08)
+
+### Bug fixes
+
+* **core:** Keep experimental WebMCP out of application bundles unless the application opts in. When enabled, Formly loads WebMCP only in a browser that supports tool registration and when a form has a participating control ([#4283](https://github.com/ngx-formly/ngx-formly/pull/4283)).
+
+### Migration
+
+* **core:** If you use WebMCP in 11.3.0 or 11.4.0, import `provideFormlyWebMcp()` from `@ngx-formly/core/web-mcp` and add it to your providers. Keep your existing `webMcp` settings. See the [WebMCP guide](https://github.com/ngx-formly/ngx-formly/blob/v11.4.1/docs/web-mcp.md#enable-webmcp).
+
+### Release tooling
+
+* Publish npm packages independently so a failed upload can be retried without rerunning successful uploads ([48ec06a](https://github.com/ngx-formly/ngx-formly/commit/48ec06a932eddfd3956fb0449bf578d3058b0ffa)).
+
 ## [11.4.0](https://github.com/ngx-formly/ngx-formly/compare/v11.3.0...v11.4.0) (2026-12-07)
 
 ### Features
