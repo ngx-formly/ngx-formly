@@ -57,7 +57,7 @@ export class FormlySelectOptionsPipe implements PipeTransform, OnDestroy {
       scan((previous, value) => {
         const mapped = this.transformOptions(value, field);
         // Custom mappers own their option objects and may use their identity.
-        if ((field?.props || field?.templateOptions)?.mapProp) {
+        if (field?.props?.mapProp) {
           // Read the rows the same way `transformOptions` does, so any iterable with `forEach` (Set, Map) works.
           const sources: unknown[] = [];
           value?.forEach((option) => sources.push(option));
@@ -127,7 +127,7 @@ export class FormlySelectOptionsPipe implements PipeTransform, OnDestroy {
   }
 
   private transformSelectProps(field?: FormlyFieldConfig): ITransformOption {
-    const props = field?.props || field?.templateOptions || {};
+    const props = field?.props || {};
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Option mappings retain the consumer-defined values accepted by the public select API.
     const selectPropFn = (prop: any) => (typeof prop === 'function' ? prop : (o: any) => o[prop]);
 
@@ -168,7 +168,7 @@ export class FormlySelectOptionsPipe implements PipeTransform, OnDestroy {
           filter(({ property, type, field }) => {
             return (
               type === 'expressionChanges' &&
-              (property.indexOf('templateOptions.options') === 0 || property.indexOf('props.options') === 0) &&
+              property.startsWith('props.options') &&
               field === f &&
               // During a build the after-build callback refreshes the final options.
               !('_formControlsForCheck' in formOptions) &&

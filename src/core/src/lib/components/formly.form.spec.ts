@@ -1825,7 +1825,7 @@ describe('FormlyForm Component', () => {
       fields: [
         {
           key: 'bar.foo.c1.c2.c3', // nested key + required causes bug
-          templateOptions: {
+          props: {
             required: true,
           },
         },

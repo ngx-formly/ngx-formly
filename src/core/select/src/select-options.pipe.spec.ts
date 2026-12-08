@@ -57,8 +57,8 @@ describe('Pipe: FormlySelectOptionsPipe', () => {
     const spy = vi.fn();
     pipe.transform([], field).subscribe(spy);
     fieldChanges.next({ value: [], field, type: 'expressionChanges', property: 'props.options' });
+    fieldChanges.next({ value: [], field, type: 'expressionChanges', property: 'props.options[0].label' });
     fieldChanges.next({ value: [], field, type: 'expressionChanges', property: 'templateOptions.options' });
-    fieldChanges.next({ value: [], field, type: 'expressionChanges', property: 'test' });
     expect(spy).toHaveBeenCalledTimes(3);
   });
 

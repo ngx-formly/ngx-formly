@@ -25,7 +25,6 @@ export class CoreExtension implements FormlyExtension {
   prePopulate(field: FormlyFieldConfigCache) {
     const root = field.parent;
     this.initRootOptions(field);
-    this.initFieldProps(field);
     if (root) {
       Object.defineProperty(field, 'options', { get: () => root.options, configurable: true });
       Object.defineProperty(field, 'model', {
@@ -58,15 +57,6 @@ export class CoreExtension implements FormlyExtension {
 
   postPopulate(field: FormlyFieldConfigCache) {
     this.getFieldComponentInstance(field).postPopulate?.(field);
-  }
-
-  private initFieldProps(field: FormlyFieldConfigCache) {
-    field.props ??= field.templateOptions;
-    Object.defineProperty(field, 'templateOptions', {
-      get: () => field.props,
-      set: (props) => (field.props = props),
-      configurable: true,
-    });
   }
 
   private initRootOptions(field: FormlyFieldConfigCache) {
@@ -140,10 +130,7 @@ export class CoreExtension implements FormlyExtension {
       field.resetOnHide = true;
     }
 
-    if (
-      field.type !== 'formly-template' &&
-      (field.template || field.expressions?.template || field.expressionProperties?.template)
-    ) {
+    if (field.type !== 'formly-template' && (field.template || field.expressions?.template)) {
       field.type = 'formly-template';
     }
 

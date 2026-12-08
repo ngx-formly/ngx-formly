@@ -4,7 +4,7 @@ import { GUIDE_PAGES } from './guides.pages';
 
 export const guidesRoutes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'getting-started' },
-  { path: 'migration', pathMatch: 'full', redirectTo: 'migration/v11' },
+  { path: 'migration', pathMatch: 'full', redirectTo: 'migration/v12' },
   { path: 'migration/:id', component: DocumentationComponent, data: { pages: GUIDE_PAGES } },
   { path: ':id', component: DocumentationComponent, data: { pages: GUIDE_PAGES } },
 ];

@@ -40,7 +40,7 @@ This reports an error at `$[0].props.required`: `required` must be a boolean or 
 
 Use strict JSON with double quotes. Wrap a single field in an array. Comments, trailing commas, functions, and JavaScript object syntax are not accepted. Empty input is neutral; `[]` is valid.
 
-The result's `status` is `empty`, `invalid`, or `no-structural-errors`. A structural pass can still include warnings for deprecated aliases or likely misspellings. Custom types, wrappers, and properties remain supported. A pass does not verify component registration, expressions, adapter behavior, or model values. The service never executes expressions or application code.
+The result's `status` is `empty`, `invalid`, or `no-structural-errors`. A structural pass can still include warnings for likely misspellings. Custom types, wrappers, and properties remain supported. A pass does not verify component registration, expressions, adapter behavior, or model values. The service never executes expressions or application code.
 
 ## Public service limits
 

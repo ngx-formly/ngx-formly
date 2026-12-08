@@ -48,9 +48,7 @@ const PROP_SHAPE = {
   max: 'number',
   min: 'number',
   minLength: 'number',
-  minlength: 'number',
   maxLength: 'number',
-  maxlength: 'number',
   pattern: 'string',
   required: 'boolean',
   trackByIndex: 'boolean',
@@ -64,12 +62,9 @@ const FIELD_NAMES: (keyof FormlyFieldConfig)[] = [
   'key',
   'defaultValue',
   'props',
-  'templateOptions',
   'validation',
   'validators',
   'asyncValidators',
-  'hideExpression',
-  'expressionProperties',
   'expressions',
   'fieldGroup',
   'fieldArray',
@@ -80,7 +75,6 @@ const FIELD_NAMES: (keyof FormlyFieldConfig)[] = [
   'options',
   'form',
   'formControl',
-  'optionsTypes',
   'wrappers',
 ];
 const PROP_NAMES = [
@@ -95,7 +89,8 @@ const PROP_NAMES = [
   'keypress',
   'wheel',
 ];
-const DEPRECATED: Record<string, string> = {
+const REMOVED_PROPS: Record<string, string> = { minlength: 'minLength', maxlength: 'maxLength' };
+const REMOVED_FIELDS: Record<string, string> = {
   templateOptions: 'props',
   hideExpression: 'expressions.hide',
   expressionProperties: 'expressions',
@@ -158,11 +153,9 @@ export function validateFormlyJson(source: string): ConfigurationValidation {
     while (fields.length) {
       const { node, path } = fields.pop();
       if (!expect(node, path, ['object'])) continue;
-      spelling(node, path, FIELD_NAMES);
+      spelling(node, path, FIELD_NAMES, REMOVED_FIELDS);
       shape(node, path, FIELD_SHAPE);
       properties(node, path, (name, value, valuePath, key) => {
-        if (Object.hasOwn(DEPRECATED, name))
-          report(key, valuePath, `"${name}" is deprecated. Use ${DEPRECATED[name]} instead.`, 'warning');
         switch (name) {
           case 'key':
             if (expect(value, valuePath, ['string', 'number', 'null', 'array']) && value.type === 'array') {
@@ -170,19 +163,10 @@ export function validateFormlyJson(source: string): ConfigurationValidation {
             }
             break;
           case 'props':
-          case 'templateOptions':
             if (!expect(value, valuePath, ['object'])) break;
-            spelling(value, valuePath, PROP_NAMES);
+            spelling(value, valuePath, PROP_NAMES, REMOVED_PROPS);
             shape(value, valuePath, PROP_SHAPE, true);
-            properties(value, valuePath, (prop, child, childPath, propKey) => {
-              if (prop === 'minlength' || prop === 'maxlength') {
-                report(
-                  propKey,
-                  childPath,
-                  `"${prop}" is deprecated. Use ${prop === 'minlength' ? 'minLength' : 'maxLength'} instead.`,
-                  'warning',
-                );
-              }
+            properties(value, valuePath, (prop, child, childPath) => {
               if (prop === 'step' && child.value !== 'any') expect(child, childPath, ['number', 'null']);
               if (prop === 'attributes' && child.type === 'object') {
                 properties(child, childPath, (_, attribute, attributePath) =>
@@ -199,33 +183,23 @@ export function validateFormlyJson(source: string): ConfigurationValidation {
             fields.push({ node: value, path: valuePath });
             break;
           case 'wrappers':
-          case 'optionsTypes':
             if (expect(value, valuePath, ['array']))
               items(value, valuePath, (child, childPath) => expect(child, childPath, ['string']));
             break;
-          case 'hideExpression':
-            expect(value, valuePath, ['string', 'boolean']);
-            break;
           case 'expressions':
-          case 'expressionProperties':
             if (expect(value, valuePath, ['object']))
-              properties(value, valuePath, (_, child, childPath) => expect(child, childPath, ['string']));
+              properties(value, valuePath, (target, child, childPath, targetKey) => {
+                const correction = expressionTargetCorrection(target);
+                if (correction) report(targetKey, childPath, correction);
+                expect(child, childPath, ['string']);
+              });
             break;
           case 'validation':
             if (!expect(value, valuePath, ['object'])) break;
             shape(value, valuePath, { show: 'boolean', showAllErrors: 'boolean', messages: 'object' });
             properties(value, valuePath, (prop, child, childPath) => {
               if (prop === 'messages' && child.type === 'object')
-                properties(child, childPath, (name, message, messagePath, messageKey) => {
-                  expect(message, messagePath, ['string']);
-                  if (name === 'minlength' || name === 'maxlength')
-                    report(
-                      messageKey,
-                      messagePath,
-                      `"${name}" is deprecated. Use ${name === 'minlength' ? 'minLength' : 'maxLength'} instead.`,
-                      'warning',
-                    );
-                });
+                properties(child, childPath, (_, message, messagePath) => expect(message, messagePath, ['string']));
             });
             break;
           case 'validators':
@@ -283,16 +257,19 @@ export function validateFormlyJson(source: string): ConfigurationValidation {
     }
   }
 
-  function spelling(node: Node, path: Path, known: string[]) {
-    properties(node, path, (name, _, valuePath, key) => {
+  function spelling(node: Node, path: Path, known: string[], removed: Record<string, string>) {
+    properties(node, path, (name, value, valuePath, key) => {
+      if (Object.hasOwn(removed, name)) {
+        const replacement = name === 'hideExpression' && value.type === 'boolean' ? 'hide' : removed[name];
+        report(key, valuePath, `"${name}" was removed in v12. Use ${replacement} instead.`);
+        return;
+      }
       if (known.includes(name)) return;
-      // Prefer canonical casing over the deprecated lowercase length aliases.
-      const suggestions = known.filter((candidate) => candidate !== 'minlength' && candidate !== 'maxlength');
-      const sameCase = suggestions.filter((candidate) => candidate.toLowerCase() === name.toLowerCase());
+      const sameCase = known.filter((candidate) => candidate.toLowerCase() === name.toLowerCase());
       const candidates = sameCase.length
         ? sameCase
         : name.length >= 4
-          ? suggestions.filter(
+          ? known.filter(
               (candidate) => candidate.length >= 4 && oneEditApart(name.toLowerCase(), candidate.toLowerCase()),
             )
           : [];
@@ -300,6 +277,45 @@ export function validateFormlyJson(source: string): ConfigurationValidation {
         report(key, valuePath, `Did you mean "${candidates[0]}"? "${name}" may be a custom property.`, 'warning');
     });
   }
+}
+
+// Read only the field and prop names. Leave the rest of a custom target, including quoted keys, untouched.
+function readTargetProperty(path: string) {
+  const match = /^(?:\.?([\w$]+)|\[\s*(['"]?)([\w$]+)\2\s*\])(?=$|\.|\[)/.exec(path);
+  return match && { name: match[1] ?? match[3], rest: path.slice(match[0].length) };
+}
+
+function expressionTargetCorrection(target: string): string | undefined {
+  let path = target;
+  let root = readTargetProperty(path);
+  while (root && ['parent', 'fieldArray', 'fieldGroup'].includes(root.name)) {
+    path = root.rest;
+    if (root.name === 'fieldGroup') {
+      const index = readTargetProperty(path);
+      if (!index || !/^\d+$/.test(index.name)) return undefined;
+      path = index.rest;
+    }
+    root = readTargetProperty(path);
+  }
+  if (!root) return undefined;
+
+  let replacement: string;
+  if (root.name === 'props' || root.name === 'templateOptions') {
+    const prop = readTargetProperty(root.rest);
+    if (prop && Object.hasOwn(REMOVED_PROPS, prop.name)) {
+      replacement = `props.${REMOVED_PROPS[prop.name]}${prop.rest}`;
+    } else if (root.name === 'templateOptions') {
+      replacement = prop ? `props.${prop.name}${prop.rest}` : `props${root.rest}`;
+    }
+  } else if (root.name === 'hideExpression' && !root.rest) {
+    replacement = 'hide';
+  } else if (Object.hasOwn(REMOVED_FIELDS, root.name)) {
+    return `"${root.name}" was removed in v12. Use ${REMOVED_FIELDS[root.name]} in the field configuration instead.`;
+  }
+
+  if (!replacement) return undefined;
+  const prefix = target.slice(0, target.length - path.length);
+  return `Use "${prefix ? prefix + '.' : ''}${replacement}" as the expression target.`;
 }
 
 function properties(node: Node, path: Path, visit: (name: string, value: Node, path: Path, key: Node) => void) {

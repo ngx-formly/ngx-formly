@@ -12,7 +12,7 @@ import {
   assignFieldValue,
   hasKey,
 } from '../../utils';
-import { evalExpression, evalStringExpressionLegacy } from './utils';
+import { evalStringExpressionLegacy } from './utils';
 import { isObservable, Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { FormlyExtension } from '../../models';
@@ -62,12 +62,6 @@ export class FieldExpressionExtension implements FormlyExtension {
       }
     });
 
-    if (field.hideExpression) {
-      observe(field, ['hideExpression'], ({ currentValue: expr }) => {
-        field._expressions.hide = this.parseExpressions(field, 'hide', typeof expr === 'boolean' ? () => expr : expr);
-      });
-    }
-
     const evalExpr = (key: string, expr: any) => {
       if (isSignal(expr)) {
         field._expressions[key] = {
@@ -91,7 +85,7 @@ export class FieldExpressionExtension implements FormlyExtension {
         field._expressions[key] = {
           value$: (expr as Observable<unknown>).pipe(
             tap((v) => {
-              if (['props.disabled', 'templateOptions.disabled'].includes(key)) {
+              if (key === 'props.disabled') {
                 field._expressions[key].callback = this.parseExpressions(field, key, () => v).callback;
                 field._expressions[key].callback(true);
               } else {
@@ -107,14 +101,7 @@ export class FieldExpressionExtension implements FormlyExtension {
 
     field.expressions = field.expressions || {};
     for (const key of Object.keys(field.expressions)) {
-      observe(field, ['expressions', key], ({ currentValue: expr }) => {
-        evalExpr(key, isFunction(expr) && !isSignal(expr) ? (...args: any) => expr(field, args[3]) : expr);
-      });
-    }
-
-    field.expressionProperties = field.expressionProperties || {};
-    for (const key of Object.keys(field.expressionProperties)) {
-      observe(field, ['expressionProperties', key], ({ currentValue }) => evalExpr(key, currentValue));
+      observe(field, ['expressions', key], ({ currentValue }) => evalExpr(key, currentValue));
     }
   }
 
@@ -163,8 +150,8 @@ export class FieldExpressionExtension implements FormlyExtension {
   }
 
   protected parseExpressions(field: FormlyFieldConfigCache, path: string, expr: any) {
-    const isDisabledExpression = ['props.disabled', 'templateOptions.disabled'].includes(path);
-    let parentExpression: any;
+    const isDisabledExpression = path === 'props.disabled';
+    let parentExpression: () => boolean;
     if (field.parent && (path === 'hide' || isDisabledExpression)) {
       parentExpression = () => {
         if (isDisabledExpression) {
@@ -191,9 +178,18 @@ export class FieldExpressionExtension implements FormlyExtension {
       };
     }
 
-    expr = expr || (() => false);
     if (typeof expr === 'string') {
-      expr = this._evalStringExpression(expr, ['model', 'formState', 'field']);
+      const evaluate = this._evalStringExpression(expr || 'false', ['model', 'formState', 'field']);
+      if (!evaluate) {
+        // Finish registering observers so a later edit can correct the expression.
+        return {
+          callback: () => {
+            throw new Error(`[Formly Error] [Expression "${path}"] Invalid expression: ${expr}`);
+          },
+        };
+      }
+      expr = (field: FormlyFieldConfigCache, ignoreCache: boolean) =>
+        evaluate(field.model, field.options.formState, field, ignoreCache);
     }
 
     let currentValue: any;
@@ -204,11 +200,7 @@ export class FieldExpressionExtension implements FormlyExtension {
     return {
       callback: (ignoreCache?: boolean) => {
         try {
-          const exprValue = evalExpression(
-            parentExpression ? (...args: any) => parentExpression(field) || expr(...args) : expr,
-            { field },
-            [field.model, field.options.formState, field, ignoreCache],
-          );
+          const exprValue = parentExpression?.() || expr(field, ignoreCache);
 
           // `NaN !== NaN`, so an unchanged NaN result would otherwise count as a change on every check.
           let valueChanged = currentValue !== exprValue && !(Number.isNaN(currentValue) && Number.isNaN(exprValue));
@@ -391,7 +383,7 @@ export class FieldExpressionExtension implements FormlyExtension {
         throw error;
       }
 
-      if (['templateOptions.disabled', 'props.disabled'].includes(prop) && hasKey(field)) {
+      if (prop === 'props.disabled' && hasKey(field)) {
         // Angular enables descendants without updating a group's disabled property.
         if (value && field.cascadeDisabled !== false && field.formControl?.enabled) {
           field.formControl.disable();

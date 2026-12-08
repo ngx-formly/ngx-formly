@@ -356,7 +356,6 @@ describe('Service: FormlyJsonschema', () => {
           type: 'array',
           defaultValue: undefined,
           props: { ...emmptyFieldProps },
-          templateOptions: { ...emmptyFieldProps },
           fieldArray: expect.any(Function),
           validators: expectTypeValidator(['array']),
         };
@@ -374,7 +373,6 @@ describe('Service: FormlyJsonschema', () => {
 
         const childConfig: FormlyFieldConfig = {
           props: { ...emmptyFieldProps, required: true, removable: false },
-          templateOptions: { ...emmptyFieldProps, required: true, removable: false },
           type: 'string',
           defaultValue: undefined,
           parsers: [expect.any(Function)],
@@ -382,7 +380,6 @@ describe('Service: FormlyJsonschema', () => {
         };
         const childConfig2: FormlyFieldConfig = {
           props: { ...emmptyFieldProps, required: true, removable: false },
-          templateOptions: { ...emmptyFieldProps, required: true, removable: false },
           type: 'number',
           defaultValue: undefined,
           parsers: [expect.any(Function)],
@@ -412,7 +409,6 @@ describe('Service: FormlyJsonschema', () => {
 
         const childConfig: FormlyFieldConfig = {
           props: { ...emmptyFieldProps, required: true, removable: false },
-          templateOptions: { ...emmptyFieldProps, required: true, removable: false },
           type: 'string',
           defaultValue: undefined,
           parsers: [expect.any(Function)],
@@ -420,7 +416,6 @@ describe('Service: FormlyJsonschema', () => {
         };
         const childConfig2: FormlyFieldConfig = {
           props: { ...emmptyFieldProps, required: true, removable: false },
-          templateOptions: { ...emmptyFieldProps, required: true, removable: false },
           type: 'number',
           defaultValue: undefined,
           parsers: [expect.any(Function)],
@@ -428,7 +423,6 @@ describe('Service: FormlyJsonschema', () => {
         };
         const childConfig3: FormlyFieldConfig = {
           props: { ...emmptyFieldProps, required: true },
-          templateOptions: { ...emmptyFieldProps, required: true },
           type: 'boolean',
           defaultValue: undefined,
           validators: expectTypeValidator(['boolean']),
@@ -1270,7 +1264,6 @@ describe('Service: FormlyJsonschema', () => {
           type: 'string',
           defaultValue: undefined,
           props: emmptyFieldProps,
-          templateOptions: emmptyFieldProps,
           parsers: [expect.any(Function)],
           validators: expectTypeValidator(['string']),
         });
@@ -1355,10 +1348,6 @@ describe('Service: FormlyJsonschema', () => {
             ...emmptyFieldProps,
             label: 'address1',
           },
-          templateOptions: {
-            ...emmptyFieldProps,
-            label: 'address1',
-          },
         });
       });
 
@@ -1384,7 +1373,6 @@ describe('Service: FormlyJsonschema', () => {
           type: 'array',
           defaultValue: [],
           props: { ...emmptyFieldProps },
-          templateOptions: { ...emmptyFieldProps },
           fieldArray: expect.any(Function),
           validators: expectTypeValidator(['array']),
         };
@@ -2397,20 +2385,22 @@ describe('Service: FormlyJsonschema', () => {
       expect(props.label).toBe('Age');
     });
 
-    it('should handle legacy templateOptions on merge', () => {
-      const schema: JSONSchema7 = JSON.parse(`{
-        "type": "integer",
-        "widget": {
-          "formlyConfig": {
-            "templateOptions": {
-              "label": "Age"
-            }
-          }
-        }
-      }`);
+    it('passes merged widget props to the map callback', () => {
+      const schema = {
+        type: 'integer' as const,
+        title: 'Person age',
+        description: 'Years',
+        widget: { formlyConfig: { props: { label: 'Age' } } },
+      };
 
-      const { props } = formlyJsonschema.toFieldConfig(schema);
-      expect(props.label).toBe('Age');
+      const field = formlyJsonschema.toFieldConfig(schema, {
+        map: (field) => {
+          expect(field).not.toHaveProperty('templateOptions');
+          return { ...field, props: { ...field.props, label: `${field.props.label} (${field.props.description})` } };
+        },
+      });
+
+      expect(field.props.label).toBe('Age (Years)');
     });
 
     it('should override properties that have already been set', () => {

@@ -245,7 +245,7 @@ describe('FormlyValidationMessagesPipe', () => {
     expect(result.next).toHaveBeenCalledTimes(calls);
   });
 
-  it.each(['props.required', 'templateOptions.required', 'validation.messages.required', 'props.label'])(
+  it.each(['props.required', 'validation.messages.required', 'props.label'])(
     'updates for %s expressions on the same field',
     (property) => {
       const fieldChanges = new Subject<FormlyValueChangeEvent>();
