@@ -4,6 +4,24 @@ WebMCP lets browser AI agents discover and call a page's tools. Formly can descr
 
 This integration is experimental. The [WebMCP browser API](https://webmachinelearning.github.io/webmcp/) can still change. It is separate from Formly's [server MCP tools](https://formly.dev/guide/mcp), which help developers find documentation and validate configurations.
 
+## Enable WebMCP
+
+Register the provider in the application or route that uses WebMCP:
+
+```ts
+import { provideFormlyCore } from '@ngx-formly/core';
+import { provideFormlyWebMcp } from '@ngx-formly/core/web-mcp';
+
+export const appConfig = {
+  providers: [provideFormlyCore(), provideFormlyWebMcp()],
+};
+```
+
+For NgModule applications, add `provideFormlyWebMcp()` to the module's `providers`.
+Existing WebMCP users must add this provider when upgrading from 11.3.0 or 11.4.0.
+Applications that omit it produce no WebMCP chunk. With the provider, Formly loads the implementation
+when a browser supports tool registration and a form has a participating control.
+
 ## Choose which fields participate
 
 By default, fields do not participate. Opt in a field with `webMcp: true`:
@@ -36,8 +54,6 @@ Then exclude individual fields or groups with `webMcp: false`. The nearest expli
 ```
 
 Library-level `false` means excluded by default; it does not block explicit field opt-ins. Global opt-in also includes newly added fields. Exclude private fields explicitly. Excluding one visible editor excludes other visible editors of the same model value, even when they opt in.
-
-No additional provider or import is required. Formly loads the implementation on demand. It registers nothing during server rendering or on platforms without the browser API.
 
 ## Name a form and optionally allow submission
 
