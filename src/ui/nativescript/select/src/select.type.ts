@@ -23,9 +23,13 @@ export interface FormlySelectFieldConfig extends FormlyFieldConfig<SelectProps> 
 export class FormlyFieldSelect extends FieldType<FieldTypeConfig<SelectProps>> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- The public select methods retain consumer-defined option objects.
   tap(options: any[]) {
-    action({ title: this.props.label, actions: options.map((o) => o.label) }).then((selectedAction) =>
-      this.formControl.patchValue(options.find((o) => o.label === selectedAction).value),
-    );
+    action({ title: this.props.label, actions: options.map((o) => o.label) }).then((selectedAction) => {
+      // The dialog resolves with something other than an option label when it is dismissed.
+      const selected = options.find((o) => o.label === selectedAction);
+      if (selected) {
+        this.formControl.patchValue(selected.value);
+      }
+    });
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- The public select methods retain consumer-defined option objects.

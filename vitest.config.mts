@@ -6,6 +6,7 @@ import { generateMcpContent } from './build/mcp-content.mjs';
 export default defineConfig(async () => ({
   resolve: {
     alias: [
+      { find: '@nativescript/core/ui/dialogs', replacement: resolve('src/ui/nativescript/select/src/dialogs.stub.ts') },
       { find: '@ngx-formly/mcp', replacement: resolve('src/mcp/src/index.ts') },
       { find: /^src\/(.*)$/, replacement: resolve('src/$1') },
       { find: '@ngx-formly/core/testing', replacement: resolve('src/core/testing/src/private_api.ts') },
