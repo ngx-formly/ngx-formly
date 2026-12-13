@@ -12,9 +12,9 @@ describe('ui-nativescript: Select Type', () => {
     { label: 'Two', value: 2 },
   ];
 
-  const setup = () => {
+  const setup = (opts = options) => {
     const result = createFieldComponent(
-      { key: 'choice', type: 'select', props: { options } },
+      { key: 'choice', type: 'select', props: { options: opts } },
       {
         declarations: [FormlyFieldSelect],
         imports: [FormlySelectModule],
@@ -56,5 +56,36 @@ describe('ui-nativescript: Select Type', () => {
 
     await expect(Promise.all(chained)).resolves.toBeDefined();
     expect(field.formControl.value).toBeUndefined();
+  });
+
+  it('keeps the value when a dismissal resolves with an empty string and an option has an empty label', async () => {
+    const blankOptions = [
+      { label: 'One', value: 1 },
+      { label: '', value: 2 },
+    ];
+    // Android resolves '' on dismissal only when no cancel button text is passed.
+    vi.mocked(action).mockImplementation(async (opts) => (opts.cancelButtonText ? opts.cancelButtonText : ''));
+    const { field, select } = setup(blankOptions);
+    field.formControl.setValue(1);
+
+    select.tap(blankOptions);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(field.formControl.value).toBe(1);
+  });
+
+  it('sets the blank option when it is chosen explicitly', async () => {
+    const blankOptions = [
+      { label: 'One', value: 1 },
+      { label: '', value: 2 },
+    ];
+    vi.mocked(action).mockResolvedValue('');
+    const { field, select } = setup(blankOptions);
+    field.formControl.setValue(1);
+
+    select.tap(blankOptions);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(field.formControl.value).toBe(2);
   });
 });
