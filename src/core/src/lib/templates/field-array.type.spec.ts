@@ -67,6 +67,7 @@ describe('Array Field Type', () => {
     const [rows, group] = field.fieldGroup;
     const editor = group.fieldGroup[0];
     const movedControl = editor.formControl;
+    movedControl.addValidators((control) => (control.value === 'Taken' ? { taken: true } : null));
     const arrayType = query('formly-array').componentInstance as ArrayTypeComponent;
 
     arrayType.add(0, { name: 'N' });
@@ -77,6 +78,8 @@ describe('Array Field Type', () => {
     movedControl.setValue('A');
     expect(movedControl.valid).toBe(true);
     expect(field.model).toEqual({ rows: [{ name: 'N' }, { name: 'A' }] });
+    movedControl.setValue('Taken');
+    expect(movedControl.errors).toEqual({ taken: true });
 
     movedControl.disable();
     expect(editor.props.disabled).toBe(false);

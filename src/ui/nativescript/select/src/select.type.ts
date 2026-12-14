@@ -23,8 +23,19 @@ export interface FormlySelectFieldConfig extends FormlyFieldConfig<SelectProps> 
 export class FormlyFieldSelect extends FieldType<FieldTypeConfig<SelectProps>> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- The public select methods retain consumer-defined option objects.
   tap(options: any[]) {
-    action({ title: this.props.label, actions: options.map((o) => o.label) }).then((selectedAction) =>
-      this.formControl.patchValue(options.find((o) => o.label === selectedAction).value),
+    // Without a cancel button NativeScript's Android dialog resolves '' when dismissed, which would match
+    // an option with an empty label. An explicit cancel text that no option uses makes a dismissal distinguishable.
+    let cancelButtonText = 'Cancel';
+    while (options.some((o) => o.label === cancelButtonText)) {
+      cancelButtonText += ' ';
+    }
+    action({ title: this.props.label, cancelButtonText, actions: options.map((o) => o.label) }).then(
+      (selectedAction) => {
+        const selected = options.find((o) => o.label === selectedAction);
+        if (selected) {
+          this.formControl.patchValue(selected.value);
+        }
+      },
     );
   }
 
