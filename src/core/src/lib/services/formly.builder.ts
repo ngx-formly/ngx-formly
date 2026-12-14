@@ -1,4 +1,4 @@
-import { EventEmitter, Inject, Injectable, Injector, Optional, ViewContainerRef } from '@angular/core';
+import { DestroyRef, EventEmitter, Inject, Injectable, Injector, Optional, ViewContainerRef } from '@angular/core';
 import { UntypedFormGroup, UntypedFormArray, FormGroupDirective } from '@angular/forms';
 import { FormlyConfig } from './formly.config';
 import { FormlyFieldConfig, FormlyFormOptions, FormlyFieldConfigCache, ConfigOption } from '../models';
@@ -130,6 +130,20 @@ export class FormlyFormBuilder {
 
     if (!options._injector) {
       defineHiddenProp(options, '_injector', this.injector);
+      if (this.viewContainerRef && (options.signalForms ?? this.config.extras.signalForms)) {
+        const customBuild = options.build;
+        const customParent = options.parentForm;
+        this.injector.get(DestroyRef).onDestroy(() => {
+          delete options._injector;
+          delete options._viewContainerRef;
+          if (!customBuild) {
+            delete options.build;
+          }
+          if (!customParent) {
+            delete options.parentForm;
+          }
+        });
+      }
     }
 
     if (!options.build) {

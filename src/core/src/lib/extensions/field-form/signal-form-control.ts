@@ -1,4 +1,4 @@
-import { Injector, linkedSignal, signal, untracked, WritableSignal } from '@angular/core';
+import { DestroyRef, effect, Injector, linkedSignal, signal, untracked, WritableSignal } from '@angular/core';
 import {
   AbstractControl,
   AbstractControlOptions,
@@ -10,9 +10,11 @@ import {
   FormGroup,
   FormResetEvent,
   PristineChangeEvent,
+  StatusChangeEvent,
   TouchedChangeEvent,
   ValidationErrors,
   ValidatorFn,
+  ValueChangeEvent,
 } from '@angular/forms';
 import { disabled, SchemaFn, validate, ValidationError } from '@angular/forms/signals';
 import { CompatValidationError, SignalFormControl } from '@angular/forms/signals/compat';
@@ -43,6 +45,7 @@ export interface ParentInternals {
  * for Reactive Forms (Formly itself, `FormGroup.disable()`, consumers) keeps working.
  */
 export class FormlySignalFormControl extends SignalFormControl<unknown> {
+  private owner?: DestroyRef;
   private readonly disabledState: WritableSignal<boolean>;
   private readonly disabledChanges = new Set<(disabled: boolean) => void>();
   // Validators are plain functions: bumping this signal re-runs the rule that calls them.
@@ -98,6 +101,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
       },
       { injector },
     );
+    this.owner = injector?.get(DestroyRef);
     this.disabledState = disabledState;
     this.revalidate = revalidate;
     this.manualErrors = linkedSignal({ source: this.sourceValue, computation: (): undefined => undefined });
@@ -162,6 +166,58 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
         this.effectEvent = event;
       }
     };
+  }
+
+  // Angular destroyed the original effects with the previous view. Keep the app's control and subscriptions.
+  reconnect(injector: Injector): void {
+    if (!this.owner?.destroyed) {
+      return;
+    }
+
+    this.owner = injector.get(DestroyRef);
+    const events = (this as unknown as { _events: Subject<ControlEvent> })._events;
+    const watch = <T>(read: () => T, notify: (value: T) => ControlEvent) => {
+      effect(
+        () => {
+          const value = read();
+          untracked(() => events.next(notify(value)));
+        },
+        { injector },
+      );
+    };
+
+    watch(this.sourceValue, (value) => {
+      if (!Object.is(value, this.handledValue)) {
+        this.parent?.updateValueAndValidity({ sourceControl: this } as EventOptions);
+        this.valueChanges.emit(value);
+      }
+      return new ValueChangeEvent(value, this);
+    });
+    watch(
+      () => this.status,
+      (status) => {
+        this.statusChanges.emit(status);
+        return new StatusChangeEvent(status, this);
+      },
+    );
+    watch(
+      () => this.touched,
+      (touched) => {
+        if (touched !== this.synced.touched) {
+          this.syncParent('touched');
+        }
+        return new TouchedChangeEvent(touched, this);
+      },
+    );
+    watch(
+      () => this.dirty,
+      (dirty) => {
+        if (dirty !== this.synced.dirty) {
+          this.syncParent('dirty');
+        }
+        return new PristineChangeEvent(!dirty, this);
+      },
+    );
   }
 
   override get parent(): FormGroup | FormArray | null {

@@ -286,6 +286,8 @@ if (control instanceof SignalFormControl) {
 }
 ```
 
+Destroying `<formly-form>` stops the effects of controls created by Formly. When rendering it again (for example, inside `@if`), you can reuse the same `form`, `options` and `fields`. Formly reconnects the existing controls to the new view.
+
 #### Supported control operations
 
 A plain `SignalFormControl` rejects the imperative Reactive Forms API with `NG01920`. Formly's control forwards these calls, so code written for a `FormControl` keeps working:
@@ -311,7 +313,6 @@ A plain `SignalFormControl` rejects the imperative Reactive Forms API with `NG01
 - A `SignalFormControl` supplied by the application keeps its own validation and disabled rules. Use `props.disabled` on a Formly group to toggle its other controls. Calling Angular's `form.disable()` or `form.enable()` directly on a group containing a supplied signal control throws `NG01920`.
 - Formly updates the parent form when the control status changes; errors set on the parent with `setErrors()` are kept unless the disabled state changes. A signal form control placed in a `FormGroup` outside Formly does not notify that group on status changes ([angular/angular#72009](https://github.com/angular/angular/issues/72009)).
 - `setValue()`, `setErrors()`, `updateValueAndValidity()`, `disable()` and `enable()` emit `statusChanges` during the call. When Formly revalidates a field internally, it emits only if the status changes.
-- Destroying `<formly-form>` stops its controls' effects. When rendering it again (for example, inside `@if`), pass a new `form` and a new `options` object. You can reuse the same `fields` array. Formly rebuilds its cached controls for the new form.
 - A value written directly to the field tree (`fieldTree().value.set()`) reaches the input, `valueChanges` and the model when the effects run. Use `setValue()` when code in the same turn reads the model or adds or removes `fieldArray` rows.
 - An array or object mutated in place and set again does not notify signals that read `fieldTree().value()`. Set a new reference instead.
 - `emitEvent: false` suppresses `valueChanges`, `statusChanges` and parent events for that call. An earlier change or a write inside a `valueChanges` subscriber can still trigger a status notification. The `events` stream still emits when the effects run. `onlySelf: true` keeps value and status updates local to the control.

@@ -84,6 +84,9 @@ export class FieldFormExtension implements FormlyExtension {
         );
       }
     } else if (isLeafControl(control)) {
+      if (control instanceof FormlySignalFormControl) {
+        control.reconnect(field.options._injector);
+      }
       const value = hasKey(field) ? getFieldValue(field) : field.defaultValue;
       (control as { defaultValue: unknown }).defaultValue = value;
     }

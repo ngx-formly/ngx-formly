@@ -814,6 +814,49 @@ describe('FormlyForm Component', () => {
       expect(values).toEqual([]);
     });
 
+    it('should reconnect existing and new signal controls when remounting the same form and options', () => {
+      const fields = [{ key: 'name', type: 'input' }];
+      const { form, setInputs, queryAll, model } = renderComponent(
+        { options: { signalForms: true }, fields, model: { name: 'Alice' } },
+        {
+          template: `@if (form) {
+            <formly-form [form]="form" [fields]="fields" [options]="options" [model]="model" />
+          }`,
+        },
+      );
+      const name = form.get('name') as SignalFormControl<string>;
+      setInputs({ form: null });
+      setInputs({ form });
+      setInputs({ fields: [...fields, { key: 'city', type: 'input' }] });
+      expect(form.get('name')).toBe(name);
+      const city = form.get('city') as SignalFormControl<string>;
+      const changed = vi.fn();
+      name.valueChanges.subscribe(changed);
+      name.fieldTree().value.set('Bob');
+      city.fieldTree().value.set('Bern');
+      TestBed.tick();
+      expect(model).toEqual({ name: 'Bob', city: 'Bern' });
+      expect(changed.mock.calls).toEqual([['Bob']]);
+      name.fieldTree().markAsTouched();
+      name.fieldTree().markAsDirty();
+      TestBed.tick();
+      expect(form.touched).toBe(true);
+      expect(form.dirty).toBe(true);
+      const inputs = queryAll<HTMLInputElement>('input').map((el) => el.nativeElement);
+      expect(inputs.map((input) => input.value)).toEqual(['Bob', 'Bern']);
+
+      name.disable();
+      city.disable();
+      TestBed.tick();
+      expect(inputs.map((input) => input.disabled)).toEqual([true, true]);
+
+      setInputs({ form: null });
+      changed.mockClear();
+      name.sourceValue.set('Carol');
+      TestBed.tick();
+      expect(changed).not.toHaveBeenCalled();
+    });
+
     it('should forward signal changes after remounting the same fields with a new form and options', () => {
       const { setInputs, query, model } = renderComponent(
         {
