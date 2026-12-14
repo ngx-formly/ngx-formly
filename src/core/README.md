@@ -86,6 +86,7 @@ These ship with `@ngx-formly/core` and do not need separate npm installs:
 - `@ngx-formly/core/select` provides shared select-option types and the `FormlySelectOptionsPipe`.
 - `@ngx-formly/core/preset` registers reusable field presets.
 - `@ngx-formly/core/testing` provides helpers for testing custom Formly fields.
+- `@ngx-formly/core/web-mcp` provides `provideFormlyWebMcp()` for [browser-agent access to participating fields](https://formly.dev/guide/web-mcp).
 
 ## Which Version to use?
 

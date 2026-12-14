@@ -6,6 +6,7 @@ function renderComponent(field: FormlyFieldConfig) {
   return createFieldComponent(field, {
     imports: [FormlyInputModule],
     config: {
+      types: [{ name: 'input', defaultOptions: { props: { label: 'Input', description: 'Input description' } } }],
       presets: [
         { name: 'test', config: { key: 'test', type: 'input', props: { label: 'testlabel' } } },
         {
@@ -42,6 +43,15 @@ describe('Preset Substitution Extension', () => {
     const config = { type: '#blub' };
 
     expect(() => renderComponent(config)).toThrow();
+  });
+
+  it('fills missing props from the preset before applying input type defaults', () => {
+    const { field } = renderComponent({ type: '#test', props: { placeholder: 'Enter a name' } });
+    expect(field.props).toMatchObject({
+      label: 'testlabel',
+      placeholder: 'Enter a name',
+      description: 'Input description',
+    });
   });
 
   it('should correctly merge additional properties', () => {

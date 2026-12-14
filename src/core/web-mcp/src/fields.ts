@@ -1,6 +1,10 @@
-import { FormlyFieldConfig, FormlyFieldConfigCache } from '../models';
+import {
+  FormlyFieldConfig,
+  ɵFormlyFieldConfigCache as FormlyFieldConfigCache,
+  ɵgetKeyPath as getKeyPath,
+  ɵisEqualValue as isEqualValue,
+} from '@ngx-formly/core';
 import { FormArray, FormGroup } from '@angular/forms';
-import { getKeyPath, isEqualValue } from '../utils';
 
 export interface FormlyWebMcpInputSchema {
   type?: string | string[];

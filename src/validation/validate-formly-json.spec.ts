@@ -89,7 +89,7 @@ describe('Formly JSON configuration validation', () => {
         },
       ],
     ],
-    ['a boolean legacy hideExpression', [{ hideExpression: true }]],
+    ['static visibility', [{ hide: true }]],
     [
       'fieldArray and fieldGroup together',
       [{ fieldArray: { fieldGroup: [{ type: 'input' }] }, fieldGroup: [{ key: 0 }] }],
@@ -146,8 +146,9 @@ describe('Formly JSON configuration validation', () => {
     [[{ fieldArray: [] }], [0, 'fieldArray']],
     [[{ fieldArray: { fieldGroup: [null] } }], [0, 'fieldArray', 'fieldGroup', 0]],
     [[{ wrappers: [false] }], [0, 'wrappers', 0]],
+    [[{ expressions: { 'templateOptions.disabled': 'true' } }], [0, 'expressions', 'templateOptions.disabled']],
     [[{ expressions: { hide: true } }], [0, 'expressions', 'hide']],
-    [[{ expressionProperties: { 'props.required': false } }], [0, 'expressionProperties', 'props.required']],
+    [[{ expressions: { 'props.required': false } }], [0, 'expressions', 'props.required']],
     [[{ validation: { messages: { required: 1 } } }], [0, 'validation', 'messages', 'required']],
     [[{ validators: { validation: 'email' } }], [0, 'validators', 'validation']],
     [[{ validators: { validation: [{}] } }], [0, 'validators', 'validation', 0]],
@@ -159,28 +160,79 @@ describe('Formly JSON configuration validation', () => {
     expect(errors(fields)).toEqual([expect.objectContaining({ path })]);
   });
 
-  it('warns about supported aliases and names their replacements', () => {
-    const fields = [
+  it.each([
+    ['templateOptions', {}, 'props'],
+    ['hideExpression', true, 'hide'],
+    ['hideExpression', false, 'hide'],
+    ['hideExpression', 'model.hidden', 'expressions.hide'],
+    ['expressionProperties', {}, 'expressions'],
+    ['optionsTypes', [], 'a field preset'],
+  ] as const)('rejects removed field option %s with value %j', (name, value, replacement) => {
+    expect(check([{ fieldGroup: [{ [name]: value }] }]).diagnostics).toEqual([
+      expect.objectContaining({
+        severity: 'error',
+        path: [0, 'fieldGroup', 0, name],
+        message: `"${name}" was removed in v12. Use ${replacement} instead.`,
+      }),
+    ]);
+  });
+
+  it.each([
+    ['hideExpression', 'hide'],
+    ['props.minlength', 'props.minLength'],
+    ["props['maxlength']", 'props.maxLength'],
+    ['templateOptions.minlength', 'props.minLength'],
+    ['["templateOptions"].required', 'props.required'],
+    ["templateOptions['disabled']", 'props.disabled'],
+    ["['templateOptions']['maxlength']", 'props.maxLength'],
+    ["templateOptions['custom.key']", "props['custom.key']"],
+    ['parent.templateOptions.label', 'parent.props.label'],
+    ['fieldGroup[0].templateOptions.label', 'fieldGroup[0].props.label'],
+    ['parent.fieldGroup[1]["props"].maxlength', 'parent.fieldGroup[1].props.maxLength'],
+    ['fieldArray.hideExpression', 'fieldArray.hide'],
+  ])('suggests a working replacement for expression target %s', (target, replacement) => {
+    expect(check([{ expressions: { [target]: 'model.value' } }]).diagnostics).toEqual([
+      expect.objectContaining({
+        path: [0, 'expressions', target],
+        severity: 'error',
+        message: `Use "${replacement}" as the expression target.`,
+      }),
+    ]);
+    expect(check([{ expressions: { [replacement]: 'model.value' } }]).diagnostics).toEqual([]);
+  });
+
+  it('preserves custom model paths, native attributes, and custom message keys in expressions', () => {
+    expect(
+      check([
+        {
+          expressions: {
+            'model.templateOptions.minlength': 'model.limit',
+            'parent.model.templateOptions.label': 'model.value',
+            'fieldGroup[0].props.attributes.maxlength': 'model.limit',
+            'props.attributes.maxlength': 'model.limit',
+            'validation.messages.minlength': 'model.message',
+            'props["custom.minlength"]': 'model.limit',
+          },
+        },
+      ]).diagnostics,
+    ).toEqual([]);
+  });
+
+  it('rejects removed length props and accepts arbitrary validator message keys', () => {
+    const diagnostics = check([
       {
-        templateOptions: { minlength: 1, maxlength: 3 },
-        hideExpression: false,
-        expressionProperties: {},
-        optionsTypes: [],
-        validation: { messages: { minlength: 'Too short', maxlength: 'Too long' } },
+        props: { minlength: 1, maxlength: 3 },
+        validation: { messages: { minlength: 'Custom minimum', maxlength: 'Custom maximum' } },
       },
-    ];
-    const diagnostics = check(fields).diagnostics;
-    expect(diagnostics).toHaveLength(8);
-    expect(diagnostics.every((item) => item.severity === 'warning')).toBe(true);
-    expect(diagnostics.map((item) => item.message)).toEqual(
-      expect.arrayContaining([
-        '"templateOptions" is deprecated. Use props instead.',
-        '"hideExpression" is deprecated. Use expressions.hide instead.',
-        '"expressionProperties" is deprecated. Use expressions instead.',
-        '"optionsTypes" is deprecated. Use a field preset instead.',
-        '"minlength" is deprecated. Use minLength instead.',
-        '"maxlength" is deprecated. Use maxLength instead.',
-      ]),
+    ]).diagnostics;
+    expect(diagnostics).toEqual(
+      ['minLength', 'maxLength'].map((name) =>
+        expect.objectContaining({
+          severity: 'error',
+          path: [0, 'props', name.toLowerCase()],
+          message: expect.stringContaining(`Use ${name} instead.`),
+        }),
+      ),
     );
   });
 
@@ -248,7 +300,6 @@ describe('Formly JSON configuration validation', () => {
       errors([
         {
           expressions: { hide: expression },
-          hideExpression: expression,
           validators: { custom: { expression } },
           template: '<script>throw new Error("Never run")</script>',
         },

@@ -72,20 +72,10 @@ export class FieldValidationExtension implements FormlyExtension {
               return Validators.pattern(value)(control);
             case 'minLength':
               const minLengthResult = Validators.minLength(value)(control);
-              const minLengthKey =
-                this.config.getValidatorMessage('minlength') || field.validation?.messages?.minlength
-                  ? 'minlength'
-                  : 'minLength';
-
-              return minLengthResult ? { [minLengthKey]: minLengthResult.minlength } : null;
+              return minLengthResult ? { minLength: minLengthResult.minlength } : null;
             case 'maxLength':
               const maxLengthResult = Validators.maxLength(value)(control);
-              const maxLengthKey =
-                this.config.getValidatorMessage('maxlength') || field.validation?.messages?.maxlength
-                  ? 'maxlength'
-                  : 'maxLength';
-
-              return maxLengthResult ? { [maxLengthKey]: maxLengthResult.maxlength } : null;
+              return maxLengthResult ? { maxLength: maxLengthResult.maxlength } : null;
             case 'min':
               return Validators.min(value)(control);
             case 'max':

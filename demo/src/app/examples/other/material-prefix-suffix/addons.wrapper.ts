@@ -57,13 +57,13 @@ export class FormlyWrapperAddons extends FieldWrapper implements AfterViewInit {
 
   addonRightClick($event: MouseEvent) {
     if (this.props.addonRight.onClick) {
-      this.props.addonRight.onClick(this.to, this, $event);
+      this.props.addonRight.onClick(this.props, this, $event);
     }
   }
 
   addonLeftClick($event: MouseEvent) {
     if (this.props.addonLeft.onClick) {
-      this.props.addonLeft.onClick(this.to, this, $event);
+      this.props.addonLeft.onClick(this.props, this, $event);
     }
   }
 }

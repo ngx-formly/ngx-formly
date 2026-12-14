@@ -22,6 +22,10 @@
       {
         "path": "/api/core/testing",
         "label": "Testing"
+      },
+      {
+        "path": "/api/core/web-mcp",
+        "label": "Web Mcp"
       }
     ]
   },

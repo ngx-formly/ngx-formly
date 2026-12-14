@@ -211,7 +211,7 @@ describe('Formly MCP over Streamable HTTP', () => {
 
   it('keeps warnings visible with a qualified pass', async () => {
     await connect();
-    expect((await validate('[{"templateOptions":{}}]')).structuredContent).toMatchObject({
+    expect((await validate('[{"fieldgroup":[]}]')).structuredContent).toMatchObject({
       status: 'no-structural-errors',
       errorCount: 0,
       warningCount: 1,
@@ -221,7 +221,7 @@ describe('Formly MCP over Streamable HTTP', () => {
 
   it('counts all diagnostics even when the only error is beyond the response limit', async () => {
     await connect();
-    const source = JSON.stringify([...Array.from({ length: 101 }, () => ({ templateOptions: {} })), { props: false }]);
+    const source = JSON.stringify([...Array.from({ length: 101 }, () => ({ fieldgroup: [] })), { props: false }]);
     const result = (await validate(source)).structuredContent;
     expect(result).toMatchObject({ status: 'invalid', warningCount: 101, errorCount: 1, truncated: true });
     expect(result).toHaveProperty('diagnostics.length', 100);

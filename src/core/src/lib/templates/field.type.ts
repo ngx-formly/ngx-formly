@@ -49,11 +49,6 @@ export abstract class FieldType<F extends FormlyFieldConfig = FormlyFieldConfig>
     return (this.field.props || {}) as NonNullable<F['props']>;
   }
 
-  /** @deprecated Use `props` instead. */
-  get to() {
-    return this.props;
-  }
-
   get showError(): boolean {
     return this.options.showError(this);
   }

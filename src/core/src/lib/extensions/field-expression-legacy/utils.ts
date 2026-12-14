@@ -9,15 +9,3 @@ export function evalStringExpressionLegacy(expression: string, argNames: string[
     console.error(error);
   }
 }
-
-export function evalExpression(
-  expression: string | ((...value: any[]) => any) | boolean,
-  thisArg: any,
-  argVal: any[],
-): any {
-  if (typeof expression === 'function') {
-    return expression.apply(thisArg, argVal);
-  } else {
-    return expression ? true : false;
-  }
-}

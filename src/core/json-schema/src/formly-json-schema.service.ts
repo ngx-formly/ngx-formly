@@ -568,7 +568,6 @@ export class FormlyJsonschema {
       field = this.mergeFields(field, schema.widget.formlyConfig);
     }
 
-    field.templateOptions = field.props;
     // if there is a map function passed in, use it to allow the user to
     // further customize how fields are being mapped
     return options.map ? options.map(field, schema) : field;
@@ -1097,11 +1096,10 @@ export class FormlyJsonschema {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Widget configuration can contain recursively nested values and custom extension keys.
   private mergeFields(f1: any, f2: any) {
     for (const prop in f2) {
-      const f1Prop = prop === 'templateOptions' ? 'props' : prop;
-      if (isObject(f1[f1Prop]) && isObject(f2[prop])) {
-        f1[f1Prop] = this.mergeFields(f1[f1Prop], f2[prop]);
+      if (isObject(f1[prop]) && isObject(f2[prop])) {
+        f1[prop] = this.mergeFields(f1[prop], f2[prop]);
       } else if (f2[prop] != null) {
-        f1[f1Prop] = f2[prop];
+        f1[prop] = f2[prop];
       }
     }
 

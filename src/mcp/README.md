@@ -33,7 +33,7 @@ The response includes both `structuredContent` and an equivalent JSON text block
 
 Empty input is neutral; `[]` passes. Warnings can accompany `no-structural-errors`. Invalid configurations are normal tool results; invalid tool arguments, oversized source, and unexpected failures are tool errors.
 
-Checks cover strict JSON and shared configuration structure, including nested fields, supported deprecated aliases, and likely property misspellings. Custom types, wrappers, properties, and arbitrary option data remain supported. Expressions are never executed. Registration, application behavior, adapter-specific rules, and model validation are outside the scope; a structural pass cannot guarantee that a form works at runtime.
+Checks cover strict JSON and shared configuration structure, including nested fields, removed field options, and likely property misspellings. Custom types, wrappers, properties, and arbitrary option data remain supported. Expressions are never executed. Registration, application behavior, adapter-specific rules, and model validation are outside the scope; a structural pass cannot guarantee that a form works at runtime.
 
 ## Limits and privacy
 

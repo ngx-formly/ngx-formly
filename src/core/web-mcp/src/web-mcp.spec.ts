@@ -12,7 +12,9 @@ import {
   FormlyForm,
   FormlyFormOptions,
   provideFormlyCore,
+  ɵFORMLY_WEB_MCP,
 } from '@ngx-formly/core';
+import { provideFormlyWebMcp } from '@ngx-formly/core/web-mcp';
 import { createComponent, FormlyInputModule } from '@ngx-formly/core/testing';
 import { collectFields, parsePatch } from './fields';
 
@@ -52,6 +54,7 @@ describe('WebMCP', () => {
         '<formly-form [form]="form" [fields]="fields" [model]="model" [options]="options" (modelChange)="changed($event)" />',
       inputs: { fields, form: new UntypedFormGroup({}), model, options, changed: vi.fn() },
       imports: [FormlyInputModule, Repeat],
+      providers: [provideFormlyWebMcp()],
       config: {
         ...config,
         types: [
@@ -126,10 +129,34 @@ describe('WebMCP', () => {
     expect((await fill({ profile: { secret: 'no' } })).status).toBe('rejected');
   });
 
+  it('loads once a supported browser has a participating field', async () => {
+    TestBed.configureTestingModule({
+      imports: [FormlyInputModule, FormlyForm],
+      providers: [provideFormlyCore(), provideFormlyWebMcp()],
+    });
+    const load = vi.spyOn(TestBed.inject(ɵFORMLY_WEB_MCP), 'load');
+    const fixture = TestBed.createComponent(FormlyForm);
+    fixture.componentRef.setInput('options', { webMcp: { name: 'test' } });
+    const setParticipation = (enabled: boolean) => {
+      fixture.componentRef.setInput('fields', [field('name', { webMcp: enabled })]);
+      fixture.detectChanges();
+    };
+
+    setParticipation(false);
+    expect(load).not.toHaveBeenCalled();
+    Object.defineProperty(document, 'modelContext', { configurable: true, value: {} });
+    setParticipation(true);
+    expect(load).not.toHaveBeenCalled();
+    Object.defineProperty(document, 'modelContext', { configurable: true, value: api });
+    setParticipation(true);
+    await tool();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it('works through the standalone component and model signals', async () => {
     TestBed.configureTestingModule({
       imports: [FormlyInputModule, StandaloneHost],
-      providers: [provideFormlyCore(), provideZonelessChangeDetection()],
+      providers: [provideFormlyCore(), provideFormlyWebMcp(), provideZonelessChangeDetection()],
     });
     const fixture = TestBed.createComponent(StandaloneHost);
     const host = fixture.componentInstance;
@@ -498,6 +525,7 @@ describe('WebMCP', () => {
       template: '<formly-form [fields]="first" /><formly-form [fields]="second" />',
       inputs: { first: [field()], second: [field()] },
       imports: [FormlyInputModule],
+      providers: [provideFormlyWebMcp()],
       config: { extras: { webMcp: true } },
     });
     await vi.waitFor(() => expect(registered.size).toBe(2));

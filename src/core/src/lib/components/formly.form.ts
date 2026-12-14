@@ -20,9 +20,7 @@ import {
   untracked,
   effect,
   isWritableSignal,
-  PLATFORM_ID,
 } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
 import { UntypedFormGroup, UntypedFormArray } from '@angular/forms';
 import { FormlyFieldConfig, FormlyFormOptions, FormlyFieldConfigCache, FormlyValueChangeEvent } from '../models';
 import { FormlyFormBuilder } from '../services/formly.builder';
@@ -33,6 +31,7 @@ import { clearControl } from '../extensions/field-form/utils';
 import { FormlyFieldTemplates, FormlyTemplate, LegacyFormlyTemplate } from './formly.template';
 import { of, Subscription } from 'rxjs';
 import { FormlyField } from './formly.field';
+import { FORMLY_WEB_MCP } from '../web-mcp-loader';
 
 /**
  * The `<form-form>` component is the main container of the form,
@@ -113,7 +112,7 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly injector = inject(Injector);
-  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly webMcpLoader = inject(FORMLY_WEB_MCP, { optional: true });
   private webMcp?: { refresh(): void; destroy(): void };
   private webMcpLoading = false;
   private _modelChangeValue: unknown = {};
@@ -248,29 +247,19 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
   }
 
   private checkWebMcp() {
-    if (!this.browser || this.destroyRef.destroyed || !this.options?.fieldChanges) return;
+    if (!this.webMcpLoader || this.destroyRef.destroyed || !this.options?.fieldChanges) return;
     if (this.webMcp) {
       this.webMcp.refresh();
       return;
     }
-    if (this.webMcpLoading) return;
-    const hosts = globalThis as unknown as {
-      document?: { modelContext?: unknown };
-      navigator?: { modelContext?: unknown };
-    };
-    if (!hosts.document?.modelContext && !hosts.navigator?.modelContext) return;
-    const participates = (field: FormlyFieldConfig, inherited: boolean): boolean => {
-      const enabled = field.webMcp ?? inherited;
-      return field.fieldGroup
-        ? field.fieldGroup.some((child) => child && participates(child, enabled))
-        : enabled && !!field.formControl;
-    };
-    if (!participates(this.field, !!this.config.extras.webMcp)) return;
+    if (this.webMcpLoading || !this.webMcpLoader.canLoad(this.field, !!this.config.extras.webMcp)) return;
     this.webMcpLoading = true;
     this.ngZone.runOutsideAngular(() => {
-      void import('../web-mcp/web-mcp')
-        .then(({ createWebMcp, modelContext }) => {
-          if (!this.destroyRef.destroyed && modelContext()) {
+      void this.webMcpLoader
+        .load()
+        .then(({ createWebMcp }) => {
+          this.webMcpLoading = false;
+          if (!this.destroyRef.destroyed && this.webMcpLoader.canLoad(this.field, !!this.config.extras.webMcp)) {
             this.webMcp = createWebMcp(() => this.field, this.config, this.ngZone);
           }
         })

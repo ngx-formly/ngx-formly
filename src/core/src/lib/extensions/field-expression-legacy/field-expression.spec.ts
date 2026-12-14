@@ -1,4 +1,4 @@
-import { FormlyValueChangeEvent } from '@ngx-formly/core';
+import { FormlyValueChangeEvent, withFormlyFieldExpression } from '@ngx-formly/core';
 import { MockInstance } from 'vitest';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -22,6 +22,42 @@ function buildField({ model, options, ...field }: FormlyFieldConfigCache): Forml
 }
 
 describe('FieldExpressionExtension', () => {
+  describe.each([
+    ['JavaScript', {}],
+    ['CSP-safe', withFormlyFieldExpression()],
+  ] as const)('%s expression engine', (_, config) => {
+    it('uses the field argument', () => {
+      const { field } = createFieldComponent(
+        {
+          key: 'city',
+          model: { country: 'CH' },
+          options: { formState: { prefix: 'Address' } },
+          expressions: {
+            'props.label': "formState.prefix + ' ' + field.key + ' ' + model.country",
+            'props.description': (field) => field.props.label,
+            'props.readonly': 'this?.field === field',
+          },
+        },
+        { config },
+      );
+
+      expect(field.props).toMatchObject({ label: 'Address city CH', description: 'Address city CH', readonly: false });
+    });
+
+    it.each(['hide', 'props.disabled'])('keeps reporting an invalid %s expression until corrected', (target) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const field: FormlyFieldConfig = { key: 'city', expressions: { [target]: 'model.', 'props.label': "'Ready'" } };
+      const error = `[Formly Error] [Expression "${target}"] Invalid expression: model.`;
+      expect(() => createFieldComponent(field, { config })).toThrow(error);
+      expect(() => field.options.build()).toThrow(error);
+
+      field.expressions[target] = 'true';
+      field.options.build();
+      expect(target === 'hide' ? field.hide : field.props.disabled).toBe(true);
+      expect(field.props.label).toBe('Ready');
+    });
+  });
+
   describe('signal expressions', () => {
     const flush = (detectChanges: () => void) => {
       TestBed.tick();
@@ -372,7 +408,6 @@ describe('FieldExpressionExtension', () => {
     it.each([
       { expressions: { hide: '!!model.hidden' } },
       { expressions: { hide: ({ model }: FormlyFieldConfig) => !!model.hidden } },
-      { hideExpression: '!!model.hidden' },
     ])('should restore defaults on rebuild and reset with %p', (config) => {
       const field = buildField({ key: 'foo', defaultValue: 'default', ...config });
 
@@ -559,16 +594,7 @@ describe('FieldExpressionExtension', () => {
       expect(field.options._hiddenFieldsForCheck).toEqual([]);
     });
 
-    it('should evaluate boolean expression', () => {
-      const field = buildField({
-        key: 'text',
-        hideExpression: true,
-      });
-
-      expect(field.hide).toBe(true);
-    });
-
-    it('should provide model, formState and field args', () => {
+    it('should pass the field to the expression callback', () => {
       const spy = vi.fn();
       const field = buildField({
         expressions: { hide: spy },
@@ -748,7 +774,7 @@ describe('FieldExpressionExtension', () => {
       expect(field.props.label).toEqual('test');
     });
 
-    it('should provide model, formState and field args', () => {
+    it('should pass the field to the expression callback', () => {
       const spy = vi.fn();
       const field = buildField({
         expressions: {
@@ -923,30 +949,27 @@ describe('FieldExpressionExtension', () => {
         expect(field.formControl.enabled).toBe(true);
       });
 
-      it.each(['props.disabled', 'templateOptions.disabled'])(
-        'should preserve a child %s expression when its parent is enabled',
-        (property) => {
-          let disabled = true;
-          const field = buildField({
-            key: 'group',
-            expressions: { [property]: () => disabled },
-            fieldGroup: [
-              { key: 'child', expressions: { [property]: () => true } },
-              { key: 'sibling', expressions: { [property]: () => false } },
-            ],
-          });
-          const [child, sibling] = field.fieldGroup;
+      it('should preserve a child disabled expression when its parent is enabled', () => {
+        let disabled = true;
+        const field = buildField({
+          key: 'group',
+          expressions: { 'props.disabled': () => disabled },
+          fieldGroup: [
+            { key: 'child', expressions: { 'props.disabled': () => true } },
+            { key: 'sibling', expressions: { 'props.disabled': () => false } },
+          ],
+        });
+        const [child, sibling] = field.fieldGroup;
 
-          for (const value of [false, true, false]) {
-            disabled = value;
-            field.options.checkExpressions(field.parent);
-            expect(child.props.disabled).toBe(true);
-            expect(child.formControl.disabled).toBe(true);
-            expect(sibling.props.disabled).toBe(value);
-            expect(sibling.formControl.disabled).toBe(value);
-          }
-        },
-      );
+        for (const value of [false, true, false]) {
+          disabled = value;
+          field.options.checkExpressions(field.parent);
+          expect(child.props.disabled).toBe(true);
+          expect(child.formControl.disabled).toBe(true);
+          expect(sibling.props.disabled).toBe(value);
+          expect(sibling.formControl.disabled).toBe(value);
+        }
+      });
 
       it('should preserve observable child disabled expressions when its parent is enabled', () => {
         let disabled = true;
