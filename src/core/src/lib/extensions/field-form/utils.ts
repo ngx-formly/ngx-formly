@@ -207,10 +207,7 @@ export function registerControl(
     if (isSignalFormControl(control) && !(control instanceof FormlySignalFormControl)) {
       syncParentOnStatusChange(control);
     }
-    if (acceptsImperativeApi(control)) {
-      control.setValidators(null);
-      control.setAsyncValidators(null);
-    }
+    clearFormlyValidators(control);
   }
 
   if (!field.form || !hasKey(field)) {
@@ -276,19 +273,22 @@ export function updateValidity(c: AbstractControl, onlySelf = false) {
   }
 }
 
+export function clearFormlyValidators(control: FormlyFieldConfigCache['formControl']) {
+  if (control._formlyValidator) {
+    control.removeValidators(control._formlyValidator);
+    delete control._formlyValidator;
+  }
+  if (control._formlyAsyncValidator) {
+    control.removeAsyncValidators(control._formlyAsyncValidator);
+    delete control._formlyAsyncValidator;
+  }
+}
+
 export function clearControl(form: FormlyFieldConfigCache['formControl']) {
   delete form?._fields;
-  // Application validators may share the same control, including the root of a keyless group.
   if (form._formlyValidator || form._formlyAsyncValidator) {
     const status = form.status;
-    if (form._formlyValidator) {
-      form.removeValidators(form._formlyValidator);
-      delete form._formlyValidator;
-    }
-    if (form._formlyAsyncValidator) {
-      form.removeAsyncValidators(form._formlyAsyncValidator);
-      delete form._formlyAsyncValidator;
-    }
+    clearFormlyValidators(form);
     form.updateValueAndValidity({ onlySelf: true, emitEvent: false });
     if (status !== form.status) {
       updateParentStatus(form, false);

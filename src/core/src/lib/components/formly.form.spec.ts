@@ -166,7 +166,7 @@ describe('FormlyForm Component', () => {
     });
 
     it('should update validation of root form on fields input change', () => {
-      const { form, setInputs } = renderComponent({});
+      const { form, setInputs } = renderComponent({ form: new FormGroup({}, () => null) });
       expect(form.valid).toEqual(true);
 
       setInputs({
@@ -183,6 +183,34 @@ describe('FormlyForm Component', () => {
       form.addValidators(() => ({ outside: true }));
       setInputs({ fields: [] });
       expect(form.errors).toEqual({ outside: true });
+    });
+
+    it.each([false, true])(
+      'should keep application and field validators on rebuild with signalForms=%s',
+      (signalForms) => {
+        const fields = [{ key: 'name', props: { required: true } }];
+        const { form, setInputs } = renderComponent({ fields, options: { signalForms } });
+        const name = form.get('name');
+        name.addValidators(() => ({ outside: true }));
+
+        setInputs({ fields: [...fields] });
+        expect(name.errors).toEqual({ required: true, outside: true });
+
+        setInputs({ fields: [{ key: 'name' }] });
+        expect(name.errors).toEqual({ outside: true });
+      },
+    );
+
+    it('should keep application async validators when adding and removing field validators', () => {
+      const name = new FormControl('', null, () => of({ outside: true }));
+      const { setInputs } = renderComponent({
+        form: new FormGroup({ name }),
+        fields: [{ key: 'name', asyncValidators: { taken: { expression: () => of(false) } } }],
+      });
+
+      expect(name.errors).toEqual({ outside: true, taken: true });
+      setInputs({ fields: [] });
+      expect(name.errors).toEqual({ outside: true });
     });
 
     it('should restore required validation when a field sharing a key is shown again', () => {

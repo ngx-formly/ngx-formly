@@ -132,28 +132,28 @@ export class FieldFormExtension implements FormlyExtension {
           }
         }
 
-        if (acceptsImperativeApi(c) && null === c.validator && this.hasValidators(field, '_validators')) {
-          c.setValidators(() => {
+        if (acceptsImperativeApi(c) && !c._formlyValidator && this.hasValidators(field, '_validators')) {
+          defineHiddenProp(c, '_formlyValidator', () => {
             const v = Validators.compose(this.mergeValidators<ValidatorFn>(field, '_validators'));
 
             return v ? v(c) : null;
           });
-          defineHiddenProp(c, '_formlyValidator', c.validator);
+          c.addValidators(c._formlyValidator);
           markForCheck = true;
         }
 
-        if (null === c.asyncValidator && this.hasValidators(field, '_asyncValidators')) {
+        if (!c._formlyAsyncValidator && this.hasValidators(field, '_asyncValidators')) {
           if (isSignalFormControl(c)) {
             throw new Error(
               `[Formly Error] Async validators are not supported with signalForms (field "${getKeyPath(field).join('.')}").`,
             );
           }
 
-          c.setAsyncValidators(() => {
+          defineHiddenProp(c, '_formlyAsyncValidator', () => {
             const v = Validators.composeAsync(this.mergeValidators<AsyncValidatorFn>(field, '_asyncValidators'));
             return v ? v(c) : of(null);
           });
-          defineHiddenProp(c, '_formlyAsyncValidator', c.asyncValidator);
+          c.addAsyncValidators(c._formlyAsyncValidator);
           markForCheck = true;
         }
 
