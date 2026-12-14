@@ -10,7 +10,15 @@ import {
   signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, UntypedFormGroup } from '@angular/forms';
+import {
+  FormArray,
+  FormControl,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+  UntypedFormGroup,
+  Validators,
+} from '@angular/forms';
 import { describe, expect, it, vi } from 'vitest';
 import {
   FieldType,
@@ -115,20 +123,95 @@ describe('FormlyForm Component', () => {
       expect(form.valid).toEqual(false);
     });
 
+    it('should preserve validation on controls outside Formly when mounting and replacing fields', () => {
+      const outside = new FormControl('', Validators.required);
+      const form = new FormGroup({ outside });
+      const { setInputs } = renderComponent(
+        { form, fields: [{ key: 'name' }] },
+        {
+          template: `
+            <form [formGroup]="form">
+              <input formControlName="outside" />
+              <formly-form [form]="form" [fields]="fields" />
+            </form>
+          `,
+        },
+      );
+
+      expect(outside.errors).toEqual({ required: true });
+      expect(form.invalid).toBe(true);
+      setInputs({ fields: [{ key: 'email' }] });
+      outside.setValue('filled');
+      expect(form.valid).toBe(true);
+      outside.setValue('');
+      expect(form.invalid).toBe(true);
+    });
+
+    it('should clear stale errors on a replaced field and update its ancestors silently', () => {
+      const { form, setInputs } = renderComponent({
+        fields: [{ key: 'contact.name', props: { required: true } }],
+      });
+      const name = form.get('contact.name');
+      expect(name.errors).toEqual({ required: true });
+      expect(form.invalid).toBe(true);
+      form.setErrors({ server: true });
+      const onEvent = vi.fn();
+      form.events.subscribe(onEvent);
+      name.events.subscribe(onEvent);
+
+      setInputs({ fields: [] });
+
+      expect(form.get('contact.name')).toBe(name);
+      expect(name.errors).toBeNull();
+      expect(form.get('contact').valid).toBe(true);
+      expect(form.errors).toEqual({ server: true });
+      expect(onEvent).not.toHaveBeenCalled();
+    });
+
     it('should update validation of root form on fields input change', () => {
-      const { form, setInputs } = renderComponent({});
+      const form = new FormGroup({}, (group) => (group.get('name')?.invalid ? { invalidName: true } : null));
+      const { setInputs } = renderComponent({ form });
       expect(form.valid).toEqual(true);
 
       setInputs({
         fields: [
           {
-            fieldGroup: [{ key: 'name' }],
+            fieldGroup: [{ key: 'name', props: { required: true } }],
             validators: { e: { expression: () => false } },
           },
         ],
       });
 
-      expect(form.valid).toEqual(false);
+      expect(form.errors).toEqual({ invalidName: true, e: true });
+
+      form.addValidators(() => ({ outside: true }));
+      setInputs({ fields: [] });
+      expect(form.errors).toEqual({ outside: true });
+    });
+
+    it('should keep application validators when rebuilding a field with the same key', () => {
+      const fields = [{ key: 'name', props: { required: true } }];
+      const { form, setInputs } = renderComponent({ fields });
+      const name = form.get('name');
+      name.addValidators(() => ({ outside: true }));
+
+      setInputs({ fields: [...fields] });
+      expect(name.errors).toEqual({ required: true, outside: true });
+
+      setInputs({ fields: [{ key: 'name' }] });
+      expect(name.errors).toEqual({ outside: true });
+    });
+
+    it('should keep application async validators when adding and removing field validators', () => {
+      const name = new FormControl('', null, () => of({ outside: true }));
+      const { setInputs } = renderComponent({
+        form: new FormGroup({ name }),
+        fields: [{ key: 'name', asyncValidators: { taken: { expression: () => of(false) } } }],
+      });
+
+      expect(name.errors).toEqual({ outside: true, taken: true });
+      setInputs({ fields: [] });
+      expect(name.errors).toEqual({ outside: true });
     });
 
     it('should restore required validation when a field sharing a key is shown again', () => {

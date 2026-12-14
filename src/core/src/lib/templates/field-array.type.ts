@@ -3,7 +3,7 @@ import { UntypedFormArray, UntypedFormGroup } from '@angular/forms';
 import { FieldType } from './field.type';
 import { clone, assignFieldValue, getFieldValue, getField, getKeyPath, hasKey } from '../utils';
 import { FormlyFieldConfig, FormlyExtension, FormlyFieldConfigCache } from '../models';
-import { registerControl, unregisterControl, findControl } from '../extensions/field-form/utils';
+import { registerControl, unregisterControl, findControl, clearFormlyValidators } from '../extensions/field-form/utils';
 
 export interface FieldArrayTypeConfig<T = FormlyFieldConfig['props']> extends FormlyFieldConfig<T> {
   formControl: UntypedFormArray;
@@ -167,8 +167,7 @@ export abstract class FieldArrayType<F extends FormlyFieldConfig = FieldArrayTyp
       if (index !== -1) {
         control._fields.splice(index, 1);
       }
-      control.setValidators(null);
-      control.setAsyncValidators(null);
+      clearFormlyValidators(control);
       field.formControl = null;
     });
 

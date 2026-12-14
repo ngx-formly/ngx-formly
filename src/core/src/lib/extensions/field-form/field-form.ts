@@ -105,20 +105,22 @@ export class FieldFormExtension implements FormlyExtension {
           }
         }
 
-        if (null === c.validator && this.hasValidators(field, '_validators')) {
-          c.setValidators(() => {
+        if (!c._formlyValidator && this.hasValidators(field, '_validators')) {
+          defineHiddenProp(c, '_formlyValidator', () => {
             const v = Validators.compose(this.mergeValidators<ValidatorFn>(field, '_validators'));
 
             return v ? v(c) : null;
           });
+          c.addValidators(c._formlyValidator);
           markForCheck = true;
         }
 
-        if (null === c.asyncValidator && this.hasValidators(field, '_asyncValidators')) {
-          c.setAsyncValidators(() => {
+        if (!c._formlyAsyncValidator && this.hasValidators(field, '_asyncValidators')) {
+          defineHiddenProp(c, '_formlyAsyncValidator', () => {
             const v = Validators.composeAsync(this.mergeValidators<AsyncValidatorFn>(field, '_asyncValidators'));
             return v ? v(c) : of(null);
           });
+          c.addAsyncValidators(c._formlyAsyncValidator);
           markForCheck = true;
         }
 

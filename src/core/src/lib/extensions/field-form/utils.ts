@@ -140,8 +140,7 @@ export function registerControl(
       });
     }
     field.formControl = control;
-    control.setValidators(null);
-    control.setAsyncValidators(null);
+    clearFormlyValidators(control);
   }
 
   if (!field.form || !hasKey(field)) {
@@ -201,11 +200,30 @@ export function updateValidity(c: AbstractControl, onlySelf = false) {
   }
 }
 
+export function clearFormlyValidators(control: FormlyFieldConfigCache['formControl']) {
+  if (control._formlyValidator) {
+    control.removeValidators(control._formlyValidator);
+    delete control._formlyValidator;
+  }
+  if (control._formlyAsyncValidator) {
+    control.removeAsyncValidators(control._formlyAsyncValidator);
+    delete control._formlyAsyncValidator;
+  }
+}
+
 export function clearControl(form: FormlyFieldConfigCache['formControl']) {
   delete form?._fields;
-  form.setValidators(null);
-  form.setAsyncValidators(null);
   if (form instanceof UntypedFormGroup || form instanceof UntypedFormArray) {
     Object.values(form.controls).forEach((c) => clearControl(c));
+  }
+
+  if (form._formlyValidator || form._formlyAsyncValidator) {
+    const status = form.status;
+    clearFormlyValidators(form);
+    form.updateValueAndValidity({ onlySelf: true, emitEvent: false });
+    if (status !== form.status && form.parent) {
+      // Refresh ancestor statuses without rerunning parent validators or clearing manual errors.
+      form.parent.setErrors(form.parent.errors, { emitEvent: false });
+    }
   }
 }
