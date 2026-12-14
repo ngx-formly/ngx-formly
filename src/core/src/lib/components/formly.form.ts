@@ -27,7 +27,7 @@ import { FormlyFormBuilder } from '../services/formly.builder';
 import { FormlyConfig } from '../services/formly.config';
 import { clone, defineHiddenProp, hasKey, isEqualValue, isNoopNgZone, isSignalRequired, observeDeep } from '../utils';
 import { switchMap, filter, take, tap } from 'rxjs/operators';
-import { clearControl } from '../extensions/field-form/utils';
+import { clearControl, refreshRemovedControls } from '../extensions/field-form/utils';
 import { FormlyFieldTemplates, FormlyTemplate, LegacyFormlyTemplate } from './formly.template';
 import { of, Subscription } from 'rxjs';
 import { FormlyField } from './formly.field';
@@ -143,9 +143,7 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges) {
-    if (changes.fields && this.form) {
-      clearControl(this.form);
-    }
+    const cleared = changes.fields && this.form ? clearControl(this.form) : null;
 
     if (
       changes.fields ||
@@ -154,6 +152,9 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
       (changes.model && this._modelChangeValue !== changes.model.currentValue)
     ) {
       this.build();
+      if (cleared?.size) {
+        refreshRemovedControls(this.form.root, cleared);
+      }
     }
 
     if (changes.fields || changes.form) {

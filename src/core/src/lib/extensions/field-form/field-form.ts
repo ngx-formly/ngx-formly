@@ -6,6 +6,7 @@ import {
   Validators,
   ValidatorFn,
   AsyncValidatorFn,
+  FormControl,
   AbstractControl,
 } from '@angular/forms';
 import { metadata, REQUIRED } from '@angular/forms/signals';
@@ -132,28 +133,51 @@ export class FieldFormExtension implements FormlyExtension {
           }
         }
 
-        if (acceptsImperativeApi(c) && !c._formlyValidator && this.hasValidators(field, '_validators')) {
-          defineHiddenProp(c, '_formlyValidator', () => {
-            const v = Validators.compose(this.mergeValidators<ValidatorFn>(field, '_validators'));
+        if (
+          acceptsImperativeApi(c) &&
+          (!c._formlyValidator || !c.hasValidator(c._formlyValidator)) &&
+          this.hasValidators(field, '_validators')
+        ) {
+          // An application can retain a previous callback inside a composed validator.
+          const validate: ValidatorFn = () => {
+            if (c._formlyValidator !== validate) {
+              return null;
+            }
 
-            return v ? v(c) : null;
-          });
-          c.addValidators(c._formlyValidator);
-          markForCheck = true;
+            const validator = Validators.compose(this.mergeValidators<ValidatorFn>(field, '_validators'));
+            return validator ? validator(c) : null;
+          };
+          defineHiddenProp(c, '_formlyValidator', validate);
+          c.addValidators(validate);
+          // Revalidating would silently cancel a pending application check.
+          const pending = c instanceof FormControl && c.pending && c.asyncValidator;
+          if (!pending || validate(c)) {
+            markForCheck = true;
+          }
         }
 
-        if (!c._formlyAsyncValidator && this.hasValidators(field, '_asyncValidators')) {
+        if (
+          (!c._formlyAsyncValidator || !c.hasAsyncValidator(c._formlyAsyncValidator)) &&
+          this.hasValidators(field, '_asyncValidators')
+        ) {
           if (isSignalFormControl(c)) {
             throw new Error(
               `[Formly Error] Async validators are not supported with signalForms (field "${getKeyPath(field).join('.')}").`,
             );
           }
 
-          defineHiddenProp(c, '_formlyAsyncValidator', () => {
-            const v = Validators.composeAsync(this.mergeValidators<AsyncValidatorFn>(field, '_asyncValidators'));
-            return v ? v(c) : of(null);
-          });
-          c.addAsyncValidators(c._formlyAsyncValidator);
+          const validate: AsyncValidatorFn = () => {
+            if (c._formlyAsyncValidator !== validate) {
+              return of(null);
+            }
+
+            const validator = Validators.composeAsync(
+              this.mergeValidators<AsyncValidatorFn>(field, '_asyncValidators'),
+            );
+            return validator ? validator(c) : of(null);
+          };
+          defineHiddenProp(c, '_formlyAsyncValidator', validate);
+          c.addAsyncValidators(validate);
           markForCheck = true;
         }
 

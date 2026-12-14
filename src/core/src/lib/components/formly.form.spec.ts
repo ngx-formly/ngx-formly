@@ -35,7 +35,7 @@ import {
 } from '@ngx-formly/core';
 import { createComponent, FormlyInputModule, ɵCustomEvent } from '@ngx-formly/core/testing';
 import { FormlyOnPushComponent } from './formly.field.spec';
-import { config as rxjsConfig, of } from 'rxjs';
+import { config as rxjsConfig, of, Subject } from 'rxjs';
 
 type IFormlyFormInputs = Partial<{
   form: FormGroup | FormArray;
@@ -148,6 +148,27 @@ describe('FormlyForm Component', () => {
       expect(form.invalid).toBe(true);
     });
 
+    it('should clear stale errors on a replaced field and update its ancestors silently', () => {
+      const { form, setInputs } = renderComponent({
+        fields: [{ key: 'contact.name', props: { required: true } }],
+      });
+      const name = form.get('contact.name');
+      expect(name.errors).toEqual({ required: true });
+      expect(form.invalid).toBe(true);
+      form.setErrors({ server: true });
+      const onEvent = vi.fn();
+      form.events.subscribe(onEvent);
+      name.events.subscribe(onEvent);
+
+      setInputs({ fields: [] });
+
+      expect(form.get('contact.name')).toBe(name);
+      expect(name.errors).toBeNull();
+      expect(form.get('contact').valid).toBe(true);
+      expect(form.errors).toEqual({ server: true });
+      expect(onEvent).not.toHaveBeenCalled();
+    });
+
     it.each([false, true])('should clear errors from a replaced field with signalForms=%s', (signalForms) => {
       const { form, setInputs } = renderComponent({
         fields: [{ key: 'contact.name', props: { required: true } }],
@@ -166,19 +187,20 @@ describe('FormlyForm Component', () => {
     });
 
     it('should update validation of root form on fields input change', () => {
-      const { form, setInputs } = renderComponent({ form: new FormGroup({}, () => null) });
+      const form = new FormGroup({}, (group) => (group.get('name')?.invalid ? { invalidName: true } : null));
+      const { setInputs } = renderComponent({ form });
       expect(form.valid).toEqual(true);
 
       setInputs({
         fields: [
           {
-            fieldGroup: [{ key: 'name' }],
+            fieldGroup: [{ key: 'name', props: { required: true } }],
             validators: { e: { expression: () => false } },
           },
         ],
       });
 
-      expect(form.valid).toEqual(false);
+      expect(form.errors).toEqual({ invalidName: true, e: true });
 
       form.addValidators(() => ({ outside: true }));
       setInputs({ fields: [] });
@@ -210,6 +232,108 @@ describe('FormlyForm Component', () => {
 
       expect(name.errors).toEqual({ outside: true, taken: true });
       setInputs({ fields: [] });
+      expect(name.errors).toEqual({ outside: true });
+    });
+
+    it('should restore field rules on rebuild after the application clears validators', () => {
+      const { form, fields, options } = renderComponent({
+        fields: [
+          { key: 'name', props: { required: true }, asyncValidators: { taken: { expression: () => of(false) } } },
+        ],
+      });
+      const name = form.get('name');
+      name.clearValidators();
+      name.clearAsyncValidators();
+      name.updateValueAndValidity();
+
+      options.build(fields[0]);
+
+      expect(name.errors).toEqual({ required: true });
+      name.setValue('Alice');
+      expect(name.errors).toEqual({ taken: true });
+    });
+
+    it('should retire rules wrapped in application validators when removing a field', () => {
+      const { form, setInputs } = renderComponent({
+        fields: [
+          { key: 'name', props: { required: true }, asyncValidators: { taken: { expression: () => of(false) } } },
+        ],
+      });
+      const name = form.get('name');
+      name.setValidators([name.validator, Validators.maxLength(5)]);
+      name.setAsyncValidators([name.asyncValidator, () => of({ outside: true })]);
+
+      setInputs({ fields: [] });
+
+      name.setValue('');
+      expect(name.errors).toEqual({ outside: true });
+      name.setValue('Too long');
+      expect(name.hasError('maxlength')).toBe(true);
+    });
+
+    it.each([true, false])('should let a pending application validator finish (keep field: %s)', (keep) => {
+      const { form, fields, setInputs } = renderComponent({ fields: [{ key: 'name' }] });
+      const name = form.get('name');
+      const result = new Subject<{ taken: boolean }>();
+      const validate = vi.fn(() => result);
+      name.addAsyncValidators(validate);
+      const statuses: string[] = [];
+      form.statusChanges.subscribe((status) => statuses.push(status));
+
+      name.setValue('Alice');
+      setInputs({ fields: keep ? [...fields] : [] });
+      result.next({ taken: true });
+      result.complete();
+
+      expect(statuses).toEqual(['PENDING', 'INVALID']);
+      expect(validate).toHaveBeenCalledTimes(1);
+    });
+
+    it('should keep required validation active while replacing fields with the same rules', () => {
+      const { fields, form, setInputs } = renderComponent({ fields: [{ key: 'name', props: { required: true } }] });
+      const validate = vi.fn(() => of(null));
+      form.get('name').addAsyncValidators(validate);
+      const onStatus = vi.fn();
+      form.statusChanges.subscribe(onStatus);
+
+      setInputs({ fields: [...fields] });
+
+      expect(validate).not.toHaveBeenCalled();
+      expect(onStatus).not.toHaveBeenCalled();
+      expect(form.invalid).toBe(true);
+    });
+
+    it('should rerun application group validators when a nested field loses its required rule', () => {
+      const validate = vi.fn((group) => (group.get('contact')?.invalid ? { invalidContact: true } : null));
+      const form = new FormGroup({}, validate);
+      const fields = ['contact.name', 'contact.email'].map((key) => ({ key, props: { required: true } }));
+      const { setInputs } = renderComponent({ form, fields });
+      expect(form.errors).toEqual({ invalidContact: true });
+      const parent = new FormGroup({ section: form });
+      expect(parent.invalid).toBe(true);
+      validate.mockClear();
+
+      setInputs({ fields: [] });
+
+      expect(validate).toHaveBeenCalledTimes(1);
+      expect(form.errors).toBeNull();
+      expect(parent.valid).toBe(true);
+    });
+
+    it('should discard a pending field validator when only application validation remains', () => {
+      const result = new Subject<boolean>();
+      const { form, setInputs } = renderComponent({
+        fields: [{ key: 'name', asyncValidators: { taken: { expression: () => result } } }],
+      });
+      const name = form.get('name');
+      name.addAsyncValidators(() => of({ outside: true }));
+      name.setValue('Alice');
+      expect(name.pending).toBe(true);
+
+      setInputs({ fields: [{ key: 'name' }] });
+      result.next(false);
+      result.complete();
+
       expect(name.errors).toEqual({ outside: true });
     });
 
@@ -491,6 +615,19 @@ describe('FormlyForm Component', () => {
       expect(form.get('name')).toBe(name);
       expect(name.hasError('required')).toBe(to);
       expect(name.fieldTree().required()).toBe(to);
+    });
+
+    it('should clear required metadata when a valid field is removed', () => {
+      const { form, setInputs } = renderComponent(
+        { model: { name: 'Alice' }, fields: [{ key: 'name', props: { required: true } }] },
+        signalForms,
+      );
+      const name = form.get('name') as SignalFormControl<string>;
+      expect(name.fieldTree().required()).toBe(true);
+
+      setInputs({ fields: [] });
+
+      expect(name.fieldTree().required()).toBe(false);
     });
 
     it.each([

@@ -284,17 +284,52 @@ export function clearFormlyValidators(control: FormlyFieldConfigCache['formContr
   }
 }
 
-export function clearControl(form: FormlyFieldConfigCache['formControl']) {
-  delete form?._fields;
-  if (form._formlyValidator || form._formlyAsyncValidator) {
-    const status = form.status;
-    clearFormlyValidators(form);
-    form.updateValueAndValidity({ onlySelf: true, emitEvent: false });
-    if (status !== form.status) {
-      updateParentStatus(form, false);
+export function clearControl(
+  form: FormlyFieldConfigCache['formControl'],
+  cleared = new Map<AbstractControl, AbstractControl['status']>(),
+) {
+  delete form._fields;
+  if (form instanceof UntypedFormGroup || form instanceof UntypedFormArray) {
+    Object.values(form.controls).forEach((c) => clearControl(c, cleared));
+  }
+
+  // A valid signal control can still have cached required metadata from the removed field.
+  if (
+    form._formlyAsyncValidator ||
+    (form._formlyValidator && (form.errors || form instanceof FormlySignalFormControl))
+  ) {
+    cleared.set(form, form.status);
+  }
+  clearFormlyValidators(form);
+  return cleared;
+}
+
+export function refreshRemovedControls(
+  form: FormlyFieldConfigCache['formControl'],
+  cleared: Map<AbstractControl, AbstractControl['status']>,
+): boolean {
+  let childChanged = false;
+  if (form instanceof UntypedFormGroup || form instanceof UntypedFormArray) {
+    for (const child of Object.values(form.controls)) {
+      if (refreshRemovedControls(child, cleared)) {
+        childChanged = true;
+      }
     }
   }
-  if (form instanceof UntypedFormGroup || form instanceof UntypedFormArray) {
-    Object.values(form.controls).forEach((c) => clearControl(c));
+
+  // Rebound controls already ran their new rules, except for pending checks from a removed async rule.
+  const previous = cleared.get(form);
+  const removed =
+    previous && !form._formlyAsyncValidator && (!form._formlyValidator || (previous === 'PENDING' && form.pending));
+  if (!removed && !childChanged) {
+    return false;
   }
+
+  if (removed || form.validator || form.asyncValidator) {
+    form.updateValueAndValidity({ onlySelf: true, emitEvent: false });
+  } else {
+    // Refresh child status without clearing manual errors on the group.
+    form.setErrors(form.errors, { emitEvent: false });
+  }
+  return true;
 }

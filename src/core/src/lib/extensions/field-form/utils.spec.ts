@@ -5,7 +5,7 @@ import { SignalFormControl } from '@angular/forms/signals/compat';
 import { FormlyFieldConfig } from '@ngx-formly/core';
 import { createBuilder } from '@ngx-formly/core/testing';
 import { FormlyFieldConfigCache } from '../../models';
-import { clearControl, registerControl, unregisterControl } from './utils';
+import { clearControl, refreshRemovedControls, registerControl, unregisterControl } from './utils';
 import { FormlySignalFormControl } from './signal-form-control';
 
 describe('registerControl', () => {
@@ -246,7 +246,7 @@ describe('clearControl', () => {
     form.events.subscribe(onEvent);
     name.events.subscribe(onEvent);
 
-    clearControl(form);
+    refreshRemovedControls(form, clearControl(form));
 
     expect(name.errors).toBeNull();
     expect(form.errors).toEqual({ server: true });
