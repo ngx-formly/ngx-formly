@@ -2,6 +2,7 @@ import { Component, effect, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   AbstractControl,
+  FormArray,
   FormControl,
   FormGroup,
   FormResetEvent,
@@ -783,6 +784,36 @@ describe('FormlySignalFormControl', () => {
         expect(sources.every((source) => source === control)).toBe(true);
       });
     });
+  });
+
+  it('should notify the parent once per field tree or source signal write', () => {
+    const name = createControl('Alice');
+    const group = new FormGroup({ name });
+    TestBed.tick();
+    const changed = vi.fn();
+    group.valueChanges.subscribe(changed);
+
+    name.fieldTree().value.update(() => 'Bob');
+    TestBed.tick();
+    name.sourceValue.set('Carol');
+    TestBed.tick();
+
+    expect(changed.mock.calls).toEqual([[{ name: 'Bob' }], [{ name: 'Carol' }]]);
+  });
+
+  it('should match the parent array value when disabled siblings are omitted', () => {
+    const name = createControl('Alice');
+    const array = new FormArray([createControl('skip', true), name]);
+    TestBed.tick();
+    const changed = vi.fn();
+    array.valueChanges.subscribe(changed);
+
+    name.fieldTree().value.set('Bob');
+    TestBed.tick();
+    name.sourceValue.set('Carol');
+    TestBed.tick();
+
+    expect(changed.mock.calls).toEqual([[['Bob']], [['Carol']]]);
   });
 
   it('should emit a value written to the field tree when the effects run', () => {

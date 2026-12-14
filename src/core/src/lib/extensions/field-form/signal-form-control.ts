@@ -132,7 +132,10 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
     const base = this as unknown as PendingState & {
       onChangeCallbacks: ((value: unknown, emitModelEvent: boolean) => void)[];
       emitControlEvent(event: ControlEvent): void;
+      notifyParentUnlessPending(): void;
     };
+    // The value effect below handles parent updates on both the initial mount and remounts.
+    base.notifyParentUnlessPending = () => {};
     this.handledValue = defaultValue;
     const valueChanges = this.valueChanges;
     const emitValue = valueChanges.emit.bind(valueChanges);
@@ -148,11 +151,13 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
       if (!Object.is(value, this.handledValue)) {
         this.handledValue = value;
         base._pendingValue = value;
+        this.syncParentValue(value);
         // Direct signal writes bypass the model-to-view callbacks in SignalFormControl.setValue().
         for (const onChange of base.onChangeCallbacks) {
           onChange(value, true);
         }
         this.emitValue(value);
+        this.emitValidationRun();
       }
     };
 
@@ -166,6 +171,22 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
         this.effectEvent = event;
       }
     };
+  }
+
+  // Field-tree writes already refresh the parent synchronously. Raw sourceValue writes bypass that step.
+  private syncParentValue(value: unknown): void {
+    const parent = this.parent;
+    if (!parent || (this.disabled && parent.enabled)) {
+      return;
+    }
+
+    const key =
+      parent instanceof FormArray
+        ? parent.controls.filter((control) => control.enabled || parent.disabled).indexOf(this)
+        : Object.keys(parent.controls).find((key) => parent.controls[key] === this);
+    if (key !== undefined && key !== -1 && !Object.is(parent.value[key], value)) {
+      parent.updateValueAndValidity({ sourceControl: this } as EventOptions);
+    }
   }
 
   // Angular destroyed the original effects with the previous view. Keep the app's control and subscriptions.
@@ -187,10 +208,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
     };
 
     watch(this.sourceValue, (value) => {
-      if (!Object.is(value, this.handledValue)) {
-        this.parent?.updateValueAndValidity({ sourceControl: this } as EventOptions);
-        this.valueChanges.emit(value);
-      }
+      this.valueChanges.emit(value);
       return new ValueChangeEvent(value, this);
     });
     watch(

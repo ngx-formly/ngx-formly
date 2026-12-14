@@ -768,7 +768,7 @@ describe('FormlyForm Component', () => {
       expect(query('formly-validation-message')).not.toBeNull();
     });
 
-    it('should update the error message when the errors change but the status stays invalid', () => {
+    it.each(['input', 'field tree'])('should refresh errors while invalid via %s', (source) => {
       const { form, query, detectChanges } = renderComponent(
         {
           model: { name: '' },
@@ -789,8 +789,13 @@ describe('FormlyForm Component', () => {
       expect(query('formly-validation-message').nativeElement.textContent).toContain('Required');
 
       const input = query<HTMLInputElement>('input').nativeElement;
-      input.value = 'a';
-      input.dispatchEvent(new Event('input'));
+      if (source === 'input') {
+        input.value = 'a';
+        input.dispatchEvent(new Event('input'));
+      } else {
+        (form.get('name') as SignalFormControl<string>).fieldTree().value.set('a');
+        detectChanges();
+      }
       TestBed.tick();
       detectChanges();
 
@@ -832,9 +837,12 @@ describe('FormlyForm Component', () => {
       const city = form.get('city') as SignalFormControl<string>;
       const changed = vi.fn();
       name.valueChanges.subscribe(changed);
+      const parentChanged = vi.fn();
+      form.valueChanges.subscribe(parentChanged);
       name.fieldTree().value.set('Bob');
       city.fieldTree().value.set('Bern');
       TestBed.tick();
+      expect(parentChanged).toHaveBeenCalledTimes(2);
       expect(model).toEqual({ name: 'Bob', city: 'Bern' });
       expect(changed.mock.calls).toEqual([['Bob']]);
       name.fieldTree().markAsTouched();
