@@ -10,6 +10,8 @@ export interface FormlyFieldConfigCache extends FormlyFieldConfig {
   model?: FormlyFieldConfig['model'];
   formControl?: AbstractControl & {
     _fields?: FormlyFieldConfigCache[];
+    _formlyValidator?: ValidatorFn;
+    _formlyAsyncValidator?: AsyncValidatorFn;
     _childrenErrors?: { [id: string]: () => void };
   };
   parent?: FormlyFieldConfigCache;
