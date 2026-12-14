@@ -10,7 +10,15 @@ import {
   signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, UntypedFormGroup } from '@angular/forms';
+import {
+  FormArray,
+  FormControl,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+  UntypedFormGroup,
+  Validators,
+} from '@angular/forms';
 import { SignalFormControl } from '@angular/forms/signals/compat';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -116,6 +124,30 @@ describe('FormlyForm Component', () => {
       expect(form.valid).toEqual(false);
     });
 
+    it('should preserve validation on controls outside Formly when mounting and replacing fields', () => {
+      const outside = new FormControl('', Validators.required);
+      const form = new FormGroup({ outside });
+      const { setInputs } = renderComponent(
+        { form, fields: [{ key: 'name' }] },
+        {
+          template: `
+            <form [formGroup]="form">
+              <input formControlName="outside" />
+              <formly-form [form]="form" [fields]="fields" />
+            </form>
+          `,
+        },
+      );
+
+      expect(outside.errors).toEqual({ required: true });
+      expect(form.invalid).toBe(true);
+      setInputs({ fields: [{ key: 'email' }] });
+      outside.setValue('filled');
+      expect(form.valid).toBe(true);
+      outside.setValue('');
+      expect(form.invalid).toBe(true);
+    });
+
     it.each([false, true])('should clear errors from a replaced field with signalForms=%s', (signalForms) => {
       const { form, setInputs } = renderComponent({
         fields: [{ key: 'contact.name', props: { required: true } }],
@@ -147,6 +179,10 @@ describe('FormlyForm Component', () => {
       });
 
       expect(form.valid).toEqual(false);
+
+      form.addValidators(() => ({ outside: true }));
+      setInputs({ fields: [] });
+      expect(form.errors).toEqual({ outside: true });
     });
 
     it('should restore required validation when a field sharing a key is shown again', () => {
@@ -611,6 +647,33 @@ describe('FormlyForm Component', () => {
       TestBed.tick();
 
       expect(values).toEqual([]);
+    });
+
+    it('should forward signal changes after remounting the same fields with a new form and options', () => {
+      const { setInputs, query, model } = renderComponent(
+        {
+          options: { signalForms: true },
+          fields: [{ key: 'person', fieldGroup: [{ key: 'name', type: 'input' }] }],
+          model: { person: { name: 'Alice' } },
+        },
+        {
+          template: `@if (form) {
+            <formly-form [form]="form" [fields]="fields" [options]="options" [model]="model" />
+          }`,
+        },
+      );
+
+      setInputs({ form: null });
+      const form = new UntypedFormGroup({});
+      setInputs({ form, options: { signalForms: true } });
+      const control = form.get('person.name') as SignalFormControl<string>;
+      control.fieldTree().value.set('Bob');
+      TestBed.tick();
+      expect(model.person.name).toBe('Bob');
+
+      control.disable();
+      TestBed.tick();
+      expect(query<HTMLInputElement>('input').nativeElement.disabled).toBe(true);
     });
 
     it.each([false, true])('should expose the submitted edit inside ngSubmit with a signal model=%s', (useSignal) => {

@@ -44,6 +44,7 @@ export interface ParentInternals {
  */
 export class FormlySignalFormControl extends SignalFormControl<unknown> {
   private readonly disabledState: WritableSignal<boolean>;
+  private readonly disabledChanges = new Set<(disabled: boolean) => void>();
   // Validators are plain functions: bumping this signal re-runs the rule that calls them.
   private readonly revalidate: WritableSignal<number>;
   // Errors set with setErrors(); they replace the validators until the next validation run, as on a FormControl.
@@ -55,7 +56,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
   // Last value that valueChanges emitted, or that a call with `emitEvent: false` asked not to emit.
   private handledValue: unknown;
   private readonly emitValue: (value: unknown) => void;
-  private readonly emitStatus: (status: FormControlStatus) => void;
+  readonly emitStatus: (status: FormControlStatus) => void;
   // Above 0 while valueChanges emits: subscriber calls belong to the change being emitted.
   private valueEmitDepth = 0;
   // Status the parent was already updated for by the call that changed it.
@@ -124,6 +125,10 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
 
     // SignalFormControl emits valueChanges from an effect, after the call that set the value returned. setValue()
     // emits it instead, as on a FormControl; the effect only emits values written to the signal or the field tree.
+    const base = this as unknown as PendingState & {
+      onChangeCallbacks: ((value: unknown, emitModelEvent: boolean) => void)[];
+      emitControlEvent(event: ControlEvent): void;
+    };
     this.handledValue = defaultValue;
     const valueChanges = this.valueChanges;
     const emitValue = valueChanges.emit.bind(valueChanges);
@@ -138,6 +143,11 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
     valueChanges.emit = (value: unknown) => {
       if (!Object.is(value, this.handledValue)) {
         this.handledValue = value;
+        base._pendingValue = value;
+        // Direct signal writes bypass the model-to-view callbacks in SignalFormControl.setValue().
+        for (const onChange of base.onChangeCallbacks) {
+          onChange(value, true);
+        }
         this.emitValue(value);
       }
     };
@@ -145,7 +155,6 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
     // The dirty and touched effects of SignalFormControl emit their event, then call markAsPristine() or
     // markAsUntouched() on `parent`, which also resets every sibling. That `parent` read returns null and the
     // ancestors are recomputed instead, as a FormControl does.
-    const base = this as unknown as { emitControlEvent(event: ControlEvent): void };
     const emitControlEvent = base.emitControlEvent.bind(this);
     base.emitControlEvent = (event: ControlEvent) => {
       emitControlEvent(event);
@@ -200,14 +209,39 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
     return true;
   }
 
+  // Reactive Forms expects synchronous callbacks. Registering with the base effect would notify twice.
+  override registerOnDisabledChange(fn: (disabled: boolean) => void): void {
+    this.disabledChanges.add(fn);
+  }
+
+  _unregisterOnDisabledChange(fn: (disabled: boolean) => void): void {
+    this.disabledChanges.delete(fn);
+  }
+
   override disable(opts?: EventOptions): void {
-    this.disabledState.set(true);
-    this.updateParent(opts);
+    this.setDisabled(true, opts);
   }
 
   override enable(opts?: EventOptions): void {
-    this.disabledState.set(false);
-    this.updateParent(opts);
+    this.setDisabled(false, opts);
+  }
+
+  private setDisabled(disabled: boolean, opts?: EventOptions): void {
+    untracked(() => {
+      this.disabledState.set(disabled);
+      this.resetValidation();
+      if (opts?.emitEvent !== false) {
+        this.emitValue(this.value);
+      }
+      this.emitValidationRun(opts);
+      this.updateParent(opts);
+      this.disabledChanges.forEach((fn) => fn(disabled));
+    });
+  }
+
+  private resetValidation(): void {
+    this.manualErrors.set(undefined);
+    this.revalidate.update((count) => count + 1);
   }
 
   // The status effect only runs when the status changes; a FormControl emits it after every validation run.
@@ -278,10 +312,9 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
   override setValue(value: unknown, options?: ValueOptions): void {
     // Keep validation and parent state out of the calling effect's dependencies.
     untracked(() => {
-      this.manualErrors.set(undefined);
       (this as unknown as PendingState)._pendingValue = value;
       // Setting an array or object that was mutated in place does not notify the signal.
-      this.revalidate.update((count) => count + 1);
+      this.resetValidation();
       super.setValue(value, { ...options, onlySelf: true });
       this.handledValue = value;
       if (options?.emitEvent !== false) {
@@ -329,25 +362,26 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
   }
 
   override setErrors(errors: ValidationErrors | null, opts?: { emitEvent?: boolean }): void {
-    this.manualErrors.set(errors);
-    this.emitValidationRun(opts);
-    this.trackStatusOptions(opts);
-    // Same internal call as FormControl.setErrors(): recomputes the status of the ancestors only.
-    (this.parent as unknown as ParentInternals | null)?._updateControlsErrors(opts?.emitEvent !== false, this);
+    // Tracking the status in a calling effect would restore a stale error after the next edit.
+    untracked(() => {
+      this.manualErrors.set(errors);
+      this.emitValidationRun(opts);
+      this.trackStatusOptions(opts);
+      (this.parent as unknown as ParentInternals | null)?._updateControlsErrors(opts?.emitEvent !== false, this);
+    });
   }
 
   override updateValueAndValidity(opts?: EventOptions): void {
-    this.manualErrors.set(undefined);
-    this.revalidate.update((count) => count + 1);
+    this.resetValidation();
     this.emitValidationRun(opts);
     this.updateParent(opts, this);
   }
 
   // SignalFormControl rejects the `{ value, disabled }` form, which Formly uses when hiding a field.
-  override reset(value?: unknown, options?: Parameters<SignalFormControl<unknown>['reset']>[1]): void {
+  override reset(value?: unknown, options?: ValueOptions & { overwriteDefaultValue?: boolean }): void {
     const state = isFormControlState(value) ? value : undefined;
     if (state) {
-      this.disabledState.set(state.disabled);
+      this.setDisabled(state.disabled, { onlySelf: true, emitEvent: false });
     }
 
     const next = state ? state.value : value === undefined ? this.defaultValue : value;
@@ -357,6 +391,9 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> {
     this.markAsUntouched(options);
     this.setValue(next, options);
 
+    if (options?.overwriteDefaultValue) {
+      this.defaultValue = this.value;
+    }
     (this as unknown as PendingState)._pendingChange = false;
     if (options?.emitEvent !== false) {
       untracked(() => (this as unknown as { _events: Subject<FormResetEvent> })._events.next(new FormResetEvent(this)));

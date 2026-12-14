@@ -33,6 +33,22 @@ describe('FormlySignalFormControl', () => {
       expect(createControl('foo', true).disabled).toBe(true);
     });
 
+    it.each([
+      { value: '', manual: null, expected: { required: true } },
+      { value: 'Alice', manual: { server: true }, expected: null },
+    ])('should revalidate "$value" on enable after setErrors($manual)', ({ value, manual, expected }) => {
+      const control = createControl(value);
+      const form = new FormGroup({ name: control });
+      control.setValidators(Validators.required);
+      control.setErrors(manual);
+      control.disable();
+      TestBed.tick();
+      control.enable();
+
+      expect(control.errors).toEqual(expected);
+      expect(form.invalid).toBe(!!expected);
+    });
+
     it('should be disabled and enabled through its parent group', () => {
       const control = createControl('foo');
       const group = new FormGroup({ name: control, age: new FormControl(25) });
@@ -146,6 +162,16 @@ describe('FormlySignalFormControl', () => {
       control.reset();
 
       expect(control.value).toEqual('foo');
+    });
+
+    it('should restore the default overwritten by a group reset', () => {
+      const name = createControl('Alice');
+      const form = new FormGroup({ name });
+      form.reset({ name: 'Bob' }, { overwriteDefaultValue: true });
+      name.setValue('Carol');
+      form.reset();
+
+      expect(name.value).toBe('Bob');
     });
 
     it('should clear the value without arguments when there is no initial value', () => {
@@ -378,6 +404,23 @@ describe('FormlySignalFormControl', () => {
         expect(control.parent.value).toEqual({ name: 'Carol' });
       });
 
+      it('should not reapply a server error until its source changes', () => {
+        const control = build(signalForms);
+        const response = signal({ server: true });
+        TestBed.runInInjectionContext(() => effect(() => control.setErrors(response())));
+        TestBed.tick();
+        expect(control.hasError('server')).toBe(true);
+
+        control.setValue('Bob');
+        TestBed.tick();
+        expect(control.errors).toBeNull();
+        expect(control.parent.valid).toBe(true);
+
+        response.set({ server: true });
+        TestBed.tick();
+        expect(control.hasError('server')).toBe(true);
+      });
+
       it('should not restore manual errors when the value comes back', () => {
         const control = build(signalForms);
         control.setErrors({ server: true });
@@ -439,6 +482,19 @@ describe('FormlySignalFormControl', () => {
         TestBed.tick();
 
         expect(control.errors).toBeNull();
+      });
+
+      it('should emit the child value and status once per disable and enable', () => {
+        const control = build(signalForms);
+        const events: unknown[] = [];
+        control.valueChanges.subscribe((value) => events.push(value));
+        control.statusChanges.subscribe((status) => events.push(status));
+
+        control.disable();
+        control.enable();
+        expect(events).toEqual(['Alice', 'DISABLED', 'Alice', 'VALID']);
+        TestBed.tick();
+        expect(events).toHaveLength(4);
       });
 
       it.each(['disable', 'enable'] as const)('should not emit on %s({ emitEvent: false })', (method) => {
@@ -646,6 +702,10 @@ describe('FormlySignalFormControl', () => {
         const events: unknown[] = [];
         control.statusChanges.subscribe((status) => events.push(`control:${status}`));
         control.parent.statusChanges.subscribe((status) => events.push(`parent:${status}`));
+
+        updateValidity(control, onlySelf);
+        TestBed.tick();
+        expect(events).toEqual([]);
 
         invalid = true;
         updateValidity(control, onlySelf);

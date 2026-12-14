@@ -1,5 +1,7 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormGroup } from '@angular/forms';
+import { FormControl, FormGroup } from '@angular/forms';
+import { disabled } from '@angular/forms/signals';
 import { SignalFormControl } from '@angular/forms/signals/compat';
 import { createBuilder } from '@ngx-formly/core/testing';
 import { Subject } from 'rxjs';
@@ -16,6 +18,29 @@ const exprEvents = (spy: MockInstance) =>
   spy.mock.calls.map(([e]) => e as FormlyValueChangeEvent).filter((e) => e.type === 'expressionChanges');
 
 describe('FieldExpressionExtension rebuilds with disabled and cascadeDisabled', () => {
+  it('resets a supplied SignalFormControl on hide without changing its disabled rule', () => {
+    let hide = false;
+    const name = TestBed.runInInjectionContext(() => new SignalFormControl('Ada', (p) => disabled(p)));
+    const root = build({
+      model: { name: 'Ada' },
+      form: new FormGroup({ name }),
+      fieldGroup: [{ key: 'name', expressions: { hide: () => hide } }],
+    });
+    name.markAsTouched();
+
+    hide = true;
+    root.options.checkExpressions(root);
+    expect(root.model).toEqual({});
+    expect(root.form.get('name')).toBeNull();
+    expect(name.value).toBeUndefined();
+    expect(name.untouched).toBe(true);
+
+    hide = false;
+    root.options.checkExpressions(root);
+    expect(root.form.get('name')).toBe(name);
+    expect(name.disabled).toBe(true);
+  });
+
   it('should not repeat a disabled expression when a supplied SignalFormControl stays enabled', () => {
     const name = TestBed.runInInjectionContext(() => new SignalFormControl('Ada'));
     const fieldChanges = new Subject<FormlyValueChangeEvent>();
@@ -35,6 +60,47 @@ describe('FieldExpressionExtension rebuilds with disabled and cascadeDisabled', 
     root.options.build();
     root.options.checkExpressions(root);
     expect(exprEvents(spy)).toHaveLength(0);
+  });
+
+  it.each(['expression', 'prop'])('preserves supplied disabled rules when toggling a group by %s', (source) => {
+    const locked = signal(false);
+    const name = TestBed.runInInjectionContext(() => new SignalFormControl('Ada', (p) => disabled(p, locked)));
+    const age = new FormControl(25);
+    const groupDisabled = signal(false);
+    const root = TestBed.runInInjectionContext(() =>
+      build({
+        model: { person: { name: 'Ada', age: 25 } },
+        form: new FormGroup({ person: new FormGroup({ name, age }) }),
+        options: { signalForms: true },
+        fieldGroup: [
+          {
+            key: 'person',
+            expressions: source === 'expression' ? { 'props.disabled': groupDisabled } : {},
+            fieldGroup: [{ key: 'name' }, { key: 'age' }, { key: 'email' }],
+          },
+        ],
+      }),
+    );
+
+    function toggle(value: boolean) {
+      if (source === 'expression') {
+        groupDisabled.set(value);
+        root.options.checkExpressions(root);
+      } else {
+        root.fieldGroup[0].props.disabled = value;
+      }
+    }
+
+    toggle(true);
+    expect(name.enabled).toBe(true);
+    expect(age.disabled).toBe(true);
+    expect(root.form.get('person.email').disabled).toBe(true);
+
+    locked.set(true);
+    toggle(false);
+    expect(name.disabled).toBe(true);
+    expect(age.enabled).toBe(true);
+    expect(root.form.get('person.email').enabled).toBe(true);
   });
 
   it('should not repeat expressionChanges for a truthy non-boolean disabled expression', () => {

@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { SignalFormControl } from '@angular/forms/signals/compat';
 import { FormlyFieldConfig } from '@ngx-formly/core';
+import { createBuilder } from '@ngx-formly/core/testing';
+import { FormlyFieldConfigCache } from '../../models';
 import { clearControl, registerControl, unregisterControl } from './utils';
 import { FormlySignalFormControl } from './signal-form-control';
 
@@ -64,31 +66,38 @@ describe('registerControl', () => {
     expect(field.formControl.parent).not.toBeNull();
   });
 
-  it('should keep disabled state in sync with "props.disabled"', () => {
+  it.each([false, true])('should keep props.disabled in sync with signalForms=%s', (signalForms) => {
     const field: FormlyFieldConfig = {
       key: 'test',
       props: { disabled: false },
       parent: {},
     };
 
-    registerControl(field, new FormControl());
+    const control = signalForms
+      ? new FormlySignalFormControl('', false, () => {}, TestBed.inject(Injector))
+      : new FormControl('');
+    registerControl(field, control);
     field.props.disabled = true;
     expect(field.formControl.disabled).toBe(true);
 
     field.props.disabled = false;
     expect(field.formControl.disabled).toBe(false);
 
-    field.formControl.disable();
+    const changes: boolean[] = [];
+    control.registerOnDisabledChange((disabled) => changes.push(disabled));
+    control.disable({ emitEvent: false });
     expect(field.props.disabled).toBe(true);
-
-    field.formControl.enable();
+    TestBed.tick();
+    control.enable();
     expect(field.props.disabled).toBe(false);
+    TestBed.tick();
+    expect(changes).toEqual([true, false]);
   });
 
   it.each([false, true])(
     'should stop syncing "props.disabled" from a detached control with signalForms=%s',
     (signalForms) => {
-      const field: FormlyFieldConfig = { key: 'test', props: { disabled: false }, parent: {} };
+      const field: FormlyFieldConfigCache = { key: 'test', props: { disabled: false }, parent: {} };
       const control = signalForms
         ? new FormlySignalFormControl('', false, () => {}, TestBed.inject(Injector))
         : new FormControl('');
@@ -228,8 +237,10 @@ describe('unregisterControl', () => {
 
 describe('clearControl', () => {
   it('should clear child validation silently and preserve errors set on the parent', () => {
-    const name = new FormControl('', Validators.required);
+    const name = new FormControl('');
     const form = new FormGroup({ name });
+    createBuilder().build({ form, fieldGroup: [{ key: 'name', props: { required: true } }] });
+    expect(name.hasError('required')).toBe(true);
     form.setErrors({ server: true });
     const onEvent = vi.fn();
     form.events.subscribe(onEvent);
@@ -247,8 +258,8 @@ describe('clearControl', () => {
     const form = new FormGroup({ name, age: new FormControl(25, Validators.required) });
 
     // Would throw NG01920 if setValidators/setAsyncValidators were called on `name`.
-    clearControl(form as any);
+    clearControl(form);
 
-    expect(form.get('age').validator).toBeNull();
+    expect(form.get('age').validator).toBe(Validators.required);
   });
 });

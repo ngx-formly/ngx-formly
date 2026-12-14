@@ -138,6 +138,7 @@ export class FieldFormExtension implements FormlyExtension {
 
             return v ? v(c) : null;
           });
+          defineHiddenProp(c, '_formlyValidator', c.validator);
           markForCheck = true;
         }
 
@@ -152,6 +153,7 @@ export class FieldFormExtension implements FormlyExtension {
             const v = Validators.composeAsync(this.mergeValidators<AsyncValidatorFn>(field, '_asyncValidators'));
             return v ? v(c) : of(null);
           });
+          defineHiddenProp(c, '_formlyAsyncValidator', c.asyncValidator);
           markForCheck = true;
         }
 

@@ -1,9 +1,12 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { SignalFormControl } from '@angular/forms/signals/compat';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { examplesRoutes } from '../../examples.routes';
 import { CopierService } from '../../../shared/copier/copier.service';
+import { AppComponent } from './app.component';
 
 describe('Signal Forms example', () => {
   async function render(): Promise<{
@@ -41,6 +44,28 @@ describe('Signal Forms example', () => {
     await harness.fixture.whenStable();
 
     expect(example.textContent).toContain('Hello Bob');
+  });
+
+  it('writes control and field tree changes to the input exactly once', async () => {
+    const { harness, nameInput } = await render();
+    const app: AppComponent = harness.routeDebugElement.query(By.directive(AppComponent)).componentInstance;
+    const name = app.control('name') as SignalFormControl<string>;
+    const writes: string[] = [];
+    name.registerOnChange((value) => writes.push(value));
+
+    name.setValue('Alice');
+    await harness.fixture.whenStable();
+    name.fieldTree().value.set('Bob');
+    await harness.fixture.whenStable();
+
+    expect(app.model().name).toBe('Bob');
+    expect(nameInput().value).toBe('Bob');
+
+    nameInput().value = 'Carol';
+    nameInput().dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(app.model().name).toBe('Carol');
+    expect(writes).toEqual(['Alice', 'Bob']);
   });
 
   it('applies props.required as a Signal Forms rule and follows the expression', async () => {

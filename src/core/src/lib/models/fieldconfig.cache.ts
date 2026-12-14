@@ -1,4 +1,4 @@
-import { ComponentRef, ElementRef, EmbeddedViewRef, Injector, ViewContainerRef } from '@angular/core';
+import { ComponentRef, DestroyRef, ElementRef, EmbeddedViewRef, Injector, ViewContainerRef } from '@angular/core';
 import { AsyncValidatorFn, ValidatorFn, UntypedFormArray, UntypedFormGroup, AbstractControl } from '@angular/forms';
 import { Observable, Subscription } from 'rxjs';
 import { FieldType } from '../templates/field.type';
@@ -10,11 +10,14 @@ export interface FormlyFieldConfigCache extends FormlyFieldConfig {
   model?: FormlyFieldConfig['model'];
   formControl?: AbstractControl & {
     _fields?: FormlyFieldConfigCache[];
+    _formlyValidator?: ValidatorFn;
+    _formlyAsyncValidator?: AsyncValidatorFn;
     _childrenErrors?: { [id: string]: () => void };
   };
   parent?: FormlyFieldConfigCache;
   options?: FormlyFormOptionsCache;
   _controlActive?: boolean;
+  _controlOwner?: DestroyRef;
   index?: number;
   _localFields?: FormlyFieldConfigCache[];
   _elementRefs?: ElementRef[];

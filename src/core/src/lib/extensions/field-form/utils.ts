@@ -1,4 +1,4 @@
-import { EventEmitter } from '@angular/core';
+import { DestroyRef, EventEmitter } from '@angular/core';
 import { UntypedFormArray, UntypedFormGroup, AbstractControl, FormControl } from '@angular/forms';
 import { getKeyPath, getField, getFieldValue, isNil, defineHiddenProp, observe, hasKey } from '../../utils';
 import { FormlyFieldConfigCache } from '../../models';
@@ -18,8 +18,23 @@ export function isLeafControl(control: unknown): control is FormControl | Formly
   return control instanceof FormControl || control instanceof FormlySignalFormControl;
 }
 
-export function canSetDisabledState(field: FormlyFieldConfigCache): boolean {
-  return !!field.formControl && field.cascadeDisabled !== false && acceptsImperativeApi(field.formControl);
+export function shouldDisable(field: FormlyFieldConfigCache): boolean {
+  return field.cascadeDisabled !== false && field.formControl?.enabled && canToggleControl(field.formControl);
+}
+
+// Angular enables and disables every descendant, including supplied signal controls that reject those calls.
+function canToggleControl(control: AbstractControl): boolean {
+  return control instanceof UntypedFormGroup || control instanceof UntypedFormArray
+    ? Object.values(control.controls).every(canToggleControl)
+    : acceptsImperativeApi(control);
+}
+
+function setDisabledState(control: AbstractControl, disabled: boolean): void {
+  if (canToggleControl(control)) {
+    control[disabled ? 'disable' : 'enable']();
+  } else if (control instanceof UntypedFormGroup || control instanceof UntypedFormArray) {
+    Object.values(control.controls).forEach((child) => setDisabledState(child, disabled));
+  }
 }
 
 const parentSyncedControls = new WeakSet<AbstractControl>();
@@ -95,6 +110,11 @@ export function unregisterControl(field: FormlyFieldConfigCache, emitEvent = fal
 }
 
 export function findControl(field: FormlyFieldConfigCache): AbstractControl {
+  // A cached group or array can also contain controls whose signal effects have stopped.
+  if (field._controlOwner?.destroyed) {
+    field.formControl = null;
+    delete field._controlOwner;
+  }
   if (field.formControl) {
     return field.formControl;
   }
@@ -109,8 +129,8 @@ export function findControl(field: FormlyFieldConfigCache): AbstractControl {
 
 function findArrayControl(form: FormlyFieldConfigCache['formControl'], path: string[]) {
   for (const owner of form?._fields || []) {
-    const target = owner.fieldArray && getField(owner, path);
-    if (target?.formControl && target.shareFormControl !== false) {
+    const target: FormlyFieldConfigCache = owner.fieldArray && getField(owner, path);
+    if (target?.formControl && !target._controlOwner?.destroyed && target.shareFormControl !== false) {
       return target.formControl;
     }
   }
@@ -165,12 +185,8 @@ export function registerControl(
       defineHiddenProp(field, 'formControl', undefined);
       field.props.disabled = !!field.props.disabled;
       const disabledObserver = observe(field, ['props', 'disabled'], ({ firstChange, currentValue }) => {
-        if (!firstChange && canSetDisabledState(field)) {
-          if (currentValue) {
-            field.formControl.disable();
-          } else {
-            field.formControl.enable();
-          }
+        if (!firstChange && field.formControl && field.cascadeDisabled !== false) {
+          setDisabledState(field.formControl, currentValue);
         }
       });
       observe<AbstractControl>(field, ['formControl'], ({ previousValue, currentValue }) => {
@@ -183,6 +199,9 @@ export function registerControl(
           currentValue.registerOnDisabledChange(disabledObserver.setValue);
         }
       });
+    }
+    if (field.options?.signalForms && field.options._injector) {
+      defineHiddenProp(field, '_controlOwner', field.options._injector.get(DestroyRef));
     }
     field.formControl = control;
     if (isSignalFormControl(control) && !(control instanceof FormlySignalFormControl)) {
@@ -242,17 +261,14 @@ export function registerControl(
 export function updateValidity(c: AbstractControl, onlySelf = false) {
   const status = c.status;
   const value = c.value;
-  if (c instanceof FormlySignalFormControl) {
-    // Its status is emitted by an effect, which `emitEvent: false` silences along with the emit below.
-    c.updateValueAndValidity({ onlySelf: true });
-    if (!onlySelf) {
-      c.parent?.updateValueAndValidity({ emitEvent: false });
-    }
-  } else {
-    c.updateValueAndValidity({ emitEvent: false, onlySelf });
-  }
+  c.updateValueAndValidity({ emitEvent: false, onlySelf });
   if (status !== c.status) {
-    (c.statusChanges as EventEmitter<string>).emit(c.status);
+    if (c instanceof FormlySignalFormControl) {
+      // The silent update already suppressed the signal effect for this status.
+      c.emitStatus(c.status);
+    } else {
+      (c.statusChanges as EventEmitter<string>).emit(c.status);
+    }
   }
 
   if (value !== c.value) {
@@ -262,10 +278,17 @@ export function updateValidity(c: AbstractControl, onlySelf = false) {
 
 export function clearControl(form: FormlyFieldConfigCache['formControl']) {
   delete form?._fields;
-  if (acceptsImperativeApi(form) && (form.validator || form.asyncValidator)) {
+  // Application validators may share the same control, including the root of a keyless group.
+  if (form._formlyValidator || form._formlyAsyncValidator) {
     const status = form.status;
-    form.setValidators(null);
-    form.setAsyncValidators(null);
+    if (form._formlyValidator) {
+      form.removeValidators(form._formlyValidator);
+      delete form._formlyValidator;
+    }
+    if (form._formlyAsyncValidator) {
+      form.removeAsyncValidators(form._formlyAsyncValidator);
+      delete form._formlyAsyncValidator;
+    }
     form.updateValueAndValidity({ onlySelf: true, emitEvent: false });
     if (status !== form.status) {
       updateParentStatus(form, false);
