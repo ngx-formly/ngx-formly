@@ -924,6 +924,44 @@ describe('FormlyForm Component', () => {
       expect(valueChange.mock.calls).toEqual([['Bob']]);
     });
 
+    it.each([false, true])(
+      'should not emit statusChanges when an expression revalidates with signalForms=%s',
+      (enabled) => {
+        const { form, fields, options, model, detectChanges } = renderComponent({
+          options: { signalForms: enabled },
+          model: { name: 'Alice', flag: '' },
+          fields: [{ key: 'name', type: 'input', expressions: { 'props.required': 'model.flag === "x"' } }],
+        });
+        const statuses = vi.fn();
+        form.get('name').statusChanges.subscribe(statuses);
+        const setFlag = (flag: string) => {
+          model.flag = flag;
+          options.detectChanges(fields[0].parent);
+          detectChanges();
+          TestBed.tick();
+        };
+
+        setFlag('x');
+        expect(fields[0].props.required).toBe(true);
+        setFlag('y');
+        expect(fields[0].props.required).toBe(false);
+        expect(statuses).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([false, true])('should update props.disabled during disable() with signalForms=%s', (enabled) => {
+      const { form, fields } = renderComponent({
+        options: { signalForms: enabled },
+        model: { name: 'Alice' },
+        fields: [{ key: 'name', type: 'input' }],
+      });
+
+      form.get('name').disable();
+      expect(fields[0].props.disabled).toBe(true);
+      form.get('name').enable();
+      expect(fields[0].props.disabled).toBe(false);
+    });
+
     it.each([false, true])('should update every input that shares a key with signalForms=%s', (enabled) => {
       const { model, form, queryAll, detectChanges } = renderComponent({
         options: { signalForms: enabled },
