@@ -305,7 +305,7 @@ export class FieldExpressionExtension implements FormlyExtension {
         .forEach((f) => this.changeDisabledState(f, value));
     }
 
-    if (hasKey(field) && field.props.disabled !== value) {
+    if (hasKey(field) && field.props.disabled !== value && acceptsImperativeApi(field.formControl)) {
       field.props.disabled = value;
     }
   }

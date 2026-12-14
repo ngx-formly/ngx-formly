@@ -1,9 +1,9 @@
-import { signal } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup } from '@angular/forms';
 import { disabled } from '@angular/forms/signals';
 import { SignalFormControl } from '@angular/forms/signals/compat';
-import { createBuilder } from '@ngx-formly/core/testing';
+import { createBuilder, createComponent, FormlyInputModule } from '@ngx-formly/core/testing';
 import { Subject } from 'rxjs';
 import { MockInstance } from 'vitest';
 import { FormlyFieldConfigCache, FormlyValueChangeEvent } from '../../models';
@@ -64,43 +64,55 @@ describe('FieldExpressionExtension rebuilds with disabled and cascadeDisabled', 
 
   it.each(['expression', 'prop'])('preserves supplied disabled rules when toggling a group by %s', (source) => {
     const locked = signal(false);
-    const name = TestBed.runInInjectionContext(() => new SignalFormControl('Ada', (p) => disabled(p, locked)));
-    const age = new FormControl(25);
     const groupDisabled = signal(false);
-    const root = TestBed.runInInjectionContext(() =>
-      build({
+    const form: FormGroup = new FormGroup({});
+    const { detectChanges, query, fields } = createComponent({
+      template: '<formly-form [form]="form" [model]="model" [fields]="fields" [options]="options" />',
+      imports: [FormlyInputModule],
+      providers: [provideZonelessChangeDetection()],
+      detectChanges: false,
+      inputs: {
+        form,
         model: { person: { name: 'Ada', age: 25 } },
-        form: new FormGroup({ person: new FormGroup({ name, age }) }),
         options: { signalForms: true },
-        fieldGroup: [
+        fields: [
           {
             key: 'person',
+            props: { disabled: false },
             expressions: source === 'expression' ? { 'props.disabled': groupDisabled } : {},
-            fieldGroup: [{ key: 'name' }, { key: 'age' }, { key: 'email' }],
+            fieldGroup: [{ key: 'name', type: 'input' }, { key: 'age' }, { key: 'email' }],
           },
         ],
-      }),
-    );
+      },
+    });
+    const name = TestBed.runInInjectionContext(() => new SignalFormControl('Ada', (p) => disabled(p, locked)));
+    const age = new FormControl(25);
+    form.addControl('person', new FormGroup({ name, age }));
+    detectChanges();
+    const input = query<HTMLInputElement>('input').nativeElement;
 
     function toggle(value: boolean) {
       if (source === 'expression') {
         groupDisabled.set(value);
-        root.options.checkExpressions(root);
       } else {
-        root.fieldGroup[0].props.disabled = value;
+        fields[0].props.disabled = value;
       }
+      TestBed.tick();
     }
 
     toggle(true);
     expect(name.enabled).toBe(true);
+    expect(input.disabled).toBe(false);
     expect(age.disabled).toBe(true);
-    expect(root.form.get('person.email').disabled).toBe(true);
+    expect(form.get('person.email').disabled).toBe(true);
 
     locked.set(true);
+    TestBed.tick();
     toggle(false);
     expect(name.disabled).toBe(true);
+    expect(input.disabled).toBe(true);
     expect(age.enabled).toBe(true);
-    expect(root.form.get('person.email').enabled).toBe(true);
+    expect(form.get('person.email').enabled).toBe(true);
   });
 
   it('should not repeat expressionChanges for a truthy non-boolean disabled expression', () => {
