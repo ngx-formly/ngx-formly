@@ -34,6 +34,8 @@ export { clone as ɵclone } from './utils';
 export { observe as ɵobserve } from './utils';
 export { hasKey as ɵhasKey } from './utils';
 export { FORMLY_WEB_MCP as ɵFORMLY_WEB_MCP } from './web-mcp-loader';
+export { FORMLY_SIGNAL_FORMS as ɵFORMLY_SIGNAL_FORMS } from './signal-forms';
+export type { FormlySignalControl as ɵFormlySignalControl, ParentInternals as ɵParentInternals } from './signal-forms';
 export type { FormlyFieldConfigCache as ɵFormlyFieldConfigCache } from './models';
 export { getKeyPath as ɵgetKeyPath, isEqualValue as ɵisEqualValue } from './utils';
 export { getValidationMessage as ɵgetValidationMessage } from './templates/validation-message';

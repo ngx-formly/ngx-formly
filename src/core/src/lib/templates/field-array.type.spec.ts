@@ -3,6 +3,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormArray } from '@angular/forms';
 import { FormlyFieldConfig } from '@ngx-formly/core';
+import { provideFormlySignals } from '@ngx-formly/core/signals';
 import { FormlyInputModule, createFieldChangesSpy, createFieldComponent, ɵCustomEvent } from '@ngx-formly/core/testing';
 import { renderComponent as renderFormComponent } from '../components/formly.form.spec';
 import { FieldArrayType } from './field-array.type';
@@ -30,7 +31,7 @@ describe('Array Field Type', () => {
     (signalForms) => {
       const { field, query, queryAll, detectChanges } = renderComponent(
         { key: 'rows', type: 'array', model: { rows: ['A', 'B'] }, fieldArray: { type: 'input' } },
-        { extras: { signalForms } },
+        signalForms ? { providers: [provideFormlySignals()] } : {},
       );
       TestBed.tick();
       const model = field.parent.model;

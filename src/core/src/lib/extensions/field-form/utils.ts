@@ -2,20 +2,25 @@ import { DestroyRef, EventEmitter } from '@angular/core';
 import { UntypedFormArray, UntypedFormGroup, AbstractControl, FormControl } from '@angular/forms';
 import { getKeyPath, getField, getFieldValue, isNil, defineHiddenProp, observe, hasKey } from '../../utils';
 import { FormlyFieldConfigCache } from '../../models';
-import { FormlySignalFormControl, ParentInternals } from './signal-form-control';
+import type { FormlySignalControl, ParentInternals } from '../../signal-forms';
 
 // Duck-typed to keep `@angular/forms/signals/compat` out of the core bundle.
 export function isSignalFormControl(control: AbstractControl | null | undefined): boolean {
   return !!control && 'fieldTree' in control && 'sourceValue' in control;
 }
 
-// A plain SignalFormControl rejects the imperative API (NG01920); Formly's own control forwards it.
-export function acceptsImperativeApi(control: AbstractControl | null | undefined): boolean {
-  return !isSignalFormControl(control) || control instanceof FormlySignalFormControl;
+// `isSignalFormControl()` also matches controls supplied by the application; this only matches Formly's own.
+export function isFormlySignalControl(control: unknown): control is FormlySignalControl {
+  return control instanceof AbstractControl && '_formlySignalControl' in control;
 }
 
-export function isLeafControl(control: unknown): control is FormControl | FormlySignalFormControl {
-  return control instanceof FormControl || control instanceof FormlySignalFormControl;
+// A plain SignalFormControl rejects the imperative API (NG01920); Formly's own control forwards it.
+export function acceptsImperativeApi(control: AbstractControl | null | undefined): boolean {
+  return !isSignalFormControl(control) || isFormlySignalControl(control);
+}
+
+export function isLeafControl(control: unknown): control is FormControl | FormlySignalControl {
+  return control instanceof FormControl || isFormlySignalControl(control);
 }
 
 export function shouldDisable(field: FormlyFieldConfigCache): boolean {
@@ -200,11 +205,11 @@ export function registerControl(
         }
       });
     }
-    if (field.options?.signalForms && field.options._injector) {
+    if (field.options?._createSignalControl) {
       defineHiddenProp(field, '_controlOwner', field.options._injector.get(DestroyRef));
     }
     field.formControl = control;
-    if (isSignalFormControl(control) && !(control instanceof FormlySignalFormControl)) {
+    if (isSignalFormControl(control) && !isFormlySignalControl(control)) {
       syncParentOnStatusChange(control);
     }
     clearFormlyValidators(control);
@@ -260,7 +265,7 @@ export function updateValidity(c: AbstractControl, onlySelf = false) {
   const value = c.value;
   c.updateValueAndValidity({ emitEvent: false, onlySelf });
   if (status !== c.status) {
-    if (c instanceof FormlySignalFormControl) {
+    if (isFormlySignalControl(c)) {
       // The silent update already suppressed the signal effect for this status.
       c.emitStatus(c.status);
     } else {
@@ -294,10 +299,7 @@ export function clearControl(
   }
 
   // A valid signal control can still have cached required metadata from the removed field.
-  if (
-    form._formlyAsyncValidator ||
-    (form._formlyValidator && (form.errors || form instanceof FormlySignalFormControl))
-  ) {
+  if (form._formlyAsyncValidator || (form._formlyValidator && (form.errors || isFormlySignalControl(form)))) {
     cleared.set(form, form.status);
   }
   clearFormlyValidators(form);

@@ -1,8 +1,9 @@
-import { signal } from '@angular/core';
+import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AbstractControl, FormControl, FormGroup, Validators } from '@angular/forms';
 import { disabled, required } from '@angular/forms/signals';
 import { SignalFormControl } from '@angular/forms/signals/compat';
+import { provideFormlySignals } from '@ngx-formly/core/signals';
 import { createBuilder, createFieldComponent, FormlyInputModule } from '@ngx-formly/core/testing';
 import { FormlyFieldConfigCache } from '../../models';
 
@@ -378,12 +379,9 @@ describe('FieldFormExtension', () => {
 
   describe('signalForms option (experimental)', () => {
     function buildSignalField(field: FormlyFieldConfigCache, model: any): FormlyFieldConfigCache {
-      const builder = createBuilder();
-      const form = new FormGroup({});
-      // createBuilder has no injector, so SignalFormControl falls back to inject().
-      TestBed.runInInjectionContext(() =>
-        builder.build({ model, form, options: { signalForms: true }, fieldGroup: [field] }),
-      );
+      TestBed.configureTestingModule({ providers: [provideFormlySignals()] });
+      const builder = createBuilder({ injector: TestBed.inject(Injector) });
+      builder.build({ model, form: new FormGroup({}), fieldGroup: [field] });
       TestBed.tick();
 
       return field;
@@ -429,7 +427,7 @@ describe('FieldFormExtension', () => {
       const locked = signal(false);
       const { field, query, detectChanges } = createFieldComponent(
         { key: 'name', type: 'input', expressions: { 'props.disabled': locked }, options: { signalForms: true } },
-        { imports: [FormlyInputModule] },
+        { imports: [FormlyInputModule], providers: [provideFormlySignals()] },
       );
       const input = (): HTMLInputElement => query<HTMLInputElement>('input').nativeElement;
       expect(field.formControl).toBeInstanceOf(SignalFormControl);
@@ -451,21 +449,38 @@ describe('FieldFormExtension', () => {
       ).toThrow('[Formly Error] Async validators are not supported with signalForms (field "name").');
     });
 
-    it('should keep creating a FormControl when the option is off', () => {
+    it('should keep creating a FormControl without the provider', () => {
       const field = buildField({ key: 'name' });
 
       expect(field.formControl).toBeInstanceOf(FormControl);
+    });
+
+    it('should keep creating a FormControl when the form opts out', () => {
+      TestBed.configureTestingModule({ providers: [provideFormlySignals()] });
+      const field: FormlyFieldConfigCache = { key: 'name' };
+      createBuilder({ injector: TestBed.inject(Injector) }).build({
+        options: { signalForms: false },
+        fieldGroup: [field],
+      });
+
+      expect(field.formControl).toBeInstanceOf(FormControl);
+    });
+
+    it('should reject the option on every build without the provider', () => {
+      const builder = createBuilder({ injector: TestBed.inject(Injector) });
+      const root = { options: { signalForms: true }, fieldGroup: [{ key: 'name' }] };
+
+      expect(() => builder.build(root)).toThrow('requires `provideFormlySignals()`');
+      expect(() => builder.build(root)).toThrow('requires `provideFormlySignals()`');
     });
   });
 
   // Existing configuration must behave the same with the option on.
   describe.each([false, true])('existing configuration with signalForms: %s', (signalForms: boolean) => {
     function build(field: FormlyFieldConfigCache, model: Record<string, unknown>): FormlyFieldConfigCache {
-      const builder = createBuilder();
-      // createBuilder has no injector, so SignalFormControl falls back to inject().
-      TestBed.runInInjectionContext(() =>
-        builder.build({ model, form: new FormGroup({}), options: { signalForms }, fieldGroup: [field] }),
-      );
+      TestBed.configureTestingModule({ providers: [provideFormlySignals()] });
+      const builder = createBuilder({ injector: TestBed.inject(Injector) });
+      builder.build({ model, form: new FormGroup({}), options: { signalForms }, fieldGroup: [field] });
       TestBed.tick();
 
       return field;
@@ -667,7 +682,7 @@ describe('FieldFormExtension', () => {
           modelOptions: { updateOn: 'blur' },
           options: { signalForms },
         } as FormlyFieldConfigCache,
-        { imports: [FormlyInputModule] },
+        { imports: [FormlyInputModule], providers: [provideFormlySignals()] },
       );
       const input: HTMLInputElement = query<HTMLInputElement>('input').nativeElement;
 

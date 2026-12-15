@@ -3,10 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { SignalFormControl } from '@angular/forms/signals/compat';
 import { FormlyFieldConfig } from '@ngx-formly/core';
+import { FormlySignalFormControl } from 'src/core/signals/src/signal-form-control';
 import { createBuilder } from '@ngx-formly/core/testing';
 import { FormlyFieldConfigCache } from '../../models';
 import { clearControl, refreshRemovedControls, registerControl, unregisterControl } from './utils';
-import { FormlySignalFormControl } from './signal-form-control';
 
 describe('registerControl', () => {
   it('FormArray', () => {

@@ -21,7 +21,7 @@ export class AppComponent {
   isHidden = signal(false);
   events = signal<string[]>([]);
 
-  options: FormlyFormOptions = { signalForms: true };
+  options: FormlyFormOptions = {};
   fields: FormlyFieldConfig[] = [
     {
       key: 'name',

@@ -4,6 +4,7 @@ import { Observable, Subscription } from 'rxjs';
 import { FieldType } from '../templates/field.type';
 import { FormlyExtension } from './config';
 import { FormlyFieldConfig, FormlyFormOptions } from './fieldconfig';
+import type { FormlySignalControl } from '../signal-forms';
 
 export interface FormlyFieldConfigCache extends FormlyFieldConfig {
   form?: UntypedFormGroup | UntypedFormArray;
@@ -44,6 +45,7 @@ export interface FormlyFormOptionsCache extends FormlyFormOptions {
   checkExpressions?: (field: FormlyFieldConfig, ingoreCache?: boolean) => void;
   _viewContainerRef?: ViewContainerRef;
   _injector?: Injector;
+  _createSignalControl?: ((field: FormlyFieldConfigCache) => FormlySignalControl) | null;
   _hiddenFieldsForCheck?: { field: FormlyFieldConfigCache; default?: boolean; emitEvent?: boolean }[];
   _initialModel?: FormlyFieldConfig['model'];
   _formControlsForCheck?: Set<FormlyFieldConfigCache>;

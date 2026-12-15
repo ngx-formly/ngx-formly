@@ -9,7 +9,6 @@ import {
   FormControl,
   AbstractControl,
 } from '@angular/forms';
-import { metadata, REQUIRED } from '@angular/forms/signals';
 import { getFieldValue, defineHiddenProp, hasKey, getKeyPath } from '../../utils';
 import {
   registerControl,
@@ -17,9 +16,9 @@ import {
   updateValidity,
   isSignalFormControl,
   acceptsImperativeApi,
+  isFormlySignalControl,
   isLeafControl,
 } from './utils';
-import { FormlySignalFormControl } from './signal-form-control';
 import { of } from 'rxjs';
 
 export class FieldFormExtension implements FormlyExtension {
@@ -74,8 +73,8 @@ export class FieldFormExtension implements FormlyExtension {
 
       if (field.fieldGroup) {
         control = new UntypedFormGroup({}, controlOptions);
-      } else if (field.options.signalForms && hasKey(field)) {
-        control = this.createSignalFormControl(field);
+      } else if (field.options._createSignalControl && hasKey(field)) {
+        control = field.options._createSignalControl(field);
       } else {
         const value = hasKey(field) ? getFieldValue(field) : field.defaultValue;
         control = new UntypedFormControl(
@@ -84,7 +83,7 @@ export class FieldFormExtension implements FormlyExtension {
         );
       }
     } else if (isLeafControl(control)) {
-      if (control instanceof FormlySignalFormControl) {
+      if (isFormlySignalControl(control)) {
         control.reconnect(field.options._injector);
       }
       const value = hasKey(field) ? getFieldValue(field) : field.defaultValue;
@@ -92,24 +91,6 @@ export class FieldFormExtension implements FormlyExtension {
     }
 
     registerControl(field, control);
-  }
-
-  private createSignalFormControl(field: FormlyFieldConfigCache): AbstractControl {
-    // Validation runs through Formly's validators; this only exposes `required()` on the field tree,
-    // merged over the visible fields that share the control.
-    const control: FormlyFieldConfigCache['formControl'] = new FormlySignalFormControl(
-      getFieldValue(field),
-      !!field.props.disabled,
-      (p, validated) =>
-        metadata(p, REQUIRED, () => {
-          validated();
-          return !!control._fields?.some((f) => !f._hide && f.props?.required);
-        }),
-      field.options._injector,
-      field.modelOptions.updateOn,
-    );
-
-    return control;
   }
 
   private setValidators(field: FormlyFieldConfigCache, disabled = false) {
@@ -165,7 +146,7 @@ export class FieldFormExtension implements FormlyExtension {
         ) {
           if (isSignalFormControl(c)) {
             throw new Error(
-              `[Formly Error] Async validators are not supported with signalForms (field "${getKeyPath(field).join('.')}").`,
+              `[Formly Error] Async validators are not supported with signalForms (field "${getKeyPath(field).join('.')}"). Set \`options.signalForms\` to \`false\` for this form.`,
             );
           }
 

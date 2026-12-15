@@ -33,6 +33,7 @@ import {
   provideFormlyConfig,
   provideFormlyCore,
 } from '@ngx-formly/core';
+import { provideFormlySignals } from '@ngx-formly/core/signals';
 import { createComponent, FormlyInputModule, ɵCustomEvent } from '@ngx-formly/core/testing';
 import { FormlyOnPushComponent } from './formly.field.spec';
 import { config as rxjsConfig, of, Subject } from 'rxjs';
@@ -77,6 +78,8 @@ export const renderComponent = (
     config,
     imports: [FormlyInputModule],
     declarations: [FormlyOnPushComponent],
+    // Registered for `false` too, so those runs cover the per-form opt-out.
+    providers: inputs.options && 'signalForms' in inputs.options ? [provideFormlySignals()] : [],
     ...config,
   });
 };
@@ -578,7 +581,7 @@ describe('FormlyForm Component', () => {
   });
 
   describe('signalForms option (experimental)', () => {
-    const signalForms = { extras: { signalForms: true } };
+    const signalForms = { providers: [provideFormlySignals()] };
 
     it('should write user edits to the signal model and emit modelChange', () => {
       const model = signal<any>({ name: 'foo' });
@@ -730,6 +733,7 @@ describe('FormlyForm Component', () => {
             <formly-form [form]="form" [fields]="fields" [model]="model" [options]="options" />
           </form>`,
           imports: [FormlyInputModule],
+          providers: [provideFormlySignals()],
           inputs: {
             form: new FormGroup({}),
             model: { name: 'Alice' },
@@ -902,6 +906,7 @@ describe('FormlyForm Component', () => {
           <formly-form [form]="form" [fields]="fields" [model]="model" [options]="options" />
         </form>`,
         imports: [FormlyInputModule],
+        providers: [provideFormlySignals()],
         inputs: {
           form: new FormGroup({}),
           model,
@@ -1000,6 +1005,7 @@ describe('FormlyForm Component', () => {
             <formly-form [form]="form" [fields]="fields" [model]="model" [options]="options" />
           </form>`,
           imports: [FormlyInputModule],
+          providers: [provideFormlySignals()],
           inputs: {
             form: new FormGroup({}),
             model,

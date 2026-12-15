@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup } from '@angular/forms';
 import { disabled } from '@angular/forms/signals';
 import { SignalFormControl } from '@angular/forms/signals/compat';
+import { provideFormlySignals } from '@ngx-formly/core/signals';
 import { createBuilder, createComponent, FormlyInputModule } from '@ngx-formly/core/testing';
 import { Subject } from 'rxjs';
 import { MockInstance } from 'vitest';
@@ -69,12 +70,11 @@ describe('FieldExpressionExtension rebuilds with disabled and cascadeDisabled', 
     const { detectChanges, query, fields } = createComponent({
       template: '<formly-form [form]="form" [model]="model" [fields]="fields" [options]="options" />',
       imports: [FormlyInputModule],
-      providers: [provideZonelessChangeDetection()],
+      providers: [provideZonelessChangeDetection(), provideFormlySignals()],
       detectChanges: false,
       inputs: {
         form,
         model: { person: { name: 'Ada', age: 25 } },
-        options: { signalForms: true },
         fields: [
           {
             key: 'person',

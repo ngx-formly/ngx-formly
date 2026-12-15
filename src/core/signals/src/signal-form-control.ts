@@ -18,6 +18,7 @@ import {
 } from '@angular/forms';
 import { disabled, SchemaFn, validate, ValidationError } from '@angular/forms/signals';
 import { CompatValidationError, SignalFormControl } from '@angular/forms/signals/compat';
+import type { ɵFormlySignalControl, ɵParentInternals as ParentInternals } from '@ngx-formly/core';
 import { Subject } from 'rxjs';
 
 type UpdateOn = NonNullable<AbstractControlOptions['updateOn']>;
@@ -32,19 +33,13 @@ interface PendingState {
   _pendingTouched: boolean;
 }
 
-// What a FormControl calls on its parent to recompute it without resetting the siblings.
-export interface ParentInternals {
-  _updateControlsErrors(emitEvent: boolean, changed: AbstractControl): void;
-  _updatePristine(opts: EventOptions, changed: AbstractControl): void;
-  _updateTouched(opts: EventOptions, changed: AbstractControl): void;
-}
-
 /**
  * `SignalFormControl` rejects the imperative `AbstractControl` API with NG01920.
  * This control forwards it to signals read by Signal Forms rules, so code written
  * for Reactive Forms (Formly itself, `FormGroup.disable()`, consumers) keeps working.
  */
-export class FormlySignalFormControl extends SignalFormControl<unknown> {
+export class FormlySignalFormControl extends SignalFormControl<unknown> implements ɵFormlySignalControl {
+  readonly _formlySignalControl = true;
   private owner?: DestroyRef;
   private readonly disabledState: WritableSignal<boolean>;
   private readonly disabledChanges = new Set<(disabled: boolean) => void>();

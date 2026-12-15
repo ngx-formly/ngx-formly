@@ -108,4 +108,4 @@ import { FormlyNsTextAreaFieldModule } from '@ngx-formly/nativescript/textarea';
 
 ## Signal Forms (experimental)
 
-The [`signalForms` option](docs/properties-options.md#signalforms-experimental) is off by default. When you enable it, Formly creates a `SignalFormControl` for each keyed leaf field. Update any `instanceof FormControl` checks in custom code and review the [supported control operations](docs/properties-options.md#supported-control-operations). Fields with `asyncValidators` throw a Formly error.
+[Signal Forms support](docs/properties-options.md#signalforms-experimental) is off by default. When you add `provideFormlySignals()` from `@ngx-formly/core/signals`, Formly creates a `SignalFormControl` for each keyed leaf field. Update any `instanceof FormControl` checks in custom code and review the [supported control operations](docs/properties-options.md#supported-control-operations). Fields with `asyncValidators` throw a Formly error; set `options.signalForms` to `false` on those forms.

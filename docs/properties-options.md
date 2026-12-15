@@ -256,22 +256,29 @@ This also receives the methods `resetModel` and `updateInitialValue` which will 
 
 > The API may change. It is a prototype for [Signal Forms support](https://github.com/ngx-formly/ngx-formly/issues/4241).
 
-When `signalForms` is `true`, Formly creates a signal form control instead of a `FormControl` for each keyed field without a `fieldGroup` or `fieldArray`. The control extends Angular's [`SignalFormControl`](https://angular.dev/guide/forms/signals/migration), so its value and state are signals, and it stays inside the same `FormGroup`. Existing field configuration keeps working: validation props such as `props.required` and `props.min`, `validators`, `props.disabled`, `hide`, `resetOnHide`, expressions (including signal expressions), `modelOptions.updateOn` and `options.resetModel()`.
+With `provideFormlySignals()`, Formly creates a signal form control instead of a `FormControl` for each keyed field without a `fieldGroup` or `fieldArray`. The control extends Angular's [`SignalFormControl`](https://angular.dev/guide/forms/signals/migration), so its value and state are signals, and it stays inside the same `FormGroup`. Existing field configuration keeps working: validation props such as `props.required` and `props.min`, `validators`, `props.disabled`, `hide`, `resetOnHide`, expressions (including signal expressions), `modelOptions.updateOn` and `options.resetModel()`.
 
-Enable it per form with `options` or globally with `extras`:
+Add the provider to the application, a route or a component. Forms in that injector then create signal form controls:
 
 ```ts
-options: FormlyFormOptions = { signalForms: true };
+import { provideFormlySignals } from '@ngx-formly/core/signals';
 
-// or
-provideFormlyCore({ extras: { signalForms: true } });
+providers: [provideFormlyCore(), provideFormlySignals()];
 ```
+
+Set `signalForms` to `false` to keep `FormControl` in a single form, for example when it uses `asyncValidators`:
+
+```ts
+options: FormlyFormOptions = { signalForms: false };
+```
+
+Formly reads the option when it first builds the form. Setting it to `true` without the provider throws a Formly error. Applications that do not import `@ngx-formly/core/signals` do not bundle `@angular/forms/signals`.
 
 See the [Signal Forms example](https://formly.dev/examples/other/signal-forms).
 
 #### Reading the field tree
 
-In a custom field type, check for a signal control before reading its field tree. An application can supply a regular `FormControl` even when `signalForms` is enabled.
+In a custom field type, check for a signal control before reading its field tree. An application can supply a regular `FormControl` even when the provider is registered.
 
 ```ts
 import { SignalFormControl } from '@angular/forms/signals/compat';
@@ -308,7 +315,7 @@ A plain `SignalFormControl` rejects the imperative Reactive Forms API with `NG01
 
 #### Current limitations
 
-- `asyncValidators` are not supported. A field that configures them throws `[Formly Error] Async validators are not supported with signalForms (field "<key>").` instead of ignoring them.
+- `asyncValidators` are not supported. A field that configures them throws `[Formly Error] Async validators are not supported with signalForms (field "<key>")` instead of ignoring them. Set `options.signalForms` to `false` for that form.
 - Fields with a `fieldGroup` or `fieldArray` keep their `FormGroup` or `FormArray`; only their keyed leaf fields get a signal form control.
 - A `SignalFormControl` supplied by the application keeps its own validation and disabled rules. Use `props.disabled` on a Formly group to toggle its other controls. Calling Angular's `form.disable()` or `form.enable()` directly on a group containing a supplied signal control throws `NG01920`.
 - Formly updates the parent form when the control status changes; errors set on the parent with `setErrors()` are kept unless the disabled state changes. A signal form control placed in a `FormGroup` outside Formly does not notify that group on status changes ([angular/angular#72009](https://github.com/angular/angular/issues/72009)).

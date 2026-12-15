@@ -11,7 +11,7 @@ import {
 } from '@angular/forms';
 import { take } from 'rxjs/operators';
 import { FormlySignalFormControl } from './signal-form-control';
-import { updateValidity } from './utils';
+import { updateValidity } from 'src/core/src/lib/extensions/field-form/utils';
 
 function createControl(value: unknown, isDisabled = false): FormlySignalFormControl {
   return TestBed.runInInjectionContext(() => new FormlySignalFormControl(value, isDisabled, () => {}));
