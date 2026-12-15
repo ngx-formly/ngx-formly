@@ -275,13 +275,25 @@ describe('evalStringExpression', () => {
 
   describe('error handling', () => {
     it('should return undefined for invalid expressions', () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
       const expr = evalStringExpression('invalid expression @#$', ['model']);
       expect(expr).toBeUndefined();
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        'Expression parse error:',
+        new Error('Unexpected character: @ at position 19'),
+      );
+      error.mockRestore();
     });
 
     it('should reject invalid number formats', () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
       const expr = evalStringExpression('1.2.3', ['model']);
       expect(expr).toBeUndefined();
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        'Expression parse error:',
+        new Error('Invalid number format: multiple decimal points at position 3'),
+      );
+      error.mockRestore();
     });
 
     it('should handle expressions that result in runtime errors gracefully', () => {
