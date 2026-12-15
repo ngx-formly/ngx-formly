@@ -378,7 +378,10 @@ describe('FieldFormExtension', () => {
   });
 
   describe('signalForms option (experimental)', () => {
-    function buildSignalField(field: FormlyFieldConfigCache, model: any): FormlyFieldConfigCache {
+    function buildSignalField(
+      field: FormlyFieldConfigCache,
+      model: FormlyFieldConfigCache['model'],
+    ): FormlyFieldConfigCache {
       TestBed.configureTestingModule({ providers: [provideFormlySignals()] });
       const builder = createBuilder({ injector: TestBed.inject(Injector) });
       builder.build({ model, form: new FormGroup({}), fieldGroup: [field] });

@@ -584,7 +584,7 @@ describe('FormlyForm Component', () => {
     const signalForms = { providers: [provideFormlySignals()] };
 
     it('should write user edits to the signal model and emit modelChange', () => {
-      const model = signal<any>({ name: 'foo' });
+      const model = signal({ name: 'foo' });
       const modelChange = vi.fn();
       const { form, query, detectChanges } = renderComponent(
         { model, modelChange, fields: [{ key: 'name', type: 'input' }] },
@@ -665,7 +665,7 @@ describe('FormlyForm Component', () => {
     });
 
     it('should rebuild with a new SignalFormControl value when the host replaces the model', () => {
-      const model = signal<any>({ name: 'foo' });
+      const model = signal({ name: 'foo' });
       const { form, detectChanges } = renderComponent({ model, fields: [{ key: 'name', type: 'input' }] }, signalForms);
 
       model.set({ name: 'baz' });
@@ -1079,7 +1079,7 @@ describe('FormlyForm Component', () => {
     });
 
     it('should only emit expressionChanges when the host sets a signal value that changes the expression', () => {
-      const model = signal<any>({ email: 'a@b.c' });
+      const model = signal<{ email?: string }>({ email: 'a@b.c' });
       const { fields, options, detectChanges } = renderComponent({
         model,
         fields: [{ key: 'name', type: 'input', expressions: { hide: '!model.email' } }],
