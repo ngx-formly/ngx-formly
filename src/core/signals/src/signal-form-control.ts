@@ -48,7 +48,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> implemen
   // Errors set with setErrors(); they replace the validators until the next validation run, as on a FormControl.
   private readonly manualErrors: WritableSignal<ValidationErrors | null | undefined>;
   // Last status that statusChanges emitted, or that a call with `emitEvent: false` asked not to emit.
-  private lastStatus?: string;
+  private lastStatus?: FormControlStatus;
   // A call that did not pass `emitEvent: false` changed the status, and the status effect has not emitted it yet.
   private statusEmitPending = false;
   // Last value that valueChanges emitted, or that a call with `emitEvent: false` asked not to emit.
@@ -192,7 +192,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> implemen
 
     this.owner = injector.get(DestroyRef);
     const events = (this as unknown as { _events: Subject<ControlEvent> })._events;
-    const watch = <T>(read: () => T, notify: (value: T) => ControlEvent) => {
+    const watch = <T>(read: () => T, notify: (value: T) => ControlEvent): void => {
       effect(
         () => {
           const value = read();
