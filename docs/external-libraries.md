@@ -6,7 +6,7 @@ supported Angular and Formly versions, and license terms.
 
 | Type | Name | Description | Demo link |
 | --- | --- | --- | --- |
-| Builder | [ngx-formly Builder](https://github.com/ngx-formly/ngx-formly-builder) | Shared community form builder with drag-and-drop editing, custom components, live previews, and Formly JSON export. | |
+| Builder | [ngx-formly Builder](https://github.com/ngx-formly/ngx-formly-builder) | Shared community form builder with drag-and-drop editing, custom components, live previews, and Formly JSON export. | [Demo](https://builder.formly.dev/) |
 
 ## Share your library
 
