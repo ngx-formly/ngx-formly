@@ -18,6 +18,7 @@ import { tap } from 'rxjs/operators';
 import { FormlyExtension } from '../../models';
 import {
   unregisterControl,
+  releaseRowControls,
   registerControl,
   updateValidity,
   shouldDisable,
@@ -345,7 +346,7 @@ export class FieldExpressionExtension implements FormlyExtension {
           }
           field.options.fieldChanges.next({ value: undefined, field, type: 'valueChanges' });
           if (field.fieldGroup && field.formControl instanceof UntypedFormArray) {
-            field.fieldGroup.length = 0;
+            releaseRowControls(field.fieldGroup.splice(0));
           }
         }
       } else if (hide === false) {

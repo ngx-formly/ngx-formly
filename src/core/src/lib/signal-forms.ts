@@ -7,6 +7,7 @@ export interface FormlySignalControl extends AbstractControl {
   readonly _formlySignalControl: true;
   defaultValue: unknown;
   readonly emitStatus: (status: FormControlStatus) => void;
+  disconnect(): void;
   reconnect(injector: Injector): void;
   registerOnDisabledChange(fn: (disabled: boolean) => void): void;
   _unregisterOnDisabledChange(fn: (disabled: boolean) => void): void;

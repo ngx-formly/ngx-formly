@@ -3,7 +3,13 @@ import { UntypedFormArray, UntypedFormGroup } from '@angular/forms';
 import { FieldType } from './field.type';
 import { clone, assignFieldValue, getFieldValue, getField, getKeyPath, hasKey } from '../utils';
 import { FormlyFieldConfig, FormlyExtension, FormlyFieldConfigCache } from '../models';
-import { registerControl, unregisterControl, findControl, clearFormlyValidators } from '../extensions/field-form/utils';
+import {
+  registerControl,
+  unregisterControl,
+  findControl,
+  clearFormlyValidators,
+  releaseRowControls,
+} from '../extensions/field-form/utils';
 
 export interface FieldArrayTypeConfig<T = FormlyFieldConfig['props']> extends FormlyFieldConfig<T> {
   formControl: UntypedFormArray;
@@ -25,10 +31,12 @@ export abstract class FieldArrayType<F extends FormlyFieldConfig = FieldArrayTyp
 
     const length = Array.isArray(field.model) ? field.model.length : 0;
     if (field.fieldGroup.length > length) {
+      const removed = [];
       for (let i = field.fieldGroup.length - 1; i >= length; --i) {
         unregisterControl(field.fieldGroup[i], true);
-        field.fieldGroup.splice(i, 1);
+        removed.push(field.fieldGroup.pop());
       }
+      releaseRowControls(removed);
     }
 
     for (let i = field.fieldGroup.length; i < length; i++) {
@@ -90,12 +98,14 @@ export abstract class FieldArrayType<F extends FormlyFieldConfig = FieldArrayTyp
       : [this.field];
     const trackByIndex = fields.some((field) => field.props.trackByIndex);
     const fixedFields = trackByIndex ? [] : this.detachFixedFields(fields);
-    fields.forEach((field) => {
+    const removedRows = fields.map((field) => {
       const index = trackByIndex ? field.fieldGroup.length - 1 : i;
       const [removed] = field.fieldGroup.splice(index, 1);
       field.fieldGroup.forEach((f, key) => this.updateArrayElementKey(f, `${key}`));
       unregisterControl(removed, true);
+      return removed;
     });
+    releaseRowControls(removedRows);
     this._build(fixedFields);
   }
 
