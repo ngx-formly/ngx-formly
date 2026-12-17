@@ -1,4 +1,4 @@
-import { DestroyRef, effect, Injector, linkedSignal, signal, untracked, WritableSignal } from '@angular/core';
+import { DestroyRef, effect, inject, Injector, linkedSignal, signal, untracked, WritableSignal } from '@angular/core';
 import {
   AbstractControl,
   AbstractControlOptions,
@@ -33,6 +33,15 @@ interface PendingState {
   _pendingTouched: boolean;
 }
 
+// Angular registers the control's effects with the supplied injector. A row can disappear before the form does.
+function createControlScope(parent: Injector) {
+  const injector = Injector.create({ parent, providers: [] });
+  const owner = injector.get(DestroyRef);
+  const unregister = parent.get(DestroyRef).onDestroy(() => injector.destroy());
+  owner.onDestroy(unregister);
+  return { injector, owner };
+}
+
 /**
  * `SignalFormControl` rejects the imperative `AbstractControl` API with NG01920.
  * This control forwards it to signals read by Signal Forms rules, so code written
@@ -40,7 +49,7 @@ interface PendingState {
  */
 export class FormlySignalFormControl extends SignalFormControl<unknown> implements ɵFormlySignalControl {
   readonly _formlySignalControl = true;
-  private owner?: DestroyRef;
+  private scope: ReturnType<typeof createControlScope>;
   private readonly disabledState: WritableSignal<boolean>;
   private readonly disabledChanges = new Set<(disabled: boolean) => void>();
   // Validators are plain functions: bumping this signal re-runs the rule that calls them.
@@ -69,10 +78,11 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> implemen
     isDisabled: boolean,
     // `validated` is read by rules that must re-run on every validation run, as the validators do.
     schema: (p: Parameters<SchemaFn<unknown>>[0], validated: () => void) => void,
-    injector?: Injector,
+    injector: Injector = inject(Injector),
     private readonly updateStrategy?: UpdateOn,
   ) {
     // `this` is not available before super(), so the rules close over locals.
+    const scope = createControlScope(injector);
     const disabledState = signal(isDisabled);
     const revalidate = signal(0);
     const self: { control?: FormlySignalFormControl } = {};
@@ -94,9 +104,9 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> implemen
         });
         schema(p, revalidate);
       },
-      { injector },
+      { injector: scope.injector },
     );
-    this.owner = injector?.get(DestroyRef);
+    this.scope = scope;
     this.disabledState = disabledState;
     this.revalidate = revalidate;
     this.manualErrors = linkedSignal({ source: this.sourceValue, computation: (): undefined => undefined });
@@ -184,13 +194,19 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> implemen
     }
   }
 
+  disconnect(): void {
+    if (!this.scope.owner.destroyed) {
+      this.scope.injector.destroy();
+    }
+  }
+
   // Angular destroyed the original effects with the previous view. Keep the app's control and subscriptions.
-  reconnect(injector: Injector): void {
-    if (!this.owner?.destroyed) {
+  reconnect(parent: Injector): void {
+    if (!this.scope.owner.destroyed) {
       return;
     }
 
-    this.owner = injector.get(DestroyRef);
+    this.scope = createControlScope(parent);
     const events = (this as unknown as { _events: Subject<ControlEvent> })._events;
     const watch = <T>(read: () => T, notify: (value: T) => ControlEvent): void => {
       effect(
@@ -198,7 +214,7 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> implemen
           const value = read();
           untracked(() => events.next(notify(value)));
         },
-        { injector },
+        { injector: this.scope.injector },
       );
     };
 
@@ -304,6 +320,11 @@ export class FormlySignalFormControl extends SignalFormControl<unknown> implemen
       }
       this.emitValidationRun(opts);
       this.updateParent(opts);
+      // Disabling a signal field masks dirty and touched. Honor onlySelf before the effects run.
+      if (this.dirty || this.synced.dirty) {
+        this.syncParent('dirty', opts);
+      }
+      this.syncParent('touched', opts);
       this.disabledChanges.forEach((fn) => fn(disabled));
     });
   }
