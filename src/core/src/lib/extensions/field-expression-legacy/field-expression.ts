@@ -16,7 +16,13 @@ import { evalStringExpressionLegacy } from './utils';
 import { isObservable, Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { FormlyExtension } from '../../models';
-import { unregisterControl, registerControl, updateValidity } from '../field-form/utils';
+import {
+  unregisterControl,
+  registerControl,
+  updateValidity,
+  shouldDisable,
+  acceptsImperativeApi,
+} from '../field-form/utils';
 import { AbstractControl, UntypedFormArray } from '@angular/forms';
 
 const UNREADABLE = Symbol('unreadable');
@@ -119,7 +125,6 @@ export class FieldExpressionExtension implements FormlyExtension {
 
         checkLocked = true;
         try {
-          // ponytail: initial-tree budget; add an override if valid dynamic forms need more passes.
           const maxPasses = Math.max(100, 2 * this.countFields(field));
           const options = field.options;
           // Rebuilds preserve supplied values, but defaults may need clearing after visibility changes.
@@ -222,8 +227,7 @@ export class FieldExpressionExtension implements FormlyExtension {
 
           const needsDisabledSync =
             isDisabledExpression &&
-            (field.props.disabled !== !!exprValue ||
-              (exprValue && field.cascadeDisabled !== false && hasKey(field) && field.formControl?.enabled));
+            (field.props.disabled !== !!exprValue || (exprValue && hasKey(field) && shouldDisable(field)));
 
           // A rebuild restores the expression value, so report it when something else changed the property since it
           // was applied. The applied value is compared, not the expression result, because applying may normalize it.
@@ -301,7 +305,7 @@ export class FieldExpressionExtension implements FormlyExtension {
         .forEach((f) => this.changeDisabledState(f, value));
     }
 
-    if (hasKey(field) && field.props.disabled !== value) {
+    if (hasKey(field) && field.props.disabled !== value && acceptsImperativeApi(field.formControl)) {
       field.props.disabled = value;
     }
   }
@@ -332,7 +336,13 @@ export class FieldExpressionExtension implements FormlyExtension {
         if ((resetOnHide || restoredDefaults?.has(c)) && field.resetOnHide) {
           assignFieldValue(field, undefined);
           restoredDefaults?.delete(c);
-          field.formControl.reset({ value: undefined, disabled: field.formControl.disabled });
+          if (acceptsImperativeApi(c)) {
+            c.reset({ value: undefined, disabled: c.disabled });
+          } else {
+            // A supplied SignalFormControl rejects boxed state and reset(undefined) restores its initial value.
+            c.reset();
+            c.setValue(undefined);
+          }
           field.options.fieldChanges.next({ value: undefined, field, type: 'valueChanges' });
           if (field.fieldGroup && field.formControl instanceof UntypedFormArray) {
             field.fieldGroup.length = 0;
@@ -385,7 +395,7 @@ export class FieldExpressionExtension implements FormlyExtension {
 
       if (prop === 'props.disabled' && hasKey(field)) {
         // Angular enables descendants without updating a group's disabled property.
-        if (value && field.cascadeDisabled !== false && field.formControl?.enabled) {
+        if (value && shouldDisable(field)) {
           field.formControl.disable();
         }
         this.changeDisabledState(field, value);

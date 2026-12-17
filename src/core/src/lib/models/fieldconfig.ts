@@ -264,6 +264,14 @@ export interface FormlyFormOptions {
   fieldChanges?: Subject<FormlyValueChangeEvent>;
   showError?: (field: FieldType) => boolean;
   showValidation?: (field: FieldType) => boolean;
+  /**
+   * With `provideFormlySignals()` from `@ngx-formly/core/signals`, set to `false` to keep creating a `FormControl`
+   * for the keyed leaf fields of this form. `true` requires that provider.
+   *
+   * Defaults to `true` when the provider is registered. Read when the form is first built.
+   * @experimental Prototype for Signal Forms support (#4241); the API may change.
+   */
+  signalForms?: boolean;
   build?: (field?: FormlyFieldConfig) => FormlyFieldConfig;
   checkExpressions?: (field: FormlyFieldConfig) => void;
   detectChanges?: (field: FormlyFieldConfig) => void;

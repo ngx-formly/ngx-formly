@@ -19,6 +19,7 @@ import {
   UntypedFormGroup,
   Validators,
 } from '@angular/forms';
+import { SignalFormControl } from '@angular/forms/signals/compat';
 import { describe, expect, it, vi } from 'vitest';
 import {
   FieldType,
@@ -32,6 +33,7 @@ import {
   provideFormlyConfig,
   provideFormlyCore,
 } from '@ngx-formly/core';
+import { provideFormlySignals } from '@ngx-formly/core/signals';
 import { createComponent, FormlyInputModule, ɵCustomEvent } from '@ngx-formly/core/testing';
 import { FormlyOnPushComponent } from './formly.field.spec';
 import { config as rxjsConfig, of, Subject } from 'rxjs';
@@ -76,6 +78,8 @@ export const renderComponent = (
     config,
     imports: [FormlyInputModule],
     declarations: [FormlyOnPushComponent],
+    // Registered for `false` too, so those runs cover the per-form opt-out.
+    providers: inputs.options && 'signalForms' in inputs.options ? [provideFormlySignals()] : [],
     ...config,
   });
 };
@@ -168,6 +172,23 @@ describe('FormlyForm Component', () => {
       expect(onEvent).not.toHaveBeenCalled();
     });
 
+    it.each([false, true])('should clear errors from a replaced field with signalForms=%s', (signalForms) => {
+      const { form, setInputs } = renderComponent({
+        fields: [{ key: 'contact.name', props: { required: true } }],
+        options: { signalForms },
+      });
+      const name = form.get('contact.name');
+      expect(name.errors).toEqual({ required: true });
+      expect(form.invalid).toBe(true);
+
+      setInputs({ fields: [{ key: 'email' }] });
+
+      expect(form.get('contact.name')).toBe(name);
+      expect(name.errors).toBeNull();
+      expect(form.get('contact').valid).toBe(true);
+      expect(form.valid).toBe(true);
+    });
+
     it('should update validation of root form on fields input change', () => {
       const form = new FormGroup({}, (group) => (group.get('name')?.invalid ? { invalidName: true } : null));
       const { setInputs } = renderComponent({ form });
@@ -189,18 +210,21 @@ describe('FormlyForm Component', () => {
       expect(form.errors).toEqual({ outside: true });
     });
 
-    it('should keep application validators when rebuilding a field with the same key', () => {
-      const fields = [{ key: 'name', props: { required: true } }];
-      const { form, setInputs } = renderComponent({ fields });
-      const name = form.get('name');
-      name.addValidators(() => ({ outside: true }));
+    it.each([false, true])(
+      'should keep application and field validators on rebuild with signalForms=%s',
+      (signalForms) => {
+        const fields = [{ key: 'name', props: { required: true } }];
+        const { form, setInputs } = renderComponent({ fields, options: { signalForms } });
+        const name = form.get('name');
+        name.addValidators(() => ({ outside: true }));
 
-      setInputs({ fields: [...fields] });
-      expect(name.errors).toEqual({ required: true, outside: true });
+        setInputs({ fields: [...fields] });
+        expect(name.errors).toEqual({ required: true, outside: true });
 
-      setInputs({ fields: [{ key: 'name' }] });
-      expect(name.errors).toEqual({ outside: true });
-    });
+        setInputs({ fields: [{ key: 'name' }] });
+        expect(name.errors).toEqual({ outside: true });
+      },
+    );
 
     it('should keep application async validators when adding and removing field validators', () => {
       const name = new FormControl('', null, () => of({ outside: true }));
@@ -556,6 +580,488 @@ describe('FormlyForm Component', () => {
     });
   });
 
+  describe('signalForms option (experimental)', () => {
+    const signalForms = { providers: [provideFormlySignals()] };
+
+    it('should write user edits to the signal model and emit modelChange', () => {
+      const model = signal({ name: 'foo' });
+      const modelChange = vi.fn();
+      const { form, query, detectChanges } = renderComponent(
+        { model, modelChange, fields: [{ key: 'name', type: 'input' }] },
+        signalForms,
+      );
+      expect(form.get('name')).toBeInstanceOf(SignalFormControl);
+
+      const input = query<HTMLInputElement>('input').nativeElement;
+      input.value = 'bar';
+      input.dispatchEvent(new Event('input'));
+      TestBed.tick();
+      detectChanges();
+
+      expect(model()).toEqual({ name: 'bar' });
+      expect(modelChange).toHaveBeenCalledWith({ name: 'bar' });
+    });
+
+    it.each([
+      [false, true],
+      [true, false],
+    ])('should update fieldTree().required() from %s to %s when the fields input is replaced', (from, to) => {
+      const { form, setInputs } = renderComponent(
+        { model: { name: '' }, fields: [{ key: 'name', type: 'input', props: { required: from } }] },
+        signalForms,
+      );
+      const name = form.get('name') as SignalFormControl<string>;
+      expect(name.fieldTree().required()).toBe(from);
+
+      setInputs({ fields: [{ key: 'name', type: 'input', props: { required: to } }] });
+
+      expect(form.get('name')).toBe(name);
+      expect(name.hasError('required')).toBe(to);
+      expect(name.fieldTree().required()).toBe(to);
+    });
+
+    it('should clear required metadata when a valid field is removed', () => {
+      const { form, setInputs } = renderComponent(
+        { model: { name: 'Alice' }, fields: [{ key: 'name', props: { required: true } }] },
+        signalForms,
+      );
+      const name = form.get('name') as SignalFormControl<string>;
+      expect(name.fieldTree().required()).toBe(true);
+
+      setInputs({ fields: [] });
+
+      expect(name.fieldTree().required()).toBe(false);
+    });
+
+    it.each([
+      [true, false],
+      [false, true],
+    ])('should merge required() of fields sharing a key (%s, %s)', (first, second) => {
+      const fields: FormlyFieldConfig[] = [
+        { key: 'name', type: 'input', props: { required: first } },
+        { key: 'name', type: 'input', props: { required: second } },
+      ];
+      const { form, detectChanges } = renderComponent({ model: { name: '' }, fields }, signalForms);
+      const name = form.get('name') as SignalFormControl<string>;
+      expect(name.hasError('required')).toBe(true);
+      expect(name.fieldTree().required()).toBe(true);
+
+      const requiredField = first ? fields[0] : fields[1];
+      requiredField.props.required = false;
+      detectChanges();
+      expect(name.hasError('required')).toBe(false);
+      expect(name.fieldTree().required()).toBe(false);
+
+      requiredField.props.required = true;
+      requiredField.hide = true;
+      detectChanges();
+      expect(name.hasError('required')).toBe(false);
+      expect(name.fieldTree().required()).toBe(false);
+
+      requiredField.hide = false;
+      detectChanges();
+      expect(name.hasError('required')).toBe(true);
+      expect(name.fieldTree().required()).toBe(true);
+    });
+
+    it('should rebuild with a new SignalFormControl value when the host replaces the model', () => {
+      const model = signal({ name: 'foo' });
+      const { form, detectChanges } = renderComponent({ model, fields: [{ key: 'name', type: 'input' }] }, signalForms);
+
+      model.set({ name: 'baz' });
+      detectChanges();
+
+      expect(form.get('name')).toBeInstanceOf(SignalFormControl);
+      expect(form.get('name').value).toEqual('baz');
+    });
+
+    it('should reset the value and interaction state with resetModel', () => {
+      const options: FormlyFormOptions = {};
+      const { form, detectChanges } = renderComponent(
+        { model: { name: 'foo' }, options, fields: [{ key: 'name', type: 'input' }] },
+        signalForms,
+      );
+      const name = form.get('name');
+      name.setValue('bar');
+      name.markAsTouched();
+      name.markAsDirty();
+
+      options.resetModel();
+      TestBed.tick();
+      detectChanges();
+
+      expect(name.value).toEqual('foo');
+      expect(name.touched).toBe(false);
+      expect(name.dirty).toBe(false);
+    });
+
+    describe.each([false, true])('resetModel with signalForms=%s', (enabled) => {
+      it('should clear a missing key when given an empty model', () => {
+        const { options, form, model, query } = renderComponent({
+          options: { signalForms: enabled },
+          model: { name: 'Alice' },
+          fields: [{ key: 'name', type: 'input' }],
+        });
+        options.resetModel({});
+        TestBed.tick();
+
+        expect(model).toEqual({});
+        expect(form.get('name').value).toBeUndefined();
+        expect(query<HTMLInputElement>('input').nativeElement.value).toBe('');
+      });
+
+      it('should reset a reused control to the replacement model value', () => {
+        const { form, setInputs } = renderComponent({
+          options: { signalForms: enabled },
+          model: { name: 'Alice' },
+          fields: [{ key: 'name', type: 'input' }],
+        });
+        const name = form.get('name');
+        setInputs({ model: { name: 'Bob' } });
+        expect(form.get('name')).toBe(name);
+        expect(name.value).toBe('Bob');
+        name.setValue('Carol');
+        form.reset();
+
+        expect(name.value).toBe('Bob');
+      });
+
+      it.each(['blur', 'submit'] as const)('should discard the pending %s input', (updateOn) => {
+        const options: FormlyFormOptions = { signalForms: enabled };
+        const { fixture, form } = createComponent({
+          template: `<form [formGroup]="form">
+            <formly-form [form]="form" [fields]="fields" [model]="model" [options]="options" />
+          </form>`,
+          imports: [FormlyInputModule],
+          providers: [provideFormlySignals()],
+          inputs: {
+            form: new FormGroup({}),
+            model: { name: 'Alice' },
+            options,
+            fields: [{ key: 'name', type: 'input', modelOptions: { updateOn } }],
+          },
+        });
+        TestBed.tick();
+
+        const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+        input.value = 'Bob';
+        input.dispatchEvent(new Event('input'));
+        options.resetModel({ name: 'Carol' });
+        TestBed.tick();
+        expect(form.get('name').value).toBe('Carol');
+
+        input.dispatchEvent(new Event('blur'));
+        fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+        TestBed.tick();
+        expect(form.get('name').value).toBe('Carol');
+      });
+    });
+
+    it('should show the required error after submit', () => {
+      const { form, query, detectChanges } = renderComponent(
+        { model: { name: '' }, fields: [{ key: 'name', type: 'input', props: { required: true } }] },
+        signalForms,
+      );
+      expect(query('formly-validation-message')).toBeNull();
+
+      form.markAllAsTouched();
+      TestBed.tick();
+      detectChanges();
+
+      expect(form.invalid).toBe(true);
+      expect(query('formly-validation-message')).not.toBeNull();
+    });
+
+    it.each(['input', 'field tree'])('should refresh errors while invalid via %s', (source) => {
+      const { form, query, detectChanges } = renderComponent(
+        {
+          model: { name: '' },
+          fields: [
+            {
+              key: 'name',
+              type: 'input',
+              props: { required: true, minLength: 3 },
+              validation: { messages: { required: 'Required', minLength: 'Too short' } },
+            },
+          ],
+        },
+        signalForms,
+      );
+      form.markAllAsTouched();
+      TestBed.tick();
+      detectChanges();
+      expect(query('formly-validation-message').nativeElement.textContent).toContain('Required');
+
+      const input = query<HTMLInputElement>('input').nativeElement;
+      if (source === 'input') {
+        input.value = 'a';
+        input.dispatchEvent(new Event('input'));
+      } else {
+        (form.get('name') as SignalFormControl<string>).fieldTree().value.set('a');
+        detectChanges();
+      }
+      TestBed.tick();
+      detectChanges();
+
+      expect(form.get('name').errors).toEqual({ minLength: expect.anything() });
+      expect(query('formly-validation-message').nativeElement.textContent).toContain('Too short');
+    });
+
+    it('should stop the SignalFormControl effects when the form is destroyed', () => {
+      const { form, fixture } = renderComponent(
+        { model: { name: 'foo' }, fields: [{ key: 'name', type: 'input' }] },
+        signalForms,
+      );
+      const name = form.get('name') as SignalFormControl<unknown>;
+      const values: unknown[] = [];
+      name.valueChanges.subscribe((v) => values.push(v));
+
+      fixture.destroy();
+      name.sourceValue.set('bar');
+      TestBed.tick();
+
+      expect(values).toEqual([]);
+    });
+
+    it('should reconnect existing and new signal controls when remounting the same form and options', () => {
+      const fields = [{ key: 'name', type: 'input' }];
+      const { form, setInputs, queryAll, model } = renderComponent(
+        { options: { signalForms: true }, fields, model: { name: 'Alice' } },
+        {
+          template: `@if (form) {
+            <formly-form [form]="form" [fields]="fields" [options]="options" [model]="model" />
+          }`,
+        },
+      );
+      const name = form.get('name') as SignalFormControl<string>;
+      setInputs({ form: null });
+      setInputs({ form });
+      setInputs({ fields: [...fields, { key: 'city', type: 'input' }] });
+      expect(form.get('name')).toBe(name);
+      const city = form.get('city') as SignalFormControl<string>;
+      const changed = vi.fn();
+      name.valueChanges.subscribe(changed);
+      const parentChanged = vi.fn();
+      form.valueChanges.subscribe(parentChanged);
+      name.fieldTree().value.set('Bob');
+      city.fieldTree().value.set('Bern');
+      TestBed.tick();
+      expect(parentChanged).toHaveBeenCalledTimes(2);
+      expect(model).toEqual({ name: 'Bob', city: 'Bern' });
+      expect(changed.mock.calls).toEqual([['Bob']]);
+      name.fieldTree().markAsTouched();
+      name.fieldTree().markAsDirty();
+      TestBed.tick();
+      expect(form.touched).toBe(true);
+      expect(form.dirty).toBe(true);
+      const inputs = queryAll<HTMLInputElement>('input').map((el) => el.nativeElement);
+      expect(inputs.map((input) => input.value)).toEqual(['Bob', 'Bern']);
+
+      name.disable();
+      city.disable();
+      TestBed.tick();
+      expect(inputs.map((input) => input.disabled)).toEqual([true, true]);
+
+      setInputs({ form: null });
+      changed.mockClear();
+      name.sourceValue.set('Carol');
+      TestBed.tick();
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it('should forward signal changes after remounting the same fields with a new form and options', () => {
+      const { setInputs, query, model } = renderComponent(
+        {
+          options: { signalForms: true },
+          fields: [{ key: 'person', fieldGroup: [{ key: 'name', type: 'input' }] }],
+          model: { person: { name: 'Alice' } },
+        },
+        {
+          template: `@if (form) {
+            <formly-form [form]="form" [fields]="fields" [options]="options" [model]="model" />
+          }`,
+        },
+      );
+
+      setInputs({ form: null });
+      const form = new UntypedFormGroup({});
+      setInputs({ form, options: { signalForms: true } });
+      const control = form.get('person.name') as SignalFormControl<string>;
+      control.fieldTree().value.set('Bob');
+      TestBed.tick();
+      expect(model.person.name).toBe('Bob');
+
+      control.disable();
+      TestBed.tick();
+      expect(query<HTMLInputElement>('input').nativeElement.disabled).toBe(true);
+    });
+
+    it.each([false, true])('should expose the submitted edit inside ngSubmit with a signal model=%s', (useSignal) => {
+      const initial = { name: 'Alice' };
+      const model = useSignal ? signal(initial) : initial;
+      const readName = () => (typeof model === 'function' ? model() : model).name;
+      const submit = vi.fn(readName);
+      const { query, form } = createComponent({
+        template: `<form [formGroup]="form" (ngSubmit)="submit()">
+          <formly-form [form]="form" [fields]="fields" [model]="model" [options]="options" />
+        </form>`,
+        imports: [FormlyInputModule],
+        providers: [provideFormlySignals()],
+        inputs: {
+          form: new FormGroup({}),
+          model,
+          submit,
+          options: { signalForms: true },
+          fields: [{ key: 'name', type: 'input', modelOptions: { updateOn: 'submit' } }],
+        },
+      });
+      TestBed.tick();
+      const valueChange = vi.fn();
+      form.get('name').valueChanges.subscribe(valueChange);
+      const input = query<HTMLInputElement>('input').nativeElement;
+      input.value = 'Bob';
+      input.dispatchEvent(new Event('input'));
+      expect(readName()).toBe('Alice');
+
+      query('form').nativeElement.dispatchEvent(new Event('submit'));
+      expect(submit).toHaveReturnedWith('Bob');
+      TestBed.tick();
+      expect(valueChange.mock.calls).toEqual([['Bob']]);
+    });
+
+    it.each([false, true])(
+      'should not emit statusChanges when an expression revalidates with signalForms=%s',
+      (enabled) => {
+        const { form, fields, options, model, detectChanges } = renderComponent({
+          options: { signalForms: enabled },
+          model: { name: 'Alice', flag: '' },
+          fields: [{ key: 'name', type: 'input', expressions: { 'props.required': 'model.flag === "x"' } }],
+        });
+        const statuses = vi.fn();
+        form.get('name').statusChanges.subscribe(statuses);
+        const setFlag = (flag: string) => {
+          model.flag = flag;
+          options.detectChanges(fields[0].parent);
+          detectChanges();
+          TestBed.tick();
+        };
+
+        setFlag('x');
+        expect(fields[0].props.required).toBe(true);
+        setFlag('y');
+        expect(fields[0].props.required).toBe(false);
+        expect(statuses).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([false, true])('should update props.disabled during disable() with signalForms=%s', (enabled) => {
+      const { form, fields } = renderComponent({
+        options: { signalForms: enabled },
+        model: { name: 'Alice' },
+        fields: [{ key: 'name', type: 'input' }],
+      });
+
+      form.get('name').disable();
+      expect(fields[0].props.disabled).toBe(true);
+      form.get('name').enable();
+      expect(fields[0].props.disabled).toBe(false);
+    });
+
+    it.each([false, true])('should update every input that shares a key with signalForms=%s', (enabled) => {
+      const { model, form, queryAll, detectChanges } = renderComponent({
+        options: { signalForms: enabled },
+        model: { name: 'Alice' },
+        fields: [
+          { key: 'name', type: 'input' },
+          { key: 'name', type: 'input' },
+        ],
+      });
+      TestBed.tick();
+      const inputs = queryAll<HTMLInputElement>('input').map((el) => el.nativeElement);
+      const valueChange = vi.fn();
+      form.get('name').valueChanges.subscribe(valueChange);
+
+      inputs[0].value = 'Bob';
+      inputs[0].dispatchEvent(new Event('input'));
+      TestBed.tick();
+      detectChanges();
+      expect(inputs.map((input) => input.value)).toEqual(['Bob', 'Bob']);
+
+      inputs[1].value = 'Carol';
+      inputs[1].dispatchEvent(new Event('input'));
+      TestBed.tick();
+      detectChanges();
+      expect(inputs.map((input) => input.value)).toEqual(['Carol', 'Carol']);
+      expect(model).toEqual({ name: 'Carol' });
+      expect(valueChange.mock.calls).toEqual([['Bob'], ['Carol']]);
+    });
+
+    describe.each([false, true])('immediate submit with signalForms=%s', (enabled) => {
+      it.each(['change', 'blur'] as const)('should expose the %s edit inside ngSubmit', (updateOn) => {
+        const model = { name: 'Alice' };
+        const submit = vi.fn(() => model.name);
+        const { query } = createComponent({
+          template: `<form [formGroup]="form" (ngSubmit)="submit()">
+            <formly-form [form]="form" [fields]="fields" [model]="model" [options]="options" />
+          </form>`,
+          imports: [FormlyInputModule],
+          providers: [provideFormlySignals()],
+          inputs: {
+            form: new FormGroup({}),
+            model,
+            submit,
+            options: { signalForms: enabled },
+            fields: [{ key: 'name', type: 'input', modelOptions: { updateOn } }],
+          },
+        });
+        TestBed.tick();
+        const input = query<HTMLInputElement>('input').nativeElement;
+        input.value = 'Bob';
+        input.dispatchEvent(new Event('input'));
+        if (updateOn === 'blur') {
+          input.dispatchEvent(new Event('blur'));
+        }
+
+        query('form').nativeElement.dispatchEvent(new Event('submit'));
+
+        expect(submit).toHaveReturnedWith('Bob');
+      });
+    });
+
+    it.each(['blur', 'submit'] as const)('should inherit updateOn %s from a field group', (updateOn) => {
+      const { form, query, queryAll } = renderComponent({
+        options: { signalForms: true },
+        model: { group: { name: 'Alice', immediate: 'old' } },
+        fields: [
+          {
+            key: 'group',
+            modelOptions: { updateOn },
+            fieldGroup: [
+              { key: 'name', type: 'input' },
+              { key: 'immediate', type: 'input', modelOptions: { updateOn: 'change' } },
+            ],
+          },
+        ],
+      });
+      const name = form.get('group.name');
+      expect(name).toBeInstanceOf(SignalFormControl);
+      expect(name.updateOn).toBe(updateOn);
+      const [input, immediate] = queryAll<HTMLInputElement>('input').map((el) => el.nativeElement);
+      input.value = 'Bob';
+      input.dispatchEvent(new Event('input'));
+      immediate.value = 'new';
+      immediate.dispatchEvent(new Event('input'));
+      expect(form.value.group).toEqual({ name: 'Alice', immediate: 'new' });
+
+      input.dispatchEvent(new Event('blur'));
+      if (updateOn === 'submit') {
+        expect(name.value).toBe('Alice');
+        query('form').nativeElement.dispatchEvent(new Event('submit'));
+      }
+      expect(form.value.group).toEqual({ name: 'Bob', immediate: 'new' });
+    });
+  });
+
   describe('model input as a WritableSignal', () => {
     it('should set a copy of the model on the signal after each change', () => {
       const model = signal({ title: 'foo' });
@@ -573,7 +1079,7 @@ describe('FormlyForm Component', () => {
     });
 
     it('should only emit expressionChanges when the host sets a signal value that changes the expression', () => {
-      const model = signal<any>({ email: 'a@b.c' });
+      const model = signal<{ email?: string }>({ email: 'a@b.c' });
       const { fields, options, detectChanges } = renderComponent({
         model,
         fields: [{ key: 'name', type: 'input', expressions: { hide: '!model.email' } }],

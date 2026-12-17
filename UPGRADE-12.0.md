@@ -1,5 +1,8 @@
 # Upgrade from 11.0 to 12.0
 
+If you are upgrading from Formly v10 or earlier, first follow the
+[v11 upgrade guide](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-11.0.md).
+
 Formly v12 removes field APIs deprecated by v6. You can make these changes while running v11. Update field definitions stored as JSON or returned by your server as well as those in TypeScript.
 
 ## Field props and custom templates
@@ -102,3 +105,7 @@ Replace `FormlyNsTextareaFieldModule` with the capitalized `TextArea` spelling i
 ```ts
 import { FormlyNsTextAreaFieldModule } from '@ngx-formly/nativescript/textarea';
 ```
+
+## Signal Forms (experimental)
+
+[Signal Forms support](docs/properties-options.md#signalforms-experimental) is off by default. When you add `provideFormlySignals()` from `@ngx-formly/core/signals`, Formly creates a `SignalFormControl` for each keyed leaf field. Update any `instanceof FormControl` checks in custom code and review the [supported control operations](docs/properties-options.md#supported-control-operations). Fields with `asyncValidators` throw a Formly error; set `options.signalForms` to `false` on those forms.

@@ -20,6 +20,10 @@
         "label": "Select"
       },
       {
+        "path": "/api/core/signals",
+        "label": "Signals"
+      },
+      {
         "path": "/api/core/testing",
         "label": "Testing"
       },

@@ -1,7 +1,6 @@
 # Upgrade from 10.0 to 11.0
 
 Formly v11 requires Angular 22 or newer and runs in zoneless applications. It continues to use Angular Reactive Forms.
-Signal Forms integration is planned for Formly v12 and is not included in v11.
 Applications staying on Angular 21 should continue using Formly v10.
 If you are upgrading from an earlier release, first follow the
 [v10 upgrade guide](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-10.0.md).

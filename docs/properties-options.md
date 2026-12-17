@@ -251,3 +251,76 @@ The `formState` property is passed to all fields and is a mechanism for communic
 ### resetModel and updateInitialValue
 
 This also receives the methods `resetModel` and `updateInitialValue` which will invoke all of the field's resetModel and updateInitialValue respectively.
+
+### signalForms (experimental)
+
+> The API may change. It is a prototype for [Signal Forms support](https://github.com/ngx-formly/ngx-formly/issues/4241).
+
+With `provideFormlySignals()`, Formly creates a signal form control instead of a `FormControl` for each keyed field without a `fieldGroup` or `fieldArray`. The control extends Angular's [`SignalFormControl`](https://angular.dev/guide/forms/signals/migration), so its value and state are signals, and it stays inside the same `FormGroup`. Existing field configuration keeps working: validation props such as `props.required` and `props.min`, `validators`, `props.disabled`, `hide`, `resetOnHide`, expressions (including signal expressions), `modelOptions.updateOn` and `options.resetModel()`.
+
+Add the provider to the application, a route or a component. Forms in that injector then create signal form controls:
+
+```ts
+import { provideFormlySignals } from '@ngx-formly/core/signals';
+
+providers: [provideFormlyCore(), provideFormlySignals()];
+```
+
+Set `signalForms` to `false` to keep `FormControl` in a single form, for example when it uses `asyncValidators`:
+
+```ts
+options: FormlyFormOptions = { signalForms: false };
+```
+
+Formly reads the option when it first builds the form. Setting it to `true` without the provider throws a Formly error. Applications that do not import `@ngx-formly/core/signals` do not bundle `@angular/forms/signals`.
+
+See the [Signal Forms example](https://formly.dev/examples/other/signal-forms).
+
+#### Reading the field tree
+
+In a custom field type, check for a signal control before reading its field tree. An application can supply a regular `FormControl` even when the provider is registered.
+
+```ts
+import { SignalFormControl } from '@angular/forms/signals/compat';
+
+const control = field.formControl;
+if (control instanceof SignalFormControl) {
+  const state = control.fieldTree();
+  state.value(); // current value
+  state.required(); // follows props.required
+  state.disabled(); // follows props.disabled
+  state.errors(); // Signal Forms errors
+}
+```
+
+Destroying `<formly-form>` stops the effects of controls created by Formly. When rendering it again (for example, inside `@if`), you can reuse the same `form`, `options` and `fields`. Formly reconnects the existing controls to the new view.
+
+#### Supported control operations
+
+A plain `SignalFormControl` rejects the imperative Reactive Forms API with `NG01920`. Formly's control forwards these calls, so code written for a `FormControl` keeps working:
+
+| Operation | Behavior |
+| --- | --- |
+| `disable()`, `enable()`, `form.disable()`, `form.enable()` | Formly updates `props.disabled` synchronously. Each call emits the current value and status unless `emitEvent` is false. Enabling reruns validation. |
+| `setValidators()`, `addValidators()`, `removeValidators()`, `clearValidators()` | Call `updateValueAndValidity()` to apply validator changes to the current value. `control.errors` keeps the Reactive Forms shape, such as `{ min: { min: 18, actual: 10 } }`. |
+| `updateValueAndValidity()` | Reruns the validators, emits `statusChanges` and updates the parent unless `onlySelf: true`. `valueChanges` does not emit. |
+| `setErrors()` | Manual errors last until the next validation run. Errors set on the parent are kept. |
+| `reset()`, `reset({ value, disabled })` | `reset()` uses the model value from the most recent build. Use `reset(value, { overwriteDefaultValue: true })` to replace that default. `options.resetModel()` restores the saved model, while `options.resetModel({})` clears fields that have no configured default. |
+| `setValue()`, `patchValue()` | Supported. As on a `FormControl`, `valueChanges` emits during the call and the validators rerun, also for an array or object mutated in place. |
+| `markAsTouched()`, `markAsDirty()` | Supported by Angular. |
+| `markAsPristine()`, `markAsUntouched()` | Supported. As on a `FormControl`, the parent is recomputed and the sibling controls keep their state. |
+| `modelOptions.updateOn` (`'blur'`, `'submit'`) | A leaf inherits the parent group's update strategy unless the leaf sets its own. |
+| `setAsyncValidators()`, `addAsyncValidators()` | Not supported: throw a Formly error, except when clearing with `null`. |
+| `markAsPending()` | Not supported: throws `NG01920`. |
+
+#### Current limitations
+
+- `asyncValidators` are not supported. A field that configures them throws `[Formly Error] Async validators are not supported with signalForms (field "<key>")` instead of ignoring them. Set `options.signalForms` to `false` for that form.
+- Fields with a `fieldGroup` or `fieldArray` keep their `FormGroup` or `FormArray`; only their keyed leaf fields get a signal form control.
+- A `SignalFormControl` supplied by the application keeps its own validation and disabled rules. Use `props.disabled` on a Formly group to toggle its other controls. Calling Angular's `form.disable()` or `form.enable()` directly on a group containing a supplied signal control throws `NG01920`.
+- Formly updates the parent form when the control status changes; errors set on the parent with `setErrors()` are kept unless the disabled state changes. A signal form control placed in a `FormGroup` outside Formly does not notify that group on status changes ([angular/angular#72009](https://github.com/angular/angular/issues/72009)).
+- `setValue()`, `setErrors()`, `updateValueAndValidity()`, `disable()` and `enable()` emit `statusChanges` during the call. When Formly revalidates a field internally, it emits only if the status changes.
+- A value written directly to the field tree (`fieldTree().value.set()`) reaches the input, `valueChanges` and the model when the effects run. Use `setValue()` when code in the same turn reads the model or adds or removes `fieldArray` rows.
+- An array or object mutated in place and set again does not notify signals that read `fieldTree().value()`. Set a new reference instead.
+- `emitEvent: false` suppresses `valueChanges`, `statusChanges` and parent events for that call. An earlier change or a write inside a `valueChanges` subscriber can still trigger a status notification. The `events` stream still emits when the effects run. `onlySelf: true` keeps value and status updates local to the control.
+- An error routed to a child with `errorPath` is dropped when that child revalidates on its own, until the group validator runs again.

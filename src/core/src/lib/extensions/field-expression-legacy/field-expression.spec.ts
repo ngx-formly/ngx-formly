@@ -211,7 +211,7 @@ describe('FieldExpressionExtension', () => {
     });
 
     it('should not emit expressionChanges on rebuild when the signal value is unchanged', () => {
-      const fieldChanges = new Subject<any>();
+      const fieldChanges = new Subject<FormlyValueChangeEvent>();
       const spy = vi.fn();
       const subscription = fieldChanges.subscribe(spy);
       const label = signal('City');
@@ -1438,7 +1438,7 @@ describe('FieldExpressionExtension', () => {
       });
 
       it('should not throw on a normal check when a Map or Set holds a circular value', () => {
-        const node: any = { name: 'a' };
+        const node: { name: string; self?: unknown } = { name: 'a' };
         node.self = node;
         const field = buildField({ key: 'item', expressions: { 'props.options': () => new Map([['a', node]]) } });
 
@@ -1447,15 +1447,27 @@ describe('FieldExpressionExtension', () => {
       });
 
       it.each([
-        ['Map', () => new Map([['a', 1]]), (v: Map<string, number>) => v.set('b', 2)],
-        ['Set', () => new Set([1]), (v: Set<number>) => v.add(2)],
-      ])('T2: should emit on rebuild when the same %s is mutated in place', (_name, create, mutate) => {
-        const value: any = create();
+        [
+          'Map',
+          () => {
+            const value = new Map([['a', 1]]);
+            return { value, mutate: () => value.set('b', 2) };
+          },
+        ],
+        [
+          'Set',
+          () => {
+            const value = new Set([1]);
+            return { value, mutate: () => value.add(2) };
+          },
+        ],
+      ])('T2: should emit on rebuild when the same %s is mutated in place', (_name, create) => {
+        const { value, mutate } = create();
         const field = buildField({ key: 'item', expressions: { 'props.options': () => value } });
         const spy = vi.fn();
         const subscription = field.options.fieldChanges.subscribe(spy);
 
-        mutate(value);
+        mutate();
         field.options.build();
         expect(expressionEvents(spy)).toHaveLength(1);
         subscription.unsubscribe();
@@ -1588,7 +1600,7 @@ describe('FieldExpressionExtension', () => {
     });
 
     it('should not emit expressionChanges on rebuild when the value is unchanged', () => {
-      const fieldChanges = new Subject<any>();
+      const fieldChanges = new Subject<FormlyValueChangeEvent>();
       const spy = vi.fn();
       const subscription = fieldChanges.subscribe(spy);
 
@@ -1638,7 +1650,7 @@ describe('FieldExpressionExtension', () => {
     });
 
     it('should emit expressionChanges on rebuild when the value changed', () => {
-      const fieldChanges = new Subject<any>();
+      const fieldChanges = new Subject<FormlyValueChangeEvent>();
       const spy = vi.fn();
       const subscription = fieldChanges.subscribe(spy);
 
@@ -1661,7 +1673,7 @@ describe('FieldExpressionExtension', () => {
     });
 
     describe.each(['function', 'signal'])('%s expression serialization', (source) => {
-      const circular: any = {};
+      const circular: { self?: unknown } = {};
       circular.self = circular;
 
       it('should emit mutated option values once on rebuild', () => {
@@ -1705,7 +1717,7 @@ describe('FieldExpressionExtension', () => {
         ['bigint', BigInt(1)],
       ])('should apply %s option values on the initial build', (_name, value) => {
         const options = [{ label: 'Item', value }];
-        const fieldChanges = new Subject<any>();
+        const fieldChanges = new Subject<FormlyValueChangeEvent>();
         const spy = vi.fn();
         const subscription = fieldChanges.subscribe(spy);
         const field = buildField({
@@ -1734,9 +1746,9 @@ describe('FieldExpressionExtension', () => {
         ['bigint', BigInt(1)],
         ['serializable', 1],
       ])('should apply new %s option values on rebuild', (name, value) => {
-        const initial = [{ label: 'Item', value: 0 }];
+        const initial: { label: string; value: unknown }[] = [{ label: 'Item', value: 0 }];
         const options = signal(initial);
-        const fieldChanges = new Subject<any>();
+        const fieldChanges = new Subject<FormlyValueChangeEvent>();
         const spy = vi.fn();
         const subscription = fieldChanges.subscribe(spy);
         const field = buildField({

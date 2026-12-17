@@ -1,3 +1,4 @@
+import { Injector } from '@angular/core';
 import { FormlyConfig, FormlyFormBuilder } from '@ngx-formly/core';
 import { CoreExtension } from '../../src/lib/extensions/core/core';
 import { FieldValidationExtension } from '../../src/lib/extensions/field-validation/field-validation';
@@ -8,9 +9,10 @@ import { mockComponent } from './utils';
 interface IBuilderOption {
   onInit?: (c: FormlyConfig) => void;
   extensions?: string[];
+  injector?: Injector;
 }
 
-export function createBuilder({ extensions, onInit }: IBuilderOption = {}) {
+export function createBuilder({ extensions, onInit, injector = null }: IBuilderOption = {}) {
   const config = new FormlyConfig();
   config.addConfig({
     types: [
@@ -28,5 +30,5 @@ export function createBuilder({ extensions, onInit }: IBuilderOption = {}) {
     onInit(config);
   }
 
-  return new FormlyFormBuilder(config, null, null, null);
+  return new FormlyFormBuilder(config, injector, null, null);
 }

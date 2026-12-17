@@ -1,9 +1,10 @@
-import { ComponentRef, ElementRef, EmbeddedViewRef, Injector, ViewContainerRef } from '@angular/core';
+import { ComponentRef, DestroyRef, ElementRef, EmbeddedViewRef, Injector, ViewContainerRef } from '@angular/core';
 import { AsyncValidatorFn, ValidatorFn, UntypedFormArray, UntypedFormGroup, AbstractControl } from '@angular/forms';
 import { Observable, Subscription } from 'rxjs';
 import { FieldType } from '../templates/field.type';
 import { FormlyExtension } from './config';
 import { FormlyFieldConfig, FormlyFormOptions } from './fieldconfig';
+import type { FormlySignalControl } from '../signal-forms';
 
 export interface FormlyFieldConfigCache extends FormlyFieldConfig {
   form?: UntypedFormGroup | UntypedFormArray;
@@ -17,6 +18,7 @@ export interface FormlyFieldConfigCache extends FormlyFieldConfig {
   parent?: FormlyFieldConfigCache;
   options?: FormlyFormOptionsCache;
   _controlActive?: boolean;
+  _controlOwner?: DestroyRef;
   index?: number;
   _localFields?: FormlyFieldConfigCache[];
   _elementRefs?: ElementRef[];
@@ -43,6 +45,7 @@ export interface FormlyFormOptionsCache extends FormlyFormOptions {
   checkExpressions?: (field: FormlyFieldConfig, ingoreCache?: boolean) => void;
   _viewContainerRef?: ViewContainerRef;
   _injector?: Injector;
+  _createSignalControl?: ((field: FormlyFieldConfigCache) => FormlySignalControl) | null;
   _hiddenFieldsForCheck?: { field: FormlyFieldConfigCache; default?: boolean; emitEvent?: boolean }[];
   _initialModel?: FormlyFieldConfig['model'];
   _formControlsForCheck?: Set<FormlyFieldConfigCache>;

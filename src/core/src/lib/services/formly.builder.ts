@@ -1,4 +1,4 @@
-import { EventEmitter, Inject, Injectable, Injector, Optional, ViewContainerRef } from '@angular/core';
+import { DestroyRef, EventEmitter, Inject, Injectable, Injector, Optional, ViewContainerRef } from '@angular/core';
 import { UntypedFormGroup, UntypedFormArray, FormGroupDirective } from '@angular/forms';
 import { FormlyConfig } from './formly.config';
 import { FormlyFieldConfig, FormlyFormOptions, FormlyFieldConfigCache, ConfigOption } from '../models';
@@ -11,6 +11,7 @@ import {
   isSignalRequired,
 } from '../utils';
 import { FORMLY_CONFIG } from '../core.config';
+import { FORMLY_SIGNAL_FORMS } from '../signal-forms';
 
 @Injectable({ providedIn: 'root' })
 export class FormlyFormBuilder {
@@ -129,7 +130,28 @@ export class FormlyFormBuilder {
     }
 
     if (!options._injector) {
+      const createSignalControl = options.signalForms === false ? null : this.injector?.get(FORMLY_SIGNAL_FORMS, null);
+      if (options.signalForms && !createSignalControl) {
+        throw new Error(
+          '[Formly Error] `options.signalForms` requires `provideFormlySignals()` from `@ngx-formly/core/signals`.',
+        );
+      }
       defineHiddenProp(options, '_injector', this.injector);
+      defineHiddenProp(options, '_createSignalControl', createSignalControl);
+      if (this.viewContainerRef && createSignalControl) {
+        const customBuild = options.build;
+        const customParent = options.parentForm;
+        this.injector.get(DestroyRef).onDestroy(() => {
+          delete options._injector;
+          delete options._viewContainerRef;
+          if (!customBuild) {
+            delete options.build;
+          }
+          if (!customParent) {
+            delete options.parentForm;
+          }
+        });
+      }
     }
 
     if (!options.build) {

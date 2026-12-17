@@ -9,7 +9,15 @@ import {
   FormControl,
 } from '@angular/forms';
 import { getFieldValue, defineHiddenProp, hasKey, getKeyPath } from '../../utils';
-import { registerControl, findControl, updateValidity } from './utils';
+import {
+  registerControl,
+  findControl,
+  updateValidity,
+  isSignalFormControl,
+  acceptsImperativeApi,
+  isFormlySignalControl,
+  isLeafControl,
+} from './utils';
 import { of } from 'rxjs';
 
 export class FieldFormExtension implements FormlyExtension {
@@ -64,6 +72,8 @@ export class FieldFormExtension implements FormlyExtension {
 
       if (field.fieldGroup) {
         control = new UntypedFormGroup({}, controlOptions);
+      } else if (field.options._createSignalControl && hasKey(field)) {
+        control = field.options._createSignalControl(field);
       } else {
         const value = hasKey(field) ? getFieldValue(field) : field.defaultValue;
         control = new UntypedFormControl(
@@ -71,11 +81,12 @@ export class FieldFormExtension implements FormlyExtension {
           { ...controlOptions, initialValueIsDefault: true },
         );
       }
-    } else {
-      if (control instanceof FormControl) {
-        const value = hasKey(field) ? getFieldValue(field) : field.defaultValue;
-        (control as { defaultValue: unknown }).defaultValue = value;
+    } else if (isLeafControl(control)) {
+      if (isFormlySignalControl(control)) {
+        control.reconnect(field.options._injector);
       }
+      const value = hasKey(field) ? getFieldValue(field) : field.defaultValue;
+      (control as { defaultValue: unknown }).defaultValue = value;
     }
 
     registerControl(field, control);
@@ -93,7 +104,7 @@ export class FieldFormExtension implements FormlyExtension {
     if (hasKey(field) || !field.parent || (!hasKey(field) && !field.fieldGroup)) {
       const { formControl: c } = field;
       if (c) {
-        if (hasKey(field) && c instanceof FormControl) {
+        if (hasKey(field) && isLeafControl(c)) {
           if (disabled && c.enabled) {
             c.disable({ emitEvent: false, onlySelf: true });
             markForCheck = true;
@@ -105,7 +116,11 @@ export class FieldFormExtension implements FormlyExtension {
           }
         }
 
-        if ((!c._formlyValidator || !c.hasValidator(c._formlyValidator)) && this.hasValidators(field, '_validators')) {
+        if (
+          acceptsImperativeApi(c) &&
+          (!c._formlyValidator || !c.hasValidator(c._formlyValidator)) &&
+          this.hasValidators(field, '_validators')
+        ) {
           // An application can retain a previous callback inside a composed validator.
           const validate: ValidatorFn = () => {
             if (c._formlyValidator !== validate) {
@@ -128,6 +143,12 @@ export class FieldFormExtension implements FormlyExtension {
           (!c._formlyAsyncValidator || !c.hasAsyncValidator(c._formlyAsyncValidator)) &&
           this.hasValidators(field, '_asyncValidators')
         ) {
+          if (isSignalFormControl(c)) {
+            throw new Error(
+              `[Formly Error] Async validators are not supported with signalForms (field "${getKeyPath(field).join('.')}"). Set \`options.signalForms\` to \`false\` for this form.`,
+            );
+          }
+
           const validate: AsyncValidatorFn = () => {
             if (c._formlyAsyncValidator !== validate) {
               return of(null);
