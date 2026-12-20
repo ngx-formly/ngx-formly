@@ -1,0 +1,99 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ReactiveFormsModule } from '@angular/forms';
+import { FieldTypeConfig, FormlyAttributes } from '@ngx-formly/core';
+import { HlmSlider } from '@spartan-ng/helm/slider';
+import { FormlySpartanFieldProps } from './form-field.wrapper';
+import { FormlySpartanAttributes } from './formly-spartan-attributes';
+import {
+  FormlySpartanFieldType,
+  provideFormlySpartanErrorState,
+} from './formly-spartan-error-state';
+import { FormlySpartanFocus } from './formly-spartan-focus';
+import { FormlySpartanValue } from './formly-spartan-value';
+
+/** The model is a number, or with `range` a list of the lowest and the highest number. */
+export interface FormlySpartanSliderProps extends FormlySpartanFieldProps {
+  range?: boolean;
+  inverted?: boolean;
+  orientation?: 'horizontal' | 'vertical';
+  showTicks?: boolean;
+  maxTicks?: number;
+  tickLabelInterval?: number;
+  formatTick?: (tick: number) => string;
+}
+
+@Component({
+  selector: 'formly-spartan-slider',
+  imports: [
+    ReactiveFormsModule,
+    FormlyAttributes,
+    FormlySpartanAttributes,
+    FormlySpartanFocus,
+    FormlySpartanValue,
+    HlmSlider,
+  ],
+  providers: [provideFormlySpartanErrorState(() => FormlySpartanSlider)],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div
+      formlySpartanValue
+      #control="formlySpartanValue"
+      [id]="id + '-container'"
+      [formControl]="formControl"
+      [formlyAttributes]="field"
+      [formlySpartanAttributes]="field"
+      linkErrors
+      [formlySpartanFocus]="field"
+      controls="[role=slider]"
+      (focusLeft)="control.touch()"
+      (picked)="reportChange($event)"
+    >
+      <hlm-slider
+        [id]="id"
+        [aria-labelledby]="props.label && !props.hideLabel ? id + '-label' : null"
+        [min]="min"
+        [max]="max"
+        [step]="step"
+        [inverted]="!!props.inverted"
+        [orientation]="props.orientation ?? 'horizontal'"
+        [showTicks]="!!props.showTicks"
+        [maxTicks]="props.maxTicks ?? 25"
+        [tickLabelInterval]="props.tickLabelInterval ?? 2"
+        [formatTick]="props.formatTick ?? formatTick"
+        [value]="thumbs(control.value())"
+        [disabled]="control.disabled()"
+        (valueChange)="control.pick(props.range ? $event : $event[0])"
+      />
+    </div>
+  `,
+})
+export class FormlySpartanSlider extends FormlySpartanFieldType<
+  FieldTypeConfig<FormlySpartanSliderProps>
+> {
+  private shown: number[] = [];
+
+  protected get min(): number {
+    return this.props.min ?? 0;
+  }
+
+  protected get max(): number {
+    return this.props.max ?? 100;
+  }
+
+  protected get step(): number {
+    return typeof this.props.step === 'number' ? this.props.step : 1;
+  }
+
+  protected readonly formatTick = (tick: number): string => `${tick}`;
+
+  /** helm draws a thumb per number, so an empty field shows the limits. The list stays the same until it changes. */
+  protected thumbs(value: unknown): number[] {
+    const empty = this.props.range ? [this.min, this.max] : [this.min];
+    const values = Array.isArray(value) ? value : [value];
+    const next = empty.map((limit, i) => values[i] ?? limit);
+    if (next.length !== this.shown.length || next.some((number, i) => number !== this.shown[i])) {
+      this.shown = next;
+    }
+    return this.shown;
+  }
+}

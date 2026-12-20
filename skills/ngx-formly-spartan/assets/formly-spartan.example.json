@@ -1,0 +1,10 @@
+{
+  "generatedWith": "ngx-formly-spartan; @spartan-ng/brain 1.11.3; @ngx-formly/core 12.0.0",
+  "outputPath": "src/app/shared/forms/formly",
+  "helmImportAlias": "@acme/ui",
+  "selectorPrefix": "acme-formly",
+  "classPrefix": "AcmeFormly",
+  "types": { "multicheckbox": false },
+  "registerIn": "src/app/app.config.ts",
+  "rules": ["Use NgModules, not standalone components", "Files use the .component.ts suffix"]
+}
