@@ -68,6 +68,44 @@ function syncParentOnStatusChange(control: AbstractControl): void {
   });
 }
 
+function removeFieldReference(field: FormlyFieldConfigCache) {
+  const fields = field.formControl._fields;
+  const index = fields?.indexOf(field) ?? -1;
+  if (index !== -1) {
+    fields.splice(index, 1);
+  }
+}
+
+// Only discarded rows lose their effects. Hiding a field also unregisters it, but can retain its control.
+export function releaseRowControls(removed: FormlyFieldConfigCache[]) {
+  if (!removed[0]?.options?._createSignalControl) {
+    return;
+  }
+
+  const controls = new Set<FormlySignalControl>();
+  const visit = (field: FormlyFieldConfigCache, discarded: boolean) => {
+    if (isFormlySignalControl(field.formControl)) {
+      if (discarded) {
+        // Unregistering a row group leaves its nested validators on shared controls.
+        removeFieldReference(field);
+        controls.add(field.formControl);
+      } else {
+        controls.delete(field.formControl);
+      }
+    }
+    field.fieldGroup?.forEach((child) => child && visit(child, discarded));
+  };
+  removed.forEach((row) => visit(row, true));
+
+  // Hidden fields and fixed-path editors can share controls even when absent from the registered form tree.
+  let root = removed[0];
+  while (root.parent) {
+    root = root.parent;
+  }
+  visit(root, false);
+  controls.forEach((control) => control.disconnect());
+}
+
 export function unregisterControl(field: FormlyFieldConfigCache, emitEvent = false) {
   if (!hasKey(field) && field.fieldGroup) {
     field.fieldGroup.forEach((f) => unregisterControl(f, emitEvent));
@@ -77,10 +115,7 @@ export function unregisterControl(field: FormlyFieldConfigCache, emitEvent = fal
     field._controlActive = false;
   }
   const control = field.formControl;
-  const fieldIndex = control._fields ? control._fields.indexOf(field) : -1;
-  if (fieldIndex !== -1) {
-    control._fields.splice(fieldIndex, 1);
-  }
+  removeFieldReference(field);
 
   const form = control.parent as FormlyFieldConfigCache['formControl'];
   if (!form) {

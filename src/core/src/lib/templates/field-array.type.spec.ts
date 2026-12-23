@@ -1,18 +1,20 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormArray } from '@angular/forms';
-import { FormlyFieldConfig } from '@ngx-formly/core';
+import { FormArray, FormControl } from '@angular/forms';
+import { SignalFormControl } from '@angular/forms/signals/compat';
+import { ConfigOption, FormlyFieldConfig } from '@ngx-formly/core';
 import { provideFormlySignals } from '@ngx-formly/core/signals';
 import { FormlyInputModule, createFieldChangesSpy, createFieldComponent, ɵCustomEvent } from '@ngx-formly/core/testing';
 import { renderComponent as renderFormComponent } from '../components/formly.form.spec';
 import { FieldArrayType } from './field-array.type';
 import { BehaviorSubject } from 'rxjs';
 
-const renderComponent = (field: FormlyFieldConfig, config = {}) => {
+const renderComponent = (field: FormlyFieldConfig, config: ConfigOption = {}) => {
   return createFieldComponent(field, {
     imports: [FormlyInputModule, CommonModule],
     declarations: [ArrayTypeComponent],
+    providers: field.options?.signalForms ? [provideFormlySignals()] : [],
     config: {
       types: [
         {
@@ -29,10 +31,14 @@ describe('Array Field Type', () => {
   it.each([false, true])(
     'should keep the surviving row when an edited row is removed (signalForms: %s)',
     (signalForms) => {
-      const { field, query, queryAll, detectChanges } = renderComponent(
-        { key: 'rows', type: 'array', model: { rows: ['A', 'B'] }, fieldArray: { type: 'input' } },
-        signalForms ? { providers: [provideFormlySignals()] } : {},
-      );
+      const { field, query, queryAll, detectChanges } = renderComponent({
+        key: 'rows',
+        type: 'array',
+        model: { rows: ['A', 'B'] },
+        fieldArray: { type: 'input' },
+        options: { signalForms },
+      });
+      expect(field.formControl.get('0')).toBeInstanceOf(signalForms ? SignalFormControl : FormControl);
       TestBed.tick();
       const model = field.parent.model;
       const input = queryAll<HTMLInputElement>('input')[0].nativeElement;
@@ -47,6 +53,98 @@ describe('Array Field Type', () => {
       expect(model.rows).toEqual(['B']);
     },
   );
+
+  it('should stop validating a removed signal row while the remaining row stays reactive', () => {
+    const valid = signal(true);
+    const checked: string[] = [];
+    const { field, query, detectChanges } = renderComponent({
+      key: 'rows',
+      type: 'array',
+      model: { rows: ['A', 'B'] },
+      options: { signalForms: true },
+      fieldArray: {
+        type: 'input',
+        validators: {
+          allowed: (control) => {
+            checked.push(control.value);
+            return valid();
+          },
+        },
+      },
+    });
+    TestBed.tick();
+    (query('formly-array').componentInstance as ArrayTypeComponent).remove(0);
+    detectChanges();
+    TestBed.tick();
+
+    checked.length = 0;
+    valid.set(false);
+    TestBed.tick();
+
+    expect(checked).not.toContain('A');
+    expect(field.formControl.get('0').hasError('allowed')).toBe(true);
+  });
+
+  it.each(['resetModel', 'resetOnHide', 'retainOnHide'])(
+    'should keep nested signal effects only for retained rows on %s',
+    (action) => {
+      const { field, detectChanges } = renderComponent({
+        key: 'rows',
+        type: 'array',
+        model: { rows: [{ name: 'A' }] },
+        resetOnHide: action !== 'retainOnHide',
+        options: { signalForms: true },
+        fieldArray: { fieldGroup: [{ key: 'name', type: 'input' }] },
+      });
+      TestBed.tick();
+      const name = field.formControl.get('0.name') as SignalFormControl<string>;
+      if (action === 'resetModel') {
+        field.options.resetModel({ rows: [] });
+      } else {
+        field.hide = true;
+        field.options.checkExpressions(field.parent);
+      }
+      detectChanges();
+      TestBed.tick();
+
+      const values: string[] = [];
+      name.valueChanges.subscribe((value) => values.push(value));
+      name.sourceValue.set('B');
+      TestBed.tick();
+
+      expect(values).toEqual(action === 'retainOnHide' ? ['B'] : []);
+    },
+  );
+
+  it('should drop the row validator when a fixed-path editor retains a signal control', () => {
+    const allowed = signal(true);
+    const { field, query, detectChanges } = renderComponent({
+      model: { rows: [{ name: 'A' }] },
+      options: { signalForms: true },
+      fieldGroup: [
+        {
+          key: 'rows',
+          type: 'array',
+          fieldArray: { fieldGroup: [{ key: 'name', type: 'input', validators: { allowed: () => allowed() } }] },
+        },
+        { key: 'rows.0.name', type: 'input' },
+      ],
+    });
+    const [rows, editor] = field.fieldGroup;
+    expect(editor.formControl).toBe(rows.formControl.get('0.name'));
+    field.options.resetModel({ rows: [] });
+    detectChanges();
+    TestBed.tick();
+    allowed.set(false);
+    TestBed.tick();
+
+    expect(editor.formControl.valid).toBe(true);
+    expect(field.formControl.valid).toBe(true);
+
+    (editor.formControl as SignalFormControl<string>).fieldTree().value.set('Updated');
+    TestBed.tick();
+    expect(query<HTMLInputElement>('input').nativeElement.value).toBe('Updated');
+  });
 
   it.each([false, true])('should keep a fixed-path editor bound after insertion (editor first: %s)', (editorFirst) => {
     const rows: FormlyFieldConfig = {

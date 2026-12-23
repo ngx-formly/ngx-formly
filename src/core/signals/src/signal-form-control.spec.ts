@@ -515,6 +515,35 @@ describe('FormlySignalFormControl', () => {
         expect(events).toEqual([]);
       });
 
+      it.each(['disable', 'enable'] as const)('should keep a silent %s local with onlySelf', (method) => {
+        const control = build(signalForms);
+        const parent = control.parent as FormGroup;
+        parent.addControl('sibling', new FormControl(''));
+        control.markAsDirty();
+        control.markAsTouched();
+        if (method === 'enable') {
+          control.disable();
+        }
+        TestBed.tick();
+        const onEvent = vi.fn();
+        parent.events.subscribe(onEvent);
+
+        control[method]({ onlySelf: true, emitEvent: false });
+        TestBed.tick();
+
+        expect(parent.dirty).toBe(method === 'disable');
+        expect(parent.touched).toBe(method === 'disable');
+        expect(onEvent).not.toHaveBeenCalled();
+
+        // An ordinary toggle must still update the parent after the local change.
+        control[method]();
+        TestBed.tick();
+        expect(parent.touched).toBe(method === 'enable');
+        if (method === 'enable') {
+          expect(parent.dirty).toBe(true);
+        }
+      });
+
       it('should emit again after a suppressed toggle was reverted', () => {
         const control = build(signalForms);
         control.disable({ emitEvent: false });
