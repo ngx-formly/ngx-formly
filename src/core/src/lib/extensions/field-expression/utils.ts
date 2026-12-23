@@ -235,28 +235,8 @@ class Tokenizer {
         this.pos += 2;
         return { type: continuation ? TokenType.TEMPLATE_MIDDLE : TokenType.TEMPLATE_HEAD, value };
       }
-      if (this.input[this.pos] === '\\') {
-        this.pos++;
-        if (this.pos < this.input.length) {
-          const escaped = this.input[this.pos];
-          switch (escaped) {
-            case 'n':
-              value += '\n';
-              break;
-            case 't':
-              value += '\t';
-              break;
-            case 'r':
-              value += '\r';
-              break;
-            default:
-              value += escaped;
-          }
-        }
-      } else {
-        value += this.input[this.pos];
-      }
-      this.pos++;
+      const char = this.input[this.pos++];
+      value += char === '\\' ? this.readEscape(quote === '`') : char;
     }
 
     if (this.input[this.pos] !== quote) {
@@ -264,6 +244,33 @@ class Tokenizer {
     }
     this.pos++;
     return { type: continuation ? TokenType.TEMPLATE_TAIL : TokenType.STRING, value };
+  }
+
+  private readEscape(template: boolean): string {
+    const char = this.input[this.pos++];
+    if (!char) throw new Error('Unterminated string literal');
+    if (char === 'n') return '\n';
+    if (char === 't') return '\t';
+    if (char === 'r') return '\r';
+    if (!template) return char;
+
+    if (char === 'x' || char === 'u') {
+      const pattern = char === 'x' ? /^([\da-f]{2})/i : /^(?:([\da-f]{4})|\{([\da-f]+)\})/i;
+      const match = pattern.exec(this.input.slice(this.pos));
+      if (!match) throw new Error(`Invalid template escape at position ${this.pos - 2}`);
+      this.pos += match[0].length;
+      return String.fromCodePoint(parseInt(match[1] ?? match[2], 16));
+    }
+
+    if (char === 'b') return '\b';
+    if (char === 'f') return '\f';
+    if (char === 'v') return '\v';
+    if (char === '0' && !/\d/.test(this.input[this.pos])) return '\0';
+    if (/\d/.test(char)) throw new Error('Numeric escapes are not supported in template literals');
+
+    // A line continuation consumes the entire line terminator, including both characters of CRLF.
+    if (char === '\r' && this.input[this.pos] === '\n') this.pos++;
+    return /[\n\r\u2028\u2029]/.test(char) ? '' : char;
   }
 
   private readNumber(): Token {

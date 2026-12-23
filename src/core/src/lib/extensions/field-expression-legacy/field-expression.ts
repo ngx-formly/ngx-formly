@@ -63,14 +63,18 @@ export class FieldExpressionExtension implements FormlyExtension {
       return;
     }
 
+    const removeExpression = (key: string) => {
+      field._expressions[key]?.subscription?.unsubscribe();
+      delete field._expressions[key];
+    };
+
     field.expressions ??= {};
     if (previous) {
       // Both compiled expressions and their edit observers capture the previous configuration.
       previous.observers.forEach((observer) => observer.unsubscribe());
       for (const key of Object.keys(field._expressions)) {
-        if (!Object.hasOwn(field.expressions, key) || field.expressions[key] == null) {
-          field._expressions[key].subscription?.unsubscribe();
-          delete field._expressions[key];
+        if (!Object.hasOwn(field.expressions, key)) {
+          removeExpression(key);
         }
       }
     } else {
@@ -118,6 +122,8 @@ export class FieldExpressionExtension implements FormlyExtension {
             }),
           ),
         };
+      } else {
+        removeExpression(key);
       }
     };
 

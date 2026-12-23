@@ -317,6 +317,8 @@ Field expressions can read `model`, `formState`, and `field`. You can combine th
 
 Use backticks for a template literal, as in the label above. Each `${...}` uses the same restricted expression syntax. To display a literal backtick or `${`, escape it with a backslash. Double the backslash in JSON, as in `\\${model.color}`.
 
+Template literals also support hexadecimal and Unicode escapes. In JSON, `\\x24` displays a dollar sign and `\\u00a0` inserts a nonbreaking space. The parser rejects incomplete escapes.
+
 ```json
 {
   "expressions": {

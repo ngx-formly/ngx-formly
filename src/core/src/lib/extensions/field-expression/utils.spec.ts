@@ -175,6 +175,20 @@ describe('evalStringExpression', () => {
       expect(expr({ name: 'Ada' })).toBe('` ${model.name} \\Ada\n');
     });
 
+    it('decodes hexadecimal and Unicode escapes before and after interpolation', () => {
+      const expr = evalStringExpression('`\\x24${model.price}\\u00a0USD \\u{1f4b5}`', ['model']);
+      expect(expr({ price: 42 })).toBe(`\x24${42}\u00a0USD \u{1f4b5}`);
+    });
+
+    it.each([
+      ['`\\\\u00a0`', '\\u00a0'],
+      ['`\\u0024{model.name}`', '${model.name}'],
+      ['`a\\\r\nb`', 'ab'],
+      ['`\\b\\f\\v\\0`', '\b\f\v\0'],
+    ])('decodes escapes in %s exactly once', (expression, expected) => {
+      expect(evalStringExpression(expression, ['model'])({ name: 'Ada' })).toBe(expected);
+    });
+
     it('handles nested templates, quoted braces and adjacent interpolations', () => {
       const expr = evalStringExpression(
         '`${model.ready ? `${Object.keys(model.address ?? {}).length}${"}"}` : null}${model.suffix}`',
@@ -315,6 +329,7 @@ describe('evalStringExpression', () => {
     it('should handle negative number literals', () => {
       const expr = evalStringExpression('model.a + -3', ['model']);
       expect(expr({ a: 10 })).toBe(7);
+      expect(evalStringExpression('model.qty - (-1)', ['model'])({ qty: 2 })).toBe(3);
     });
 
     it('should respect operator precedence (multiplication before addition)', () => {
@@ -442,6 +457,12 @@ describe('evalStringExpression', () => {
       'model.Math.floor(1)',
       'constructor()',
       '`unterminated',
+      '`\\x2`',
+      '`${model.name}\\u00ZZ`',
+      '`\\u{}`',
+      '`\\u{110000}`',
+      '`\\01`',
+      '`\\8`',
       '`${}`',
       '`${model.name`',
       '`${model.name}',
@@ -466,6 +487,7 @@ describe('evalStringExpression', () => {
       'model.roles?.includes(model.value = 1)',
       '++model.value',
       'model.value--',
+      'model.qty--1',
     ])('rejects %s at parse time', (expression) => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
       expect(evalStringExpression(expression, ['model'])).toBeUndefined();
