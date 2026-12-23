@@ -13,6 +13,8 @@ import {
 import { FORMLY_CONFIG } from '../core.config';
 import { FORMLY_SIGNAL_FORMS } from '../signal-forms';
 
+const buildOwners = new WeakMap<FormlyFormOptions['build'], { field: FormlyFieldConfig; builder: FormlyFormBuilder }>();
+
 @Injectable({ providedIn: 'root' })
 export class FormlyFormBuilder {
   private readonly initializedForms = new WeakSet<UntypedFormGroup | UntypedFormArray>();
@@ -155,11 +157,20 @@ export class FormlyFormBuilder {
     }
 
     if (!options.build) {
-      options.build = (f: FormlyFieldConfig = field) => {
-        this.build(f);
+      const owner = { field, builder: this };
+      options.build = (f: FormlyFieldConfig = owner.field) => {
+        owner.builder.build(f);
 
         return f;
       };
+      buildOwners.set(options.build, owner);
+    } else {
+      // buildForm wraps the same form in a new root. Distinct forms can also share options.
+      const owner = buildOwners.get(options.build);
+      if (owner && (owner.field === field || owner.field.form === field.form)) {
+        owner.field = field;
+        owner.builder = this;
+      }
     }
 
     if (!options.parentForm && this.parentForm) {

@@ -1,7 +1,21 @@
-import { FormlyFieldConfig, withFormlyFieldExpression } from '@ngx-formly/core';
-import { createBuilder, createFieldComponent } from '@ngx-formly/core/testing';
+import { Injector } from '@angular/core';
+import { FormGroup } from '@angular/forms';
+import {
+  ConfigOption,
+  FormlyFieldConfig,
+  FormlyFormBuilder,
+  provideFormlyCore,
+  withFormlyFieldExpression,
+} from '@ngx-formly/core';
+import { createFieldComponent } from '@ngx-formly/core/testing';
 import { of } from 'rxjs';
-import { withDefaultConfig } from '../../core.config';
+import { onTestFinished } from 'vitest';
+
+function createExpressionBuilder(config: ConfigOption) {
+  const injector = Injector.create({ providers: [provideFormlyCore(config), FormlyFormBuilder] });
+  onTestFinished(() => injector.destroy());
+  return injector.get(FormlyFormBuilder);
+}
 
 describe('registered field expression functions', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -35,22 +49,83 @@ describe('registered field expression functions', () => {
 
   it('keeps the functions configured for each builder, even if the application reuses the options', () => {
     const functions = { label: () => 'City' };
-    const makeBuilder = () =>
-      createBuilder({
-        extensions: [],
-        onInit: (config) => config.addConfig([withDefaultConfig(config), withFormlyFieldExpression({ functions })]),
-      });
-    const first = makeBuilder();
+    const first = createExpressionBuilder(withFormlyFieldExpression({ functions }));
     functions.label = () => 'Town';
-    const second = makeBuilder();
+    const second = createExpressionBuilder(withFormlyFieldExpression({ functions }));
 
-    const label = (builder: typeof first) => {
+    const label = (builder: FormlyFormBuilder) => {
       const field: FormlyFieldConfig = { key: 'city', expressions: { 'props.label': 'label()' } };
       builder.build({ model: {}, fieldGroup: [field] });
       return field.props.label;
     };
     expect(label(first)).toBe('City');
     expect(label(second)).toBe('Town');
+  });
+
+  it('uses the current configuration for a reused field and later expression edits', () => {
+    const first = createExpressionBuilder(withFormlyFieldExpression({ functions: { label: () => 'City' } }));
+    const second = createExpressionBuilder(withFormlyFieldExpression({ functions: { label: () => 'Town' } }));
+    const unregistered = createExpressionBuilder(withFormlyFieldExpression());
+    const field: FormlyFieldConfig = { key: 'city', expressions: { 'props.label': 'label()' } };
+
+    first.build({ fieldGroup: [field] });
+    expect(field.props.label).toBe('City');
+    second.build({ fieldGroup: [field] });
+    expect(field.props.label).toBe('Town');
+
+    field.expressions['props.label'] = "label() + ' name'";
+    field.options.checkExpressions(field);
+    expect(field.props.label).toBe('Town name');
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => unregistered.build({ fieldGroup: [field] })).toThrow('Invalid expression: label()');
+    first.build({ fieldGroup: [field] });
+    expect(field.props.label).toBe('City name');
+  });
+
+  it.each(['build', 'buildForm'])('keeps the current configuration on options.build() after %s', (method) => {
+    const first = createExpressionBuilder(withFormlyFieldExpression({ functions: { label: () => 'City' } }));
+    const second = createExpressionBuilder(withFormlyFieldExpression({ functions: { label: () => 'Town' } }));
+    const field: FormlyFieldConfig = { key: 'city', expressions: { 'props.label': 'label()' } };
+    const root: FormlyFieldConfig = { form: new FormGroup({}), fieldGroup: [field], model: {}, options: {} };
+
+    for (const builder of [first, second]) {
+      if (method === 'build') {
+        builder.build(root);
+      } else {
+        builder.buildForm(root.form, root.fieldGroup, root.model, root.options);
+      }
+    }
+    expect(field.props.label).toBe('Town');
+    root.options.build();
+    expect(field.props.label).toBe('Town');
+  });
+
+  it('checks only the current fields when two configurations reuse form options', () => {
+    const label = vi.fn(() => 'City');
+    const first = createExpressionBuilder(withFormlyFieldExpression({ functions: { label } }));
+    const second = createExpressionBuilder(withFormlyFieldExpression());
+    const form = new FormGroup({});
+    const options = {};
+
+    first.buildForm(form, [{ key: 'city', expressions: { 'props.label': 'label()' } }], {}, options);
+    label.mockClear();
+    second.buildForm(form, [{ key: 'city', expressions: { 'props.label': "'Town'" } }], {}, options);
+    expect(label).not.toHaveBeenCalled();
+  });
+
+  it('drops removed expressions when moving a field to another configuration', () => {
+    const label = vi.fn(() => 'City');
+    const first = createExpressionBuilder(withFormlyFieldExpression({ functions: { label } }));
+    const second = createExpressionBuilder(withFormlyFieldExpression());
+    const field: FormlyFieldConfig = { key: 'city', expressions: { 'props.label': 'label()' } };
+
+    first.build({ fieldGroup: [field] });
+    expect(field.props.label).toBe('City');
+    label.mockClear();
+    field.expressions = {};
+    second.build({ fieldGroup: [field] });
+    expect(label).not.toHaveBeenCalled();
   });
 
   it.each(['missing()', 'inherited()', 'constructor()', 'model.check()', "model['check']()", 'check', 'check.call()'])(

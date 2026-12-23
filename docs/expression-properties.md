@@ -279,7 +279,7 @@ export const appConfig = {
 };
 ```
 
-In the [JSON-powered example](https://formly.dev/examples/other/json-powered), choosing Blue sets `model.color` to `'blue'`. The label calls `formatColor(model.color)` to display “Why did you choose Blue?”
+In the [JSON-powered example](https://formly.dev/examples/other/json-powered), choosing Blue sets `model.color` to `'blue'`. The label calls `formatColor(model.color)` to display "Why did you choose Blue?"
 
 ```json
 {
