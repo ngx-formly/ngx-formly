@@ -4,6 +4,7 @@ import {
   ConfigOption,
   FormlyFieldConfig,
   FormlyFormBuilder,
+  FormlyFormOptions,
   provideFormlyCore,
   withFormlyFieldExpression,
 } from '@ngx-formly/core';
@@ -19,6 +20,38 @@ function createExpressionBuilder(config: ConfigOption) {
 
 describe('registered field expression functions', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it('resets the active form with its own functions when two forms share options', () => {
+    const first = createExpressionBuilder(withFormlyFieldExpression({ functions: { label: () => 'City' } }));
+    const second = createExpressionBuilder(withFormlyFieldExpression({ functions: { label: (id) => 'Town ' + id } }));
+    const options: FormlyFormOptions = {};
+    const firstRoot = { options, fieldGroup: [] };
+    const field: FormlyFieldConfig = { key: 'city', expressions: { 'props.label': 'label(model.id)' } };
+
+    first.build(firstRoot);
+    second.build({ options, fieldGroup: [field], model: { id: 1 } });
+    expect(field.props.label).toBe('Town 1');
+    options.resetModel({ id: 2 });
+    expect(field.props.label).toBe('Town 2');
+    expect(options.build()).toBe(firstRoot);
+  });
+
+  it.each(['root', 'child'])('keeps CSP parsing after shared options rebuild a %s', (target) => {
+    const legacy = createExpressionBuilder({});
+    const csp = createExpressionBuilder(withFormlyFieldExpression());
+    const options: FormlyFormOptions = {};
+    const field: FormlyFieldConfig = { key: 'city', expressions: { 'props.label': 'model.name.trim()' } };
+    const root = { options, fieldGroup: [field], model: { name: ' Ada ' } };
+
+    legacy.build({ options, fieldGroup: [] });
+    csp.build(root);
+    expect(field.props.label).toBe('Ada');
+    options.build(target === 'root' ? root : field);
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    field.expressions['props.label'] = 'model.name.slice(1, 4)';
+    expect(() => options.checkExpressions(field)).toThrow('Invalid expression: model.name.slice(1, 4)');
+  });
 
   it('evaluates arguments on demand and updates the JSON field when the model changes', () => {
     const canEdit = vi.fn(
@@ -114,17 +147,17 @@ describe('registered field expression functions', () => {
     expect(label).not.toHaveBeenCalled();
   });
 
-  it('drops removed expressions when moving a field to another configuration', () => {
-    const label = vi.fn(() => 'City');
+  it.each(['{}', '{"props.label":false}'])('drops stale callbacks when a new configuration uses %s', (json) => {
+    const label = vi.fn((id: number) => `City ${id}`);
     const first = createExpressionBuilder(withFormlyFieldExpression({ functions: { label } }));
     const second = createExpressionBuilder(withFormlyFieldExpression());
-    const field: FormlyFieldConfig = { key: 'city', expressions: { 'props.label': 'label()' } };
+    const field: FormlyFieldConfig = { key: 'city', expressions: { 'props.label': 'label(model.id)' } };
 
-    first.build({ fieldGroup: [field] });
-    expect(field.props.label).toBe('City');
+    first.build({ model: { id: 1 }, fieldGroup: [field] });
+    expect(field.props.label).toBe('City 1');
     label.mockClear();
-    field.expressions = {};
-    second.build({ fieldGroup: [field] });
+    field.expressions = JSON.parse(json);
+    second.build({ model: { id: 2 }, fieldGroup: [field] });
     expect(label).not.toHaveBeenCalled();
   });
 
