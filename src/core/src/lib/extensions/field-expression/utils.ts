@@ -1,11 +1,23 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Expression evaluation preserves JavaScript coercion of user-defined values. */
 // CSP-compliant expression parser for Formly expressions
-// Supports: model.path, formState.path, field.path, comparisons, logical operators, and negation
 
-type ExpressionContext = {
-  model: any;
-  formState: any;
-  field: any;
+type ExpressionContext = Record<string, any>;
+type Expression = (context: ExpressionContext) => any;
+
+interface MethodCall {
+  optional: boolean;
+  call: (receiver: any, context: ExpressionContext) => any;
+}
+
+// Capture the built-ins once. Never call a function read from the model.
+const arrayIncludes = Array.prototype.includes;
+const stringMethods: Record<string, (...args: any[]) => string | boolean> = {
+  includes: String.prototype.includes,
+  startsWith: String.prototype.startsWith,
+  endsWith: String.prototype.endsWith,
+  trim: String.prototype.trim,
+  toLowerCase: String.prototype.toLowerCase,
+  toUpperCase: String.prototype.toUpperCase,
 };
 
 // Tokenizer
@@ -15,6 +27,7 @@ enum TokenType {
   OPTIONAL_DOT = 'OPTIONAL_DOT',
   BRACKET_OPEN = 'BRACKET_OPEN',
   BRACKET_CLOSE = 'BRACKET_CLOSE',
+  COMMA = 'COMMA',
   STRING = 'STRING',
   NUMBER = 'NUMBER',
   BOOLEAN = 'BOOLEAN',
@@ -22,6 +35,7 @@ enum TokenType {
   UNDEFINED = 'UNDEFINED',
   OPERATOR = 'OPERATOR',
   LOGICAL = 'LOGICAL',
+  NULLISH = 'NULLISH',
   NOT = 'NOT',
   ARITHMETIC = 'ARITHMETIC',
   PAREN_OPEN = 'PAREN_OPEN',
@@ -76,6 +90,9 @@ class Tokenizer {
       } else if (char === ']') {
         tokens.push({ type: TokenType.BRACKET_CLOSE, value: ']' });
         this.pos++;
+      } else if (char === ',') {
+        tokens.push({ type: TokenType.COMMA, value: ',' });
+        this.pos++;
       } else if (char === '(') {
         tokens.push({ type: TokenType.PAREN_OPEN, value: '(' });
         this.pos++;
@@ -85,49 +102,25 @@ class Tokenizer {
       } else if (char === '?' && this.peek() === '.') {
         tokens.push({ type: TokenType.OPTIONAL_DOT, value: '?.' });
         this.pos += 2;
+      } else if (char === '?' && this.peek() === '?') {
+        tokens.push({ type: TokenType.NULLISH, value: '??' });
+        this.pos += 2;
       } else if (char === '?') {
         tokens.push({ type: TokenType.TERNARY_QUESTION, value: '?' });
         this.pos++;
       } else if (char === ':') {
         tokens.push({ type: TokenType.TERNARY_COLON, value: ':' });
         this.pos++;
-      } else if (char === '!') {
-        if (this.peek() === '=') {
-          if (this.input[this.pos + 2] === '=') {
-            tokens.push({ type: TokenType.OPERATOR, value: '!==' });
-            this.pos += 3;
-          } else {
-            tokens.push({ type: TokenType.OPERATOR, value: '!=' });
-            this.pos += 2;
-          }
-        } else {
-          tokens.push({ type: TokenType.NOT, value: '!' });
-          this.pos++;
-        }
-      } else if (char === '=' || char === '<' || char === '>') {
+      } else if (char === '!' && this.peek() !== '=') {
+        tokens.push({ type: TokenType.NOT, value: '!' });
+        this.pos++;
+      } else if (char === '=' || char === '!' || char === '<' || char === '>') {
         tokens.push(this.readOperator());
-      } else if (char === '+' || char === '*' || char === '/' || char === '%') {
+      } else if ((char === '+' || char === '-') && this.peek() === char) {
+        throw new Error(`Unsupported operator: ${char}${char}`);
+      } else if (char === '+' || char === '-' || char === '*' || char === '/' || char === '%') {
         tokens.push({ type: TokenType.ARITHMETIC, value: char });
         this.pos++;
-      } else if (char === '-') {
-        // Check if this is a negative number or subtraction
-        // It's a negative number if preceded by an operator, opening paren, or at the start
-        const lastToken = tokens[tokens.length - 1];
-        const isNegativeNumber =
-          tokens.length === 0 ||
-          lastToken?.type === TokenType.OPERATOR ||
-          lastToken?.type === TokenType.LOGICAL ||
-          lastToken?.type === TokenType.ARITHMETIC ||
-          lastToken?.type === TokenType.PAREN_OPEN ||
-          lastToken?.type === TokenType.TERNARY_QUESTION ||
-          lastToken?.type === TokenType.TERNARY_COLON;
-
-        if (isNegativeNumber && this.peek() && /\d/.test(this.peek())) {
-          tokens.push(this.readNumber());
-        } else {
-          tokens.push({ type: TokenType.ARITHMETIC, value: '-' });
-          this.pos++;
-        }
       } else if (char === '&' && this.peek() === '&') {
         tokens.push({ type: TokenType.LOGICAL, value: '&&' });
         this.pos += 2;
@@ -183,18 +176,15 @@ class Tokenizer {
       this.pos++;
     }
 
-    this.pos++; // skip closing quote
+    if (this.input[this.pos] !== quote) {
+      throw new Error('Unterminated string literal');
+    }
+    this.pos++;
     return { type: TokenType.STRING, value };
   }
 
   private readNumber(): Token {
     let value = '';
-
-    // Handle negatives
-    if (this.input[this.pos] === '-') {
-      value += '-';
-      this.pos++;
-    }
 
     let hasDecimal = false;
     while (this.pos < this.input.length && /[\d.]/.test(this.input[this.pos])) {
@@ -242,23 +232,15 @@ class Tokenizer {
     let op = this.input[this.pos];
     this.pos++;
 
-    if (this.pos < this.input.length) {
-      const next = this.input[this.pos];
-      if (
-        (op === '=' && next === '=') ||
-        (op === '!' && next === '=') ||
-        (op === '<' && next === '=') ||
-        (op === '>' && next === '=')
-      ) {
-        op += next;
+    if (this.input[this.pos] === '=') {
+      op += '=';
+      this.pos++;
+      if ((op === '==' || op === '!=') && this.input[this.pos] === '=') {
+        op += '=';
         this.pos++;
-
-        // Check for === or !==
-        if (this.pos < this.input.length && this.input[this.pos] === '=') {
-          op += '=';
-          this.pos++;
-        }
       }
+    } else if (op === '=') {
+      throw new Error('Assignment is not supported');
     }
 
     return { type: TokenType.OPERATOR, value: op };
@@ -274,18 +256,18 @@ class ExpressionParser {
     this.tokens = tokens;
   }
 
-  parse(): (context: ExpressionContext) => any {
+  parse(): Expression {
     const expr = this.parseTernary();
     this.consume(TokenType.EOF);
-    return (context: ExpressionContext) => expr(context);
+    return expr;
   }
 
-  private parseTernary(): (context: ExpressionContext) => any {
-    const expr = this.parseLogicalOr();
+  private parseTernary(): Expression {
+    const expr = this.parseShortCircuit();
 
     if (this.current().type === TokenType.TERNARY_QUESTION) {
       this.consume(TokenType.TERNARY_QUESTION);
-      const trueExpr = this.parseLogicalOr();
+      const trueExpr = this.parseShortCircuit();
       this.consume(TokenType.TERNARY_COLON);
       const falseExpr = this.parseTernary();
 
@@ -297,9 +279,21 @@ class ExpressionParser {
     return expr;
   }
 
-  private parseLogicalOr(): (context: ExpressionContext) => any {
-    let left = this.parseLogicalAnd();
+  private parseShortCircuit(): Expression {
+    let left = this.parseComparison();
 
+    // JavaScript requires parentheses between ?? and either && or ||.
+    if (this.current().type === TokenType.NULLISH) {
+      do {
+        this.consume(TokenType.NULLISH);
+        const right = this.parseComparison();
+        const prevLeft = left;
+        left = (context) => prevLeft(context) ?? right(context);
+      } while (this.current().type === TokenType.NULLISH);
+      return left;
+    }
+
+    left = this.parseLogicalAnd(left);
     while (this.current().type === TokenType.LOGICAL && this.current().value === '||') {
       this.consume(TokenType.LOGICAL);
       const right = this.parseLogicalAnd();
@@ -310,9 +304,7 @@ class ExpressionParser {
     return left;
   }
 
-  private parseLogicalAnd(): (context: ExpressionContext) => any {
-    let left = this.parseComparison();
-
+  private parseLogicalAnd(left = this.parseComparison()): Expression {
     while (this.current().type === TokenType.LOGICAL && this.current().value === '&&') {
       this.consume(TokenType.LOGICAL);
       const right = this.parseComparison();
@@ -323,7 +315,7 @@ class ExpressionParser {
     return left;
   }
 
-  private parseComparison(): (context: ExpressionContext) => any {
+  private parseComparison(): Expression {
     const left = this.parseAdditive();
 
     if (this.current().type === TokenType.OPERATOR) {
@@ -360,7 +352,7 @@ class ExpressionParser {
     return left;
   }
 
-  private parseAdditive(): (context: ExpressionContext) => any {
+  private parseAdditive(): Expression {
     let left = this.parseMultiplicative();
 
     while (
@@ -381,7 +373,7 @@ class ExpressionParser {
     return left;
   }
 
-  private parseMultiplicative(): (context: ExpressionContext) => any {
+  private parseMultiplicative(): Expression {
     let left = this.parseUnary();
 
     while (
@@ -404,17 +396,39 @@ class ExpressionParser {
     return left;
   }
 
-  private parseUnary(): (context: ExpressionContext) => any {
-    if (this.current().type === TokenType.NOT) {
+  private parseUnary(): Expression {
+    const token = this.current();
+    if (token.type === TokenType.NOT) {
       this.consume(TokenType.NOT);
       const expr = this.parseUnary();
       return (context: ExpressionContext) => !expr(context);
     }
+    if (token.type === TokenType.IDENTIFIER && token.value === 'typeof') {
+      this.consume(TokenType.IDENTIFIER);
+      const expr = this.parseUnary();
+      return (context) => typeof expr(context);
+    }
+    if (token.type === TokenType.ARITHMETIC && (token.value === '+' || token.value === '-')) {
+      this.consume(TokenType.ARITHMETIC);
+      const expr = this.parseUnary();
+      return token.value === '+' ? (context) => +expr(context) : (context) => -expr(context);
+    }
 
-    return this.parsePrimary();
+    return this.parseChain();
   }
 
-  private parsePrimary(): (context: ExpressionContext) => any {
+  private parseList(end: TokenType): (context: ExpressionContext) => any[] {
+    const items: Expression[] = [];
+    while (this.current().type !== end) {
+      items.push(this.parseTernary());
+      if (this.current().type !== TokenType.COMMA) break;
+      this.consume(TokenType.COMMA);
+    }
+    this.consume(end);
+    return (context) => items.map((item) => item(context));
+  }
+
+  private parsePrimary(): Expression {
     const token = this.current();
 
     // Parentheses
@@ -423,6 +437,11 @@ class ExpressionParser {
       const expr = this.parseTernary();
       this.consume(TokenType.PAREN_CLOSE);
       return expr;
+    }
+
+    if (token.type === TokenType.BRACKET_OPEN) {
+      this.consume(TokenType.BRACKET_OPEN);
+      return this.parseList(TokenType.BRACKET_CLOSE);
     }
 
     // Literals
@@ -438,21 +457,17 @@ class ExpressionParser {
       return () => value;
     }
 
-    // Property access (model.field, formState.prop, etc)
     if (token.type === TokenType.IDENTIFIER) {
-      return this.parsePropertyAccess();
+      const name = this.consume(TokenType.IDENTIFIER).value;
+      return (context) => context[name];
     }
 
     throw new Error(`Unexpected token: ${JSON.stringify(token)}`);
   }
 
-  private parsePropertyAccess(): (context: ExpressionContext) => any {
-    const path: Array<string | ((context: ExpressionContext) => any)> = [];
-
-    // Read first identifier
-    path.push(this.consume(TokenType.IDENTIFIER).value);
-
-    // Read rest of path (dots and brackets)
+  private parseChain(): Expression {
+    const base = this.parsePrimary();
+    const path: (string | Expression | MethodCall)[] = [];
     while (
       this.current().type === TokenType.DOT ||
       this.current().type === TokenType.OPTIONAL_DOT ||
@@ -463,45 +478,60 @@ class ExpressionParser {
         this.consume(TokenType.OPTIONAL_DOT);
       }
 
-      if (this.current().type === TokenType.DOT || (optional && this.current().type !== TokenType.BRACKET_OPEN)) {
+      if (this.current().type === TokenType.BRACKET_OPEN) {
+        this.consume(TokenType.BRACKET_OPEN);
+        path.push(this.parseTernary());
+        this.consume(TokenType.BRACKET_CLOSE);
+      } else {
         if (!optional) {
           this.consume(TokenType.DOT);
         }
-        path.push(this.consume(TokenType.IDENTIFIER).value);
-      } else {
-        this.consume(TokenType.BRACKET_OPEN);
-
-        // bracket notation can contain expressions
-        if (this.current().type === TokenType.STRING) {
-          path.push(this.consume(TokenType.STRING).value);
-        } else if (this.current().type === TokenType.NUMBER) {
-          path.push(String(this.consume(TokenType.NUMBER).value));
-        } else {
-          // dynamic property access
-          const expr = this.parseTernary();
-          path.push(expr);
-        }
-
-        this.consume(TokenType.BRACKET_CLOSE);
+        const name = this.consume(TokenType.IDENTIFIER).value;
+        path.push(this.current().type === TokenType.PAREN_OPEN ? this.parseMethod(name, optional) : name);
       }
     }
 
-    return (context: ExpressionContext) => {
-      let value: any = context;
+    if (!path.length) return base;
 
+    return (context) => {
+      let value = base(context);
       for (const segment of path) {
-        if (value === null || value === undefined) {
-          return undefined;
-        }
-
-        if (typeof segment === 'function') {
-          value = value[segment(context)];
+        if (typeof segment === 'object') {
+          if (segment.optional && value == null) return undefined;
+          value = segment.call(value, context);
         } else {
-          value = value[segment];
+          // Plain property reads have always tolerated missing intermediate values.
+          if (value == null) return undefined;
+          value = value[typeof segment === 'function' ? segment(context) : segment];
         }
       }
-
       return value;
+    };
+  }
+
+  private parseMethod(name: string, optional: boolean): MethodCall {
+    if (!Object.hasOwn(stringMethods, name)) {
+      throw new Error(`Unsupported method: ${name}`);
+    }
+    const stringMethod = stringMethods[name];
+    this.consume(TokenType.PAREN_OPEN);
+    const args = this.parseList(TokenType.PAREN_CLOSE);
+    return {
+      optional,
+      call(receiver, context) {
+        if (typeof receiver === 'string') {
+          return Reflect.apply(stringMethod, receiver, args(context));
+        }
+        if (
+          name === 'includes' &&
+          Array.isArray(receiver) &&
+          Object.getPrototypeOf(receiver) === Array.prototype &&
+          !Object.hasOwn(receiver, name)
+        ) {
+          return Reflect.apply(arrayIncludes, receiver, args(context));
+        }
+        throw new TypeError(`Invalid receiver for ${name}()`);
+      },
     };
   }
 
@@ -533,7 +563,7 @@ export function parseExpression(expression: string, argNames: string[]): any {
 
     // Return a function that maps the args to the context
     return (...args: any[]) => {
-      const context: any = {};
+      const context: ExpressionContext = {};
       argNames.forEach((name, i) => {
         context[name] = args[i];
       });

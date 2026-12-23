@@ -255,16 +255,61 @@ Example ([Demo](https://stackblitz.com/edit/angular-yobrug?file=src/app/app.comp
 
 ## 4. Expression Evaluation
 
-By default, Formly evaluates string expressions using `new Function()`. For better performance and to support environments with a strict Content Security Policy (CSP), it is recommended to use `withFormlyFieldExpression()` in the Formly configuration:
+By default, Formly evaluates field expression strings using `new Function()`. To support a strict Content Security Policy (CSP), add `withFormlyFieldExpression()` to your Formly configuration in `app.config.ts`. The parser never falls back to `eval()` or `new Function()`.
 
-```patch
-provideFormlyCore(
-+ withFormlyFieldExpression(),
-)
+```typescript
+import { provideFormlyCore, withFormlyFieldExpression } from '@ngx-formly/core';
+import { withFormlyBootstrap } from '@ngx-formly/bootstrap';
+
+export const appConfig = {
+  providers: [provideFormlyCore([...withFormlyBootstrap(), withFormlyFieldExpression()])],
+};
 ```
 
-The `withFormlyFieldExpression()` implementation parses and evaluates expressions without using `eval()` or `new Function()`.
+In the [JSON-powered example](https://formly.dev/examples/other/json-powered), choosing Green or Blue reveals a follow-up question. The field is disabled if the first name is missing, empty, or all spaces.
 
-It supports optional property and index access, such as `model?.address?.city` and `model?.items?.[0]?.name`.
-A missing or null value returns undefined without evaluating later index expressions. Method calls are unsupported.
-The expression properties example enables this parser and uses `!model?.text` to disable a field.
+```json
+{
+  "key": "reason",
+  "type": "textarea",
+  "props": { "label": "Why?" },
+  "expressions": {
+    "hide": "!['green', 'blue'].includes(model.color)",
+    "props.disabled": "!(model.firstName ?? '').trim()",
+    "props.label": "'Why did you choose ' + model.color + '?'"
+  }
+}
+```
+
+### Supported syntax
+
+Field expressions can read `model`, `formState`, and `field`. You can combine the following operations with comparisons, arithmetic, logical operators, parentheses, and ternaries.
+
+| Operation | Example |
+| --- | --- |
+| Optional property and index access | `model?.items?.[0]?.name` |
+| Array literals and membership | `['draft', 'pending'].includes(model.status)`, `model.roles?.includes('admin')` |
+| String searches | `model.code?.startsWith('A')`, `model.name?.includes(' ')` |
+| Chained string methods | `model.email?.trim().toLowerCase().endsWith('@example.org')`, `model.code?.toUpperCase()` |
+| Nullish defaults | `model.quantity ?? 1` |
+| Unary plus, minus, and type checks | `+model.quantity`, `-model.amount`, `typeof model.value === 'string'` |
+
+#### Handling missing values
+
+- **Optional chaining (`?.`)** stops the chain if the value is `null` or `undefined`. It returns `undefined` without evaluating later indexes or method arguments.
+- **Nullish coalescing (`??`)** evaluates the fallback only if the value is `null` or `undefined`. It keeps `0`, `false`, and `''` unchanged.
+
+Use parentheses when mixing `??` with `&&` or `||`, as in `(model.enabled ?? true) && model.available`.
+
+#### Allowed methods
+
+| Value type | Methods |
+| --- | --- |
+| Plain array | `includes` |
+| Primitive string | `includes`, `startsWith`, `endsWith`, `trim`, `toLowerCase`, `toUpperCase` |
+
+For `includes()`, the array must come from the same JavaScript realm as Formly. If another window or iframe supplies the array, copy it in your application before building the form, for example `model.roles = Array.from(iframeRoles)`.
+
+Use dot notation to call a method, as in `model.roles.includes('admin')`. Bracket notation such as `model.roles['includes']('admin')` is invalid.
+
+Only the built-in methods listed for each type are allowed. The parser rejects overrides, arbitrary function calls, and methods that change the array, such as `push()`.

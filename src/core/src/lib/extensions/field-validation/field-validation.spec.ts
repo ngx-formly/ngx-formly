@@ -281,7 +281,17 @@ describe('FieldValidationExtension: initialise field validators', () => {
         validate(field, null, null);
       });
 
-      it.each(['', 'control.value >', 'control.value.trim()'])(
+      it('checks membership after normalizing the control value', () => {
+        const field = buildField({
+          validators: { custom: { expression: "['draft', 'pending'].includes(control.value?.trim().toLowerCase())" } },
+        });
+
+        validate(field, ' Draft ', null);
+        validate(field, 'sent', { custom: true });
+        validate(field, null, { custom: true });
+      });
+
+      it.each(['', 'control.value >', 'control.value.slice()'])(
         'rejects invalid or unsupported string expression %p',
         (expression) => {
           const error = vi.spyOn(console, 'error').mockImplementation(() => {});
