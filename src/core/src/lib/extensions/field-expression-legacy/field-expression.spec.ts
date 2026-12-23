@@ -26,6 +26,29 @@ describe('FieldExpressionExtension', () => {
     ['JavaScript', {}],
     ['CSP-safe', withFormlyFieldExpression()],
   ] as const)('%s expression engine', (_, config) => {
+    it('updates JSON field rules as the model changes', () => {
+      const { field } = createFieldComponent(
+        JSON.parse(`{
+          "key": "approval",
+          "model": { "status": "draft", "email": " ADMIN@EXAMPLE.ORG " },
+          "expressions": {
+            "hide": "!['draft', 'pending'].includes(model.status)",
+            "props.required": "model.email?.trim().toLowerCase().endsWith('@example.org') ?? false",
+            "props.disabled": "!model.roles?.includes('admin')"
+          }
+        }`),
+        { config },
+      );
+
+      expect(field.hide).toBe(false);
+      expect(field.props).toMatchObject({ required: true, disabled: true });
+
+      Object.assign(field.model, { status: 'sent', email: null, roles: ['admin'] });
+      field.options.checkExpressions(field);
+      expect(field.hide).toBe(true);
+      expect(field.props).toMatchObject({ required: false, disabled: false });
+    });
+
     it('uses the field argument', () => {
       const { field } = createFieldComponent(
         {

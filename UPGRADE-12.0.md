@@ -39,6 +39,8 @@ Move `expressionProperties` entries to `expressions` and rename expression targe
 
 For a constant `hideExpression: true`, use `hide: true`. String expressions can read `model`, `formState`, and `field`. Replace `'this.field.props.label'` with `'field.props.label'`. Observables and Angular signals remain valid expression values. If you subscribe to `options.fieldChanges`, update filters such as `templateOptions.options` to `props.options`.
 
+The CSP-safe parser now rejects adjacent minus signs (`--`) and unterminated strings. Before upgrading, check your string validators and any field expressions that use `withFormlyFieldExpression()`. Rewrite `model.qty--1` as `model.qty - (-1)` and add missing closing quotes, including in stored JSON.
+
 ## Defaults and presets
 
 Replace `optionsTypes` with a field preset or compose the defaults in your field factory. Previously, Formly filled missing values in this order:

@@ -78,6 +78,48 @@ describe('evalStringExpression', () => {
     });
   });
 
+  describe('method calls', () => {
+    it('supports positions, nested arguments and property access on results', () => {
+      const expr = evalStringExpression(
+        "model.code.toUpperCase().startsWith(model.prefix.trim(), 1) && model.code.includes('a', 2)",
+        ['model'],
+      );
+      expect(expr({ code: '_ada', prefix: ' A ' })).toBe(true);
+      expect(expr({ code: '_amy', prefix: ' A ' })).toBe(false);
+      expect(expr({ code: '_ada', prefix: ' D ' })).toBe(false);
+      expect(evalStringExpression("(' abc ').trim()[1]", [])()).toBe('b');
+    });
+
+    it('uses array membership semantics including NaN and negative start positions', () => {
+      const expr = evalStringExpression('model.items.includes(model.value, -1)', ['model']);
+      expect(expr({ items: [0, NaN], value: NaN })).toBe(true);
+      expect(expr({ items: [0, NaN], value: 0 })).toBe(false);
+    });
+
+    it('skips arguments across an optional chain and re-evaluates them when the receiver exists', () => {
+      const expr = evalStringExpression('model.code?.trim().startsWith(model.prefix)', ['model']);
+      expect(
+        expr({
+          code: null,
+          get prefix() {
+            throw new Error('Should not read the argument');
+          },
+        }),
+      ).toBeUndefined();
+      expect(expr({ code: ' ABC', prefix: 'A' })).toBe(true);
+    });
+
+    it('rejects incompatible receivers and overridden methods without reading them', () => {
+      const includes = vi.fn();
+      const roles = Object.defineProperty(['admin'], 'includes', { get: includes });
+      const expr = evalStringExpression("model.roles?.includes('admin')", ['model']);
+      expect(() => expr({ roles })).toThrow(TypeError);
+      expect(() => expr({ roles: { includes } })).toThrow(TypeError);
+      expect(includes).not.toHaveBeenCalled();
+      expect(() => evalStringExpression('model.roles.trim()', ['model'])({ roles: [] })).toThrow(TypeError);
+    });
+  });
+
   describe('comparison operators', () => {
     it('should evaluate === operator', () => {
       const expr = evalStringExpression('model.age === 25', ['model']);
@@ -117,6 +159,29 @@ describe('evalStringExpression', () => {
   });
 
   describe('logical operators', () => {
+    it('applies comparisons before ?? and ternaries after it', () => {
+      const expr = evalStringExpression("model.enabled ?? model.quantity > 0 ? 'yes' : 'no'", ['model']);
+      expect(expr({ quantity: 1 })).toBe('yes');
+      expect(expr({ enabled: false, quantity: 1 })).toBe('no');
+      expect(evalStringExpression('(false || null) ?? (true && 2)', [])()).toBe(2);
+    });
+
+    it('uses a nullish default only for null and undefined', () => {
+      const expr = evalStringExpression('model.value ?? model.fallback ?? 1', ['model']);
+      expect(expr({ value: null, fallback: 0 })).toBe(0);
+      expect(expr({})).toBe(1);
+      for (const value of [0, false, '']) {
+        expect(
+          expr({
+            value,
+            get fallback() {
+              throw new Error('Should not read the fallback');
+            },
+          }),
+        ).toBe(value);
+      }
+    });
+
     it('should evaluate && operator', () => {
       const expr = evalStringExpression('model.a && model.b', ['model']);
       expect(expr({ a: true, b: true })).toBe(true);
@@ -146,6 +211,12 @@ describe('evalStringExpression', () => {
   });
 
   describe('arithmetic operators', () => {
+    it('applies typeof and numeric signs before comparisons and addition', () => {
+      const expr = evalStringExpression("typeof model.qty === 'string' ? +model.qty + 1 : -model.qty", ['model']);
+      expect(expr({ qty: '3' })).toBe(4);
+      expect(expr({ qty: 3 })).toBe(-3);
+    });
+
     it('should evaluate addition', () => {
       const expr = evalStringExpression('model.a + model.b', ['model']);
       expect(expr({ a: 5, b: 3 })).toBe(8);
@@ -224,6 +295,12 @@ describe('evalStringExpression', () => {
   });
 
   describe('literals', () => {
+    it('evaluates array elements against the current model', () => {
+      const expr = evalStringExpression("[model.status ?? 'draft', -1, [], model.active ? 1 : 0]", ['model']);
+      expect(expr({})).toEqual(['draft', -1, [], 0]);
+      expect(expr({ status: 'sent', active: true })).toEqual(['sent', -1, [], 1]);
+    });
+
     it('should handle string literals', () => {
       const expr = evalStringExpression('"hello"', ['model']);
       expect(expr({})).toBe('hello');
@@ -274,6 +351,31 @@ describe('evalStringExpression', () => {
   });
 
   describe('error handling', () => {
+    it.each([
+      'model.a ?? model.b || model.c',
+      'model.a && model.b ?? model.c',
+      'model.value ??',
+      "model.value ?? 'unfinished",
+      '[1,,2]',
+      '[1, 2',
+      'model.roles.includes(,)',
+      'model.roles.includes(',
+      "model.roles['includes']('admin')",
+      'model.roles[model.method]()',
+      'model.roles.push(1)',
+      'model.roles.constructor()',
+      'model.roles.toString()',
+      'model.fn()',
+      'fn()',
+      'model.roles?.includes(model.value = 1)',
+      '++model.value',
+      'model.value--',
+    ])('rejects %s at parse time', (expression) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(evalStringExpression(expression, ['model'])).toBeUndefined();
+      error.mockRestore();
+    });
+
     it('should return undefined for invalid expressions', () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
       const expr = evalStringExpression('invalid expression @#$', ['model']);

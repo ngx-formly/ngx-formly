@@ -20,13 +20,11 @@ export const appRoutes: Routes = [
         {
           title: 'JSON powered',
           description: `
-              This is an example of powering a form strictly by JSON. The common use case for this
-              would be to persist the form configuration in the database and then send the configuration
-              up to power the form. Notice that you can still use most features like <code>expressions</code>
-              and <code>validators</code> even in a string form.
-
-              <br/>
-              For more advanced cases where javascript is needed (For example bind an observable to select options) a map function can be used to adjust the loaded JSON form.
+              <p>Choose Green or Blue to reveal a follow-up question. Clear the first name or enter only
+              spaces to disable the answer.</p>
+              <p>The form loads these rules from <code>user-form.json</code> and evaluates them with the
+              CSP-safe parser enabled by <code>withFormlyFieldExpression()</code>. The component uses
+              <code>mapFields</code> to load the color options separately.</p>
             `,
           component: AppComponent,
           files: [
