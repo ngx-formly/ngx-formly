@@ -9,9 +9,11 @@ Follow these steps to get started with Ngx Formly. Also check out our [demos](ht
 
 ### 1. Install Formly packages:
 
+  The v12 prerelease requires Angular 22 or newer. Match `@angular/forms` to your Angular version and pin all Formly packages to the same prerelease version.
+
   - Installing with `ng add` (recommended):
     ```bash
-    ng add @ngx-formly/schematics --ui-theme=bootstrap
+    ng add @ngx-formly/schematics@12.0.0-next.0 --ui-theme=bootstrap
     ```
 
     - `ui-theme`: is an optional flag which allows choosing the UI theme to install along with the core package; choose one of the following themes:
@@ -26,7 +28,7 @@ Follow these steps to get started with Ngx Formly. Also check out our [demos](ht
 
   - Installing with `npm`:
     ```bash
-    npm install @angular/forms @ngx-formly/core @ngx-formly/bootstrap --save
+    npm install @ngx-formly/core@12.0.0-next.0 @ngx-formly/bootstrap@12.0.0-next.0 bootstrap@^5
     ```
     - Replace `bootstrap` with your UI theme from the list above. For Optimus UI, follow the [installation and provider setup](https://github.com/ngx-formly/ngx-formly/blob/main/src/ui/optimus-ui/README.md#installation).
 

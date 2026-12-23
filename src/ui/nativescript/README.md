@@ -4,12 +4,12 @@ NativeScript field types and wrappers for Formly. This adapter renders native mo
 
 ## Installation
 
-Formly 11 requires Angular 22 or newer, `@nativescript/angular` 22 or newer, and `@nativescript/core` 8.1 or newer. Use an `@angular/forms` version matching your application, and keep all `@ngx-formly/*` packages on the same version.
+The Formly 12 preview requires Angular 22 or newer, `@nativescript/angular` 22 or newer, and `@nativescript/core` 8.1 or newer. Use an `@angular/forms` version matching your application, and keep all `@ngx-formly/*` packages on the same version.
 
 In an existing NativeScript Angular application:
 
 ```sh
-npm install @ngx-formly/core@^11 @ngx-formly/nativescript@^11
+npm install @ngx-formly/core@12.0.0-next.0 @ngx-formly/nativescript@12.0.0-next.0
 ```
 
 Use the [NativeScript Angular documentation](https://docs.nativescript.org/tutorials/build-a-master-detail-app-with-angular) to set up the native application and its platform tooling.
@@ -85,6 +85,7 @@ Match `@ngx-formly/nativescript` to your `@ngx-formly/core` version, and check t
 
 | Angular version | Formly version       | Migration                          |
 | --------------- | -------------------- | ---------------------------------- |
+| Angular >= 22   | `@ngx-formly/nativescript@12.0.0-next.0` | [Upgrade to v12](https://github.com/ngx-formly/ngx-formly/blob/v12.0.0-next.0/UPGRADE-12.0.md)    |
 | Angular >= 22   | `@ngx-formly/nativescript@11.x` | [Upgrade to v11](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-11.0.md)    |
 | Angular >= 21   | `@ngx-formly/nativescript@10.x` | [Upgrade to v10](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-10.0.md)    |
 | Angular >= 20   | `@ngx-formly/nativescript@9.x` | [Upgrade to v9](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-9.0.md)      |

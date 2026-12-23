@@ -4,10 +4,10 @@ Optimus UI fields for Angular Reactive Forms. The adapter supports text and numb
 
 ## Installation
 
-Use Formly 11, Angular 22.2.1 or later in the 22.x line, and Optimus UI 2.1 or later in the 2.x line. Match the versions of your `@ngx-formly/*` packages.
+Use the Formly 12 preview, Angular 22.2.1 or later in the 22.x line, and Optimus UI 2.1 or later in the 2.x line. Match the versions of your `@ngx-formly/*` packages.
 
 ```sh
-npm install @ngx-formly/core@^11 @ngx-formly/optimus-ui@^11 @openng/optimus-ui@^2.1.0 @openng/optimus-ui-themes@^2.1.0
+npm install @ngx-formly/core@12.0.0-next.0 @ngx-formly/optimus-ui@12.0.0-next.0 @openng/optimus-ui@^2.1.0 @openng/optimus-ui-themes@^2.1.0
 ```
 
 In `app.config.ts`, register the fields and choose a theme preset. This example uses Aura.
@@ -44,7 +44,7 @@ NgModule applications can import `FormlyDatepickerModule` from the same entry po
 
 Formly has deprecated `@ngx-formly/primeng`. To migrate an Angular 22 application:
 
-1. In `package.json`, replace `@ngx-formly/primeng` with `@ngx-formly/optimus-ui`. Update all `@ngx-formly/*` packages together to a v11 release that includes the adapter. Replace `primeng` with `@openng/optimus-ui@^2.1.0` and any `@primeuix/themes` dependency with `@openng/optimus-ui-themes@^2.1.0`. Remove the `overrides.primeng` entry and run `npm install`.
+1. In `package.json`, replace `@ngx-formly/primeng` with `@ngx-formly/optimus-ui`. Update all `@ngx-formly/*` packages together to `12.0.0-next.0`. Replace `primeng` with `@openng/optimus-ui@^2.1.0` and any `@primeuix/themes` dependency with `@openng/optimus-ui-themes@^2.1.0`. Remove the `overrides.primeng` entry and run `npm install`.
 2. Change imports from `@ngx-formly/primeng` to `@ngx-formly/optimus-ui`, including subpaths such as `/datepicker`. Replace `withFormlyPrimeNG()` with `withFormlyOptimusUI()`, or `FormlyPrimeNGModule` with `FormlyOptimusUIModule`.
 3. Replace `providePrimeNG` with `provideOptimus` and update the theme import as shown above. In custom components, change `primeng/...` imports to `@openng/optimus-ui/...`. Update any custom CSS or tests targeting Formly elements from `formly-field-primeng-*` and `formly-wrapper-primeng-*` to their `optimus-ui` equivalents.
 

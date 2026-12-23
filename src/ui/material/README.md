@@ -4,12 +4,12 @@ Angular Material field types and wrappers for Formly. This adapter uses Material
 
 ## Installation
 
-For Formly 11, use Angular 22 or newer and Angular Material 22 or newer. Keep all `@ngx-formly/*` packages on the same version, and use an `@angular/forms` version matching your application.
+For the Formly 12 preview, use Angular 22 or newer and Angular Material 22 or newer. Keep all `@ngx-formly/*` packages on the same version, and use an `@angular/forms` version matching your application.
 
 In an Angular application with Reactive Forms installed:
 
 ```sh
-npm install @ngx-formly/core@^11 @ngx-formly/material@^11 @angular/material@^22 @angular/cdk@^22
+npm install @ngx-formly/core@12.0.0-next.0 @ngx-formly/material@12.0.0-next.0 @angular/material@^22 @angular/cdk@^22
 ```
 
 Configure an Angular Material theme in your application. For example, add `node_modules/@angular/material/prebuilt-themes/azure-blue.css` to the build target's `styles` array in `angular.json`. See the [Material setup guide](https://material.angular.dev/guide/getting-started) for application setup.
@@ -92,6 +92,7 @@ Match `@ngx-formly/material` to your `@ngx-formly/core` version, and check the m
 
 | Angular version | Formly version       | Migration                          |
 | --------------- | -------------------- | ---------------------------------- |
+| Angular >= 22   | `@ngx-formly/material@12.0.0-next.0` | [Upgrade to v12](https://github.com/ngx-formly/ngx-formly/blob/v12.0.0-next.0/UPGRADE-12.0.md)    |
 | Angular >= 22   | `@ngx-formly/material@11.x` | [Upgrade to v11](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-11.0.md)    |
 | Angular >= 21   | `@ngx-formly/material@10.x` | [Upgrade to v10](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-10.0.md)    |
 | Angular >= 20   | `@ngx-formly/material@9.x` | [Upgrade to v9](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-9.0.md)      |

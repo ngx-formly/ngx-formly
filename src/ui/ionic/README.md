@@ -4,12 +4,12 @@ Ionic field types and wrappers for Formly. This adapter uses Ionic standalone co
 
 ## Installation
 
-For Formly 11, use Angular 22 or newer and Ionic 9. Keep all `@ngx-formly/*` packages on the same version, and use an `@angular/forms` version matching your application.
+For the Formly 12 preview, use Angular 22 or newer and Ionic 9. Keep all `@ngx-formly/*` packages on the same version, and use an `@angular/forms` version matching your application.
 
 In an Angular application with Reactive Forms installed:
 
 ```sh
-npm install @ngx-formly/core@^11 @ngx-formly/ionic@^11 @ionic/angular@^9
+npm install @ngx-formly/core@12.0.0-next.0 @ngx-formly/ionic@12.0.0-next.0 @ionic/angular@^9
 ```
 
 Use this adapter in an Ionic Angular application with its global Ionic styles configured. For an existing Angular application, follow the [Ionic Angular setup guide](https://ionicframework.com/docs/angular/overview). Initialize Ionic with `provideIonicAngular()` as shown below.
@@ -94,6 +94,7 @@ Match `@ngx-formly/ionic` to your `@ngx-formly/core` version, and check the migr
 
 | Angular version | Formly version       | Migration                          |
 | --------------- | -------------------- | ---------------------------------- |
+| Angular >= 22   | `@ngx-formly/ionic@12.0.0-next.0` | [Upgrade to v12](https://github.com/ngx-formly/ngx-formly/blob/v12.0.0-next.0/UPGRADE-12.0.md)    |
 | Angular >= 22   | `@ngx-formly/ionic@11.x` | [Upgrade to v11](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-11.0.md)    |
 | Angular >= 21   | `@ngx-formly/ionic@10.x` | [Upgrade to v10](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-10.0.md)    |
 | Angular >= 20   | `@ngx-formly/ionic@9.x` | [Upgrade to v9](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-9.0.md)      |

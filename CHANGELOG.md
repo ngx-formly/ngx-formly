@@ -2,16 +2,30 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-## Unreleased (v12)
+## [12.0.0-next.0](https://github.com/ngx-formly/ngx-formly/compare/v11.4.1...v12.0.0-next.0) (2026-12-23)
+
+This first Formly 12 prerelease requires Angular 22 or newer. Install `12.0.0-next.0` for core and each UI adapter together. See the [v12 upgrade guide](https://github.com/ngx-formly/ngx-formly/blob/v12.0.0-next.0/UPGRADE-12.0.md) for installation and migration examples.
 
 ### Breaking changes
 
 * **core:** Replace `templateOptions`, `FormlyTemplateOptions`, and the inherited `to` getter with `props`, `FormlyFieldProps`, and `this.props`. Use `props` in select fields, JSON Schema widget overrides, and map callbacks.
 * **core:** Replace `expressionProperties` with `expressions`. Replace `hideExpression` with `hide` for a boolean or `expressions.hide` for conditional visibility. Callbacks receive the field. String expressions can read `field` directly. Formly no longer binds `this.field`.
 * **core:** Replace `optionsTypes` with presets or explicit defaults. Replace `minlength` and `maxlength` with `minLength` and `maxLength` for Formly length props, built-in error keys, and local or global messages.
+* **core:** In CSP expressions and string validators, rewrite `model.qty--1` as `model.qty - (-1)` and close unterminated strings. The parser no longer reads inherited `constructor` or `__proto__` properties. Use `Array.isArray(model.items)` to check for arrays.
 * **nativescript:** Replace `FormlyNsTextareaFieldModule` with `FormlyNsTextAreaFieldModule`.
 
-See the [v12 upgrade guide](UPGRADE-12.0.md) for examples and default precedence.
+### Features
+
+* **core:** Try [experimental Signal Forms](https://github.com/ngx-formly/ngx-formly/blob/v12.0.0-next.0/docs/properties-options.md#signalforms-experimental) with `provideFormlySignals()` from `@ngx-formly/core/signals`. Reactive Forms remain the default. Set `options.signalForms` to `false` for forms that need async validators ([#4264](https://github.com/ngx-formly/ngx-formly/pull/4264)).
+* **core:** Use array literals, membership checks, string methods, `??`, unary signs, and `typeof` in [CSP expressions](https://github.com/ngx-formly/ngx-formly/blob/v12.0.0-next.0/docs/expression-properties.md). Build labels with template literals, conversions, rounding, collection checks, and nested conditions ([#4295](https://github.com/ngx-formly/ngx-formly/pull/4295), [#4296](https://github.com/ngx-formly/ngx-formly/pull/4296)).
+* **core:** Register synchronous application functions with `withFormlyFieldExpression({ functions })`. Only field expressions in that configuration can call them. String validators retain the built-in functions ([#4298](https://github.com/ngx-formly/ngx-formly/pull/4298)).
+* **mcp:** The JSON validator and the documentation site now flag removed field options and expression targets ([#4281](https://github.com/ngx-formly/ngx-formly/pull/4281)).
+
+### Bug fixes
+
+* **core:** Preserve application validators when replacing fields or rebinding array controls ([#4286](https://github.com/ngx-formly/ngx-formly/pull/4286)).
+* **core:** Keep each form’s expression evaluator and registered functions when forms share options or reuse fields. Discard callbacks for removed or invalid expressions when switching configurations ([#4299](https://github.com/ngx-formly/ngx-formly/pull/4299)).
+* **nativescript:** Dismissing a select dialog leaves the value unchanged ([#4285](https://github.com/ngx-formly/ngx-formly/pull/4285)).
 
 ## [11.4.1](https://github.com/ngx-formly/ngx-formly/compare/v11.4.0...v11.4.1) (2026-12-08)
 

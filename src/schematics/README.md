@@ -2,14 +2,14 @@
 
 Angular CLI schematics for adding Formly to an NgModule application. The `ng-add` schematic installs Formly dependencies and adds the Formly and Reactive Forms imports to the application module.
 
-Formly 11 targets Angular 22 or newer. For a standalone application, configure Formly manually using the [core package instructions](https://www.npmjs.com/package/@ngx-formly/core) and your UI adapter's README. This schematic expects an NgModule to update.
+The Formly 12 preview targets Angular 22 or newer. For a standalone application, configure Formly manually using the [core package instructions](https://www.npmjs.com/package/@ngx-formly/core) and your UI adapter's README. This schematic expects an NgModule to update.
 
 ## Usage
 
 Run this in your Angular workspace:
 
 ```sh
-ng add @ngx-formly/schematics@^11 --ui-theme=bootstrap
+ng add @ngx-formly/schematics@12.0.0-next.0 --ui-theme=bootstrap
 ```
 
 Replace `bootstrap` with `material`, `ionic`, `optimus-ui`, `kendo`, `ng-zorro-antd`, or `nativescript`. The `primeng` option is deprecated. [Migrate to Optimus UI](https://github.com/ngx-formly/ngx-formly/blob/main/src/ui/optimus-ui/README.md#migrate-from-primeng). Omit `--ui-theme` if you plan to register your own field types.
@@ -17,7 +17,7 @@ Replace `bootstrap` with `material`, `ionic`, `optimus-ui`, `kendo`, `ng-zorro-a
 For a workspace with multiple projects, specify the target:
 
 ```sh
-ng add @ngx-formly/schematics@^11 --project=my-app --ui-theme=material
+ng add @ngx-formly/schematics@12.0.0-next.0 --project=my-app --ui-theme=material
 ```
 
 ## What it changes
@@ -44,5 +44,6 @@ Complete the UI library's setup, including its dependencies, global styles, and 
 ## Documentation
 
 - [Formly guide](https://formly.dev/guide)
+- [Upgrade to Formly 12](https://github.com/ngx-formly/ngx-formly/blob/v12.0.0-next.0/UPGRADE-12.0.md)
 - [Upgrade to Formly 11](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-11.0.md)
 - [Source](https://github.com/ngx-formly/ngx-formly/tree/main/src/schematics)

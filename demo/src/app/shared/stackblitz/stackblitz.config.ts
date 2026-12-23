@@ -12,7 +12,7 @@ export const COPYRIGHT = `Copyright 2025 Formly. All Rights Reserved.
     can be found in the LICENSE file at https://github.com/ngx-formly/ngx-formly/blob/main/LICENSE`;
 
 export const angularVersion = '^22.0.0';
-export const formlyVersion = '^11.0.0';
+export const formlyVersion = '12.0.0-next.0';
 
 export const dependencies: { [id: string]: { [id: string]: string } } = {
   core: {

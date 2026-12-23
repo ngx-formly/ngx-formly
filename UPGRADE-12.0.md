@@ -5,6 +5,14 @@ If you are upgrading from Formly v10 or earlier, first follow the
 
 Formly v12 removes field APIs deprecated by v6. You can make these changes while running v11. Update field definitions stored as JSON or returned by your server as well as those in TypeScript.
 
+## Try the v12 prerelease
+
+Formly v12 still requires Angular 22 or newer. Pin core and every UI adapter to the same prerelease version. A Bootstrap application can try v12 with this command.
+
+```sh
+npm install --save-exact @ngx-formly/core@12.0.0-next.0 @ngx-formly/bootstrap@12.0.0-next.0
+```
+
 ## Field props and custom templates
 
 Rename `templateOptions` to `props`. In a custom field type or wrapper, change `this.to` to `this.props` and use `props.label` in the Angular template. Replace `FormlyTemplateOptions` with `FormlyFieldProps` and declare your custom options explicitly.

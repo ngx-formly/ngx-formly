@@ -45,7 +45,7 @@
     "path": "/api/schematics",
     "title": "@ngx-formly/schematics",
     "source": "src/schematics/src/ng-add/schema.json",
-    "content": "# @ngx-formly/schematics\n\n## ng-add\n\nInstall and configure Formly with the Angular CLI.\n\n```sh\nng add @ngx-formly/schematics --ui-theme=bootstrap\n```\n\n| Option | Type | Default | Description |\n| --- | --- | --- | --- |\n| <code>project</code> | <code>string</code> |  | The name of the project. |\n| <code>skipPackageJson</code> | <code>boolean</code> | <code>false</code> | Do not add @ngx-formly dependencies to package.json (e.g., --skipPackageJson) |\n| <code>uiTheme</code> | <code>\"material\" &#124; \"bootstrap\" &#124; \"ionic\" &#124; \"nativescript\" &#124; \"optimus-ui\" &#124; \"primeng\" &#124; \"kendo\" &#124; \"ng-zorro-antd\"</code> |  | UI adapter to install. For PrimeNG projects, migrate to optimus-ui. The primeng adapter is deprecated. |"
+    "content": "# @ngx-formly/schematics\n\n## ng-add\n\nInstall and configure Formly with the Angular CLI.\n\n```sh\nng add @ngx-formly/schematics@12.0.0-next.0 --ui-theme=bootstrap\n```\n\n| Option | Type | Default | Description |\n| --- | --- | --- | --- |\n| <code>project</code> | <code>string</code> |  | The name of the project. |\n| <code>skipPackageJson</code> | <code>boolean</code> | <code>false</code> | Do not add @ngx-formly dependencies to package.json (e.g., --skipPackageJson) |\n| <code>uiTheme</code> | <code>\"material\" &#124; \"bootstrap\" &#124; \"ionic\" &#124; \"nativescript\" &#124; \"optimus-ui\" &#124; \"primeng\" &#124; \"kendo\" &#124; \"ng-zorro-antd\"</code> |  | UI adapter to install. For PrimeNG projects, migrate to optimus-ui. The primeng adapter is deprecated. |"
   },
   {
     "path": "/api/ui/bootstrap",

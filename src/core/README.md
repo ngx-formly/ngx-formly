@@ -4,12 +4,12 @@ Formly builds Angular Reactive Forms from field configuration objects. Core mana
 
 ## Installation
 
-Formly 11 requires Angular 22 or newer and RxJS `^6.5.3` or `^7.0.0`. Use an `@angular/forms` version matching your application, and keep all `@ngx-formly/*` packages on the same version.
+The Formly 12 preview requires Angular 22 or newer and RxJS `^6.5.3` or `^7.0.0`. Use an `@angular/forms` version matching your application, and keep all `@ngx-formly/*` packages on the same version.
 
 In an Angular application with Reactive Forms installed:
 
 ```sh
-npm install @ngx-formly/core@^11
+npm install @ngx-formly/core@12.0.0-next.0
 ```
 
 ## Choose a UI adapter
@@ -32,7 +32,7 @@ Each package documents its dependencies, styling, and field registrations. Core 
 For example, install the Bootstrap adapter and follow its styling instructions:
 
 ```sh
-npm install @ngx-formly/bootstrap@^11 bootstrap@^5
+npm install @ngx-formly/bootstrap@12.0.0-next.0 bootstrap@^5
 ```
 
 Register it in `app.config.ts`:
@@ -93,6 +93,7 @@ These ship with `@ngx-formly/core` and do not need separate npm installs:
 
 | Angular version | Formly version       | Migration                          |
 | --------------- | -------------------- | ---------------------------------- |
+| Angular >= 22   | `@ngx-formly/core@12.0.0-next.0` | [Upgrade to v12](https://github.com/ngx-formly/ngx-formly/blob/v12.0.0-next.0/UPGRADE-12.0.md)    |
 | Angular >= 22   | `@ngx-formly/core@11.x` | [Upgrade to v11](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-11.0.md)    |
 | Angular >= 21   | `@ngx-formly/core@10.x` | [Upgrade to v10](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-10.0.md)    |
 | Angular >= 20   | `@ngx-formly/core@9.x` | [Upgrade to v9](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-9.0.md)      |

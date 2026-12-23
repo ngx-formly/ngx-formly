@@ -166,12 +166,16 @@ export function generateApi() {
   });
 
   const schema = JSON.parse(readFileSync(resolve(root, 'src/schematics/src/ng-add/schema.json'), 'utf8'));
+  const { version } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+  const cliPackage = version.includes('-') ? `@ngx-formly/schematics@${version}` : '@ngx-formly/schematics';
   pages.push({
     path: '/api/schematics',
     title: '@ngx-formly/schematics',
     source: 'src/schematics/src/ng-add/schema.json',
     content:
-      '# @ngx-formly/schematics\n\n## ng-add\n\nInstall and configure Formly with the Angular CLI.\n\n```sh\nng add @ngx-formly/schematics --ui-theme=bootstrap\n```\n\n| Option | Type | Default | Description |\n| --- | --- | --- | --- |\n' +
+      '# @ngx-formly/schematics\n\n## ng-add\n\nInstall and configure Formly with the Angular CLI.\n\n```sh\n' +
+      `ng add ${cliPackage} --ui-theme=bootstrap\n` +
+      '```\n\n| Option | Type | Default | Description |\n| --- | --- | --- | --- |\n' +
       Object.entries(schema.properties)
         .map(
           ([name, option]) =>

@@ -4,12 +4,12 @@ NG-ZORRO Ant Design field types and wrappers for Formly. This adapter renders NG
 
 ## Installation
 
-For Formly 11, use Angular 22 or newer and NG-ZORRO 22 or newer. Keep all `@ngx-formly/*` packages on the same version, and use an `@angular/forms` version matching your application.
+For the Formly 12 preview, use Angular 22 or newer and NG-ZORRO 22 or newer. Keep all `@ngx-formly/*` packages on the same version, and use an `@angular/forms` version matching your application.
 
 In an Angular application with Reactive Forms installed:
 
 ```sh
-npm install @ngx-formly/core@^11 @ngx-formly/ng-zorro-antd@^11 ng-zorro-antd@^22
+npm install @ngx-formly/core@12.0.0-next.0 @ngx-formly/ng-zorro-antd@12.0.0-next.0 ng-zorro-antd@^22
 ```
 
 Add `node_modules/ng-zorro-antd/ng-zorro-antd.min.css` to the build target's `styles` array in `angular.json`. See the [NG-ZORRO setup guide](https://ng.ant.design/docs/getting-started/en) for application setup and locale options.
@@ -74,6 +74,7 @@ Match `@ngx-formly/ng-zorro-antd` to your `@ngx-formly/core` version, and check 
 
 | Angular version | Formly version       | Migration                          |
 | --------------- | -------------------- | ---------------------------------- |
+| Angular >= 22   | `@ngx-formly/ng-zorro-antd@12.0.0-next.0` | [Upgrade to v12](https://github.com/ngx-formly/ngx-formly/blob/v12.0.0-next.0/UPGRADE-12.0.md)    |
 | Angular >= 22   | `@ngx-formly/ng-zorro-antd@11.x` | [Upgrade to v11](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-11.0.md)    |
 | Angular >= 21   | `@ngx-formly/ng-zorro-antd@10.x` | [Upgrade to v10](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-10.0.md)    |
 | Angular >= 20   | `@ngx-formly/ng-zorro-antd@9.x` | [Upgrade to v9](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-9.0.md)      |
