@@ -41,6 +41,8 @@ For a constant `hideExpression: true`, use `hide: true`. String expressions can 
 
 The CSP-safe parser now rejects adjacent minus signs (`--`) and unterminated strings. Before upgrading, check your string validators and any field expressions that use `withFormlyFieldExpression()`. Rewrite `model.qty--1` as `model.qty - (-1)` and add missing closing quotes, including in stored JSON.
 
+The parser no longer reads inherited `constructor` or `__proto__` properties. Replace checks such as `model.items.constructor.name === 'Array'` with `Array.isArray(model.items)`. JSON fields with these names remain readable.
+
 ## Defaults and presets
 
 Replace `optionsTypes` with a field preset or compose the defaults in your field factory. Previously, Formly filled missing values in this order:

@@ -14,6 +14,7 @@ describe('JSON powered example', () => {
     });
     const fixture = TestBed.createComponent(AppComponent);
     const reason = () => fixture.nativeElement.querySelector('textarea');
+    const reasonLabel = () => reason().labels[0].textContent.trim();
     const http = TestBed.inject(HttpTestingController);
     await fixture.whenStable();
 
@@ -30,6 +31,11 @@ describe('JSON powered example', () => {
     fixture.nativeElement.querySelector('input[value="blue"]').click();
     await fixture.whenStable();
     expect(reason().disabled).toBe(false);
+    expect(reasonLabel()).toBe('Why did you choose blue?');
+
+    fixture.nativeElement.querySelector('input[value="green"]').click();
+    await fixture.whenStable();
+    expect(reasonLabel()).toBe('Why did you choose green?');
 
     const firstName = fixture.componentInstance.form.get('firstName');
     firstName.setValue('   ');

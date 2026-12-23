@@ -120,6 +120,71 @@ describe('evalStringExpression', () => {
     });
   });
 
+  describe('built-in functions', () => {
+    it('counts own enumerable keys with an empty object as a nullish fallback', () => {
+      const expr = evalStringExpression('Object.keys(model.address ?? {}).length', ['model']);
+      const address = Object.create({ country: 'CH' });
+      address.city = 'Sion';
+      expect(expr({ address })).toBe(1);
+      expect(expr({})).toBe(0);
+    });
+
+    it.each([
+      ['Math.round(Number(model.price))', -2],
+      ['Number(model.price) + 1', -1.5],
+      ['Math.floor(model.price)', -3],
+      ['Math.ceil(model.price)', -2],
+      ['String(model.id).startsWith("4")', true],
+      ['Boolean(model.enabled)', true],
+      ['Boolean(model.id - 42)', false],
+      ['Array.isArray(model.items)', true],
+      ['Array.isArray(model.price)', false],
+      ['Object.keys(model).length', 4],
+    ] as const)('evaluates %s', (expression, expected) => {
+      const expr = evalStringExpression(expression, ['model']);
+      expect(expr({ price: '-2.5', id: 42, enabled: 'false', items: [] })).toBe(expected);
+    });
+
+    it('does not expose constructors through the context or built-in results', () => {
+      expect(evalStringExpression('constructor', [])()).toBeUndefined();
+      expect(evalStringExpression('Number(1).constructor', [])()).toBeUndefined();
+      expect(evalStringExpression('Object.keys({})[model.key]', ['model'])({ key: 'constructor' })).toBeUndefined();
+      expect(evalStringExpression('model.__proto__', ['model'])({})).toBeUndefined();
+      expect(evalStringExpression('model.constructor', ['model'])({ constructor: 'Builder' })).toBe('Builder');
+    });
+
+    it('skips calls in unselected branches', () => {
+      const expr = evalStringExpression('model.ready && Object.keys(model.address).length > 0', ['model']);
+      expect(expr({ ready: false, address: null })).toBe(false);
+      expect(expr({ ready: true, address: { city: 'Sion' } })).toBe(true);
+    });
+  });
+
+  describe('template literals', () => {
+    it('formats labels using the same expressions and current model in every interpolation', () => {
+      const expr = evalStringExpression(
+        '`Hello ${model.name?.trim() ?? "guest"}! Total: ${Math.round(Number(model.price) * model.qty)}`',
+        ['model'],
+      );
+      expect(expr({ name: ' Ada ', price: '2.7', qty: 3 })).toBe('Hello Ada! Total: 8');
+      expect(expr({ price: '5', qty: 0 })).toBe('Hello guest! Total: 0');
+    });
+
+    it('escapes backticks, interpolation markers and backslashes', () => {
+      const expr = evalStringExpression('`\\` \\${model.name} \\\\${model.name}\\n`', ['model']);
+      expect(expr({ name: 'Ada' })).toBe('` ${model.name} \\Ada\n');
+    });
+
+    it('handles nested templates, quoted braces and adjacent interpolations', () => {
+      const expr = evalStringExpression(
+        '`${model.ready ? `${Object.keys(model.address ?? {}).length}${"}"}` : null}${model.suffix}`',
+        ['model'],
+      );
+      expect(expr({ ready: true, suffix: '!' })).toBe('0}!');
+      expect(expr({ ready: false })).toBe('nullundefined');
+    });
+  });
+
   describe('comparison operators', () => {
     it('should evaluate === operator', () => {
       const expr = evalStringExpression('model.age === 25', ['model']);
@@ -274,6 +339,20 @@ describe('evalStringExpression', () => {
   });
 
   describe('ternary operator', () => {
+    it('evaluates a nested true branch only when its condition is selected', () => {
+      const expr = evalStringExpression("model.member ? model.premium ? 'Gold' : 'Standard' : 'Guest'", ['model']);
+      expect(expr({ member: true, premium: true })).toBe('Gold');
+      expect(expr({ member: true, premium: false })).toBe('Standard');
+      expect(
+        expr({
+          member: false,
+          get premium() {
+            throw new Error('Should not read the nested condition');
+          },
+        }),
+      ).toBe('Guest');
+    });
+
     it('should evaluate ternary expressions', () => {
       const expr = evalStringExpression('model.age >= 18 ? "adult" : "minor"', ['model']);
       expect(expr({ age: 20 })).toBe('adult');
@@ -352,6 +431,23 @@ describe('evalStringExpression', () => {
 
   describe('error handling', () => {
     it.each([
+      'Math',
+      'Math.round',
+      'Math.random()',
+      'Math["ceil"](1)',
+      'Number',
+      'new String(1)',
+      'Object.constructor()',
+      'Object.keys({ a: 1 })',
+      'model.Math.floor(1)',
+      'constructor()',
+      '`unterminated',
+      '`${}`',
+      '`${model.name`',
+      '`${model.name}',
+      '`${model.name = "changed"}`',
+      'false && `${model.fn()}`',
+      '`${globalThis.Number(1)}`',
       'model.a ?? model.b || model.c',
       'model.a && model.b ?? model.c',
       'model.value ??',
