@@ -20,10 +20,10 @@ export const appRoutes: Routes = [
         {
           title: 'JSON powered',
           description: `
-              <p>Choose Green or Blue to reveal a follow-up question. Clear the first name or enter only
-              spaces to disable the answer.</p>
-              <p>The form loads these rules from <code>user-form.json</code> and evaluates them with the
-              CSP-safe parser enabled by <code>withFormlyFieldExpression()</code>. The component uses
+              <p>Switch between Green and Blue to see the follow-up question change. Clear the first name
+              or enter only spaces to disable the answer.</p>
+              <p>A template literal in <code>user-form.json</code> inserts the selected color into the label.
+              <code>withFormlyFieldExpression()</code> enables the CSP-safe parser. The component uses
               <code>mapFields</code> to load the color options separately.</p>
             `,
           component: AppComponent,

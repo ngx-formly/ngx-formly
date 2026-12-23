@@ -20,6 +20,18 @@ const stringMethods: Record<string, (...args: any[]) => string | boolean> = {
   toUpperCase: String.prototype.toUpperCase,
 };
 
+// Only complete call names are available. The namespaces never enter the evaluation context.
+const builtInFunctions: Record<string, (...args: any[]) => unknown> = {
+  Number,
+  String,
+  Boolean,
+  'Math.round': Math.round,
+  'Math.floor': Math.floor,
+  'Math.ceil': Math.ceil,
+  'Array.isArray': Array.isArray,
+  'Object.keys': Object.keys,
+};
+
 // Tokenizer
 enum TokenType {
   IDENTIFIER = 'IDENTIFIER',
@@ -27,8 +39,12 @@ enum TokenType {
   OPTIONAL_DOT = 'OPTIONAL_DOT',
   BRACKET_OPEN = 'BRACKET_OPEN',
   BRACKET_CLOSE = 'BRACKET_CLOSE',
+  EMPTY_OBJECT = 'EMPTY_OBJECT',
   COMMA = 'COMMA',
   STRING = 'STRING',
+  TEMPLATE_HEAD = 'TEMPLATE_HEAD',
+  TEMPLATE_MIDDLE = 'TEMPLATE_MIDDLE',
+  TEMPLATE_TAIL = 'TEMPLATE_TAIL',
   NUMBER = 'NUMBER',
   BOOLEAN = 'BOOLEAN',
   NULL = 'NULL',
@@ -68,8 +84,8 @@ class Tokenizer {
 
       const char = this.input[this.pos];
 
-      // String literals
-      if (char === '"' || char === "'") {
+      // A closing interpolation brace resumes the template's literal text.
+      if (char === '"' || char === "'" || char === '`' || char === '}') {
         tokens.push(this.readString());
       }
       // Numbers
@@ -90,6 +106,14 @@ class Tokenizer {
       } else if (char === ']') {
         tokens.push({ type: TokenType.BRACKET_CLOSE, value: ']' });
         this.pos++;
+      } else if (char === '{') {
+        this.pos++;
+        this.skipWhitespace();
+        if (this.input[this.pos] !== '}') {
+          throw new Error('Only empty object literals are supported');
+        }
+        this.pos++;
+        tokens.push({ type: TokenType.EMPTY_OBJECT, value: '{}' });
       } else if (char === ',') {
         tokens.push({ type: TokenType.COMMA, value: ',' });
         this.pos++;
@@ -147,11 +171,16 @@ class Tokenizer {
   }
 
   private readString(): Token {
-    const quote = this.input[this.pos];
+    const continuation = this.input[this.pos] === '}';
+    const quote = continuation ? '`' : this.input[this.pos];
     this.pos++;
     let value = '';
 
     while (this.pos < this.input.length && this.input[this.pos] !== quote) {
+      if (quote === '`' && this.input[this.pos] === '$' && this.peek() === '{') {
+        this.pos += 2;
+        return { type: continuation ? TokenType.TEMPLATE_MIDDLE : TokenType.TEMPLATE_HEAD, value };
+      }
       if (this.input[this.pos] === '\\') {
         this.pos++;
         if (this.pos < this.input.length) {
@@ -180,7 +209,7 @@ class Tokenizer {
       throw new Error('Unterminated string literal');
     }
     this.pos++;
-    return { type: TokenType.STRING, value };
+    return { type: continuation ? TokenType.TEMPLATE_TAIL : TokenType.STRING, value };
   }
 
   private readNumber(): Token {
@@ -267,7 +296,7 @@ class ExpressionParser {
 
     if (this.current().type === TokenType.TERNARY_QUESTION) {
       this.consume(TokenType.TERNARY_QUESTION);
-      const trueExpr = this.parseShortCircuit();
+      const trueExpr = this.parseTernary();
       this.consume(TokenType.TERNARY_COLON);
       const falseExpr = this.parseTernary();
 
@@ -444,6 +473,15 @@ class ExpressionParser {
       return this.parseList(TokenType.BRACKET_CLOSE);
     }
 
+    if (token.type === TokenType.EMPTY_OBJECT) {
+      this.consume(TokenType.EMPTY_OBJECT);
+      return () => ({});
+    }
+
+    if (token.type === TokenType.TEMPLATE_HEAD) {
+      return this.parseTemplate();
+    }
+
     // Literals
     if (
       token.type === TokenType.STRING ||
@@ -458,11 +496,50 @@ class ExpressionParser {
     }
 
     if (token.type === TokenType.IDENTIFIER) {
-      const name = this.consume(TokenType.IDENTIFIER).value;
-      return (context) => context[name];
+      return this.parseIdentifier();
     }
 
     throw new Error(`Unexpected token: ${JSON.stringify(token)}`);
+  }
+
+  private parseTemplate(): Expression {
+    const head = this.consume(TokenType.TEMPLATE_HEAD).value;
+    const parts: { expression: Expression; text: string }[] = [];
+    let tail: boolean;
+    do {
+      const expression = this.parseTernary();
+      tail = this.current().type !== TokenType.TEMPLATE_MIDDLE;
+      const text = this.consume(tail ? TokenType.TEMPLATE_TAIL : TokenType.TEMPLATE_MIDDLE).value;
+      parts.push({ expression, text });
+    } while (!tail);
+
+    return (context) => {
+      let result = head;
+      for (const { expression, text } of parts) {
+        result += `${expression(context)}${text}`;
+      }
+      return result;
+    };
+  }
+
+  private parseIdentifier(): Expression {
+    let name = this.consume(TokenType.IDENTIFIER).value;
+    const qualified = name === 'Math' || name === 'Array' || name === 'Object';
+    if (qualified) {
+      this.consume(TokenType.DOT);
+      name += '.' + this.consume(TokenType.IDENTIFIER).value;
+    }
+
+    if (Object.hasOwn(builtInFunctions, name)) {
+      const fn = builtInFunctions[name];
+      this.consume(TokenType.PAREN_OPEN);
+      const args = this.parseList(TokenType.PAREN_CLOSE);
+      return (context) => fn(...args(context));
+    }
+    if (qualified || this.current().type === TokenType.PAREN_OPEN) {
+      throw new Error(`Unsupported function: ${name}`);
+    }
+    return (context) => context[name];
   }
 
   private parseChain(): Expression {
@@ -502,7 +579,13 @@ class ExpressionParser {
         } else {
           // Plain property reads have always tolerated missing intermediate values.
           if (value == null) return undefined;
-          value = value[typeof segment === 'function' ? segment(context) : segment];
+          const key = typeof segment === 'function' ? segment(context) : segment;
+          const property = typeof key === 'symbol' ? key : String(key);
+          // Keep real JSON fields with these names, but never follow the prototype to a constructor.
+          if ((property === 'constructor' || property === '__proto__') && !Object.hasOwn(value, property)) {
+            return undefined;
+          }
+          value = value[property];
         }
       }
       return value;
@@ -563,7 +646,7 @@ export function parseExpression(expression: string, argNames: string[]): any {
 
     // Return a function that maps the args to the context
     return (...args: any[]) => {
-      const context: ExpressionContext = {};
+      const context: ExpressionContext = Object.create(null);
       argNames.forEach((name, i) => {
         context[name] = args[i];
       });

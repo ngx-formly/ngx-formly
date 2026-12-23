@@ -266,7 +266,7 @@ export const appConfig = {
 };
 ```
 
-In the [JSON-powered example](https://formly.dev/examples/other/json-powered), choosing Green or Blue reveals a follow-up question. The field is disabled if the first name is missing, empty, or all spaces.
+In the [JSON-powered example](https://formly.dev/examples/other/json-powered), choosing Green or Blue reveals a follow-up question. Its label includes the selected color. The field is disabled if the first name is missing, empty, or all spaces.
 
 ```json
 {
@@ -276,7 +276,7 @@ In the [JSON-powered example](https://formly.dev/examples/other/json-powered), c
   "expressions": {
     "hide": "!['green', 'blue'].includes(model.color)",
     "props.disabled": "!(model.firstName ?? '').trim()",
-    "props.label": "'Why did you choose ' + model.color + '?'"
+    "props.label": "`Why did you choose ${model.color}?`"
   }
 }
 ```
@@ -293,6 +293,36 @@ Field expressions can read `model`, `formState`, and `field`. You can combine th
 | Chained string methods | `model.email?.trim().toLowerCase().endsWith('@example.org')`, `model.code?.toUpperCase()` |
 | Nullish defaults | `model.quantity ?? 1` |
 | Unary plus, minus, and type checks | `+model.quantity`, `-model.amount`, `typeof model.value === 'string'` |
+
+#### Labels and nested conditions
+
+Use backticks for a template literal, as in the label above. Each `${...}` uses the same restricted expression syntax. To display a literal backtick or `${`, escape it with a backslash. Double the backslash in JSON, as in `\\${model.color}`.
+
+```json
+{
+  "expressions": {
+    "props.label": "`Total: ${Math.round(model.price * Number(model.quantity))}`",
+    "props.description": "model.member ? model.premium ? 'Gold' : 'Standard' : 'Guest'"
+  }
+}
+```
+
+You can nest a ternary in either branch without parentheses. Only the selected branch runs, so the description checks `model.premium` only for members.
+
+#### Built-in functions
+
+The parser recognizes these calls directly without exposing global objects or constructors.
+
+| Operation | Example |
+| --- | --- |
+| Round to the nearest integer, down, or up | `Math.round(model.price)`, `Math.floor(model.price)`, `Math.ceil(model.price)` |
+| Convert to a number, string, or boolean | `Number(model.quantity)`, `String(model.id)`, `Boolean(model.enabled)` |
+| Check for an array | `Array.isArray(model.items)` |
+| Count an object's own enumerable string keys | `Object.keys(model.address ?? {}).length` |
+
+Conversions follow JavaScript rules. For example, `Boolean('false')` is `true` because the string is nonempty.
+
+The empty object `{}` is the only supported object literal. In the last example, it makes the count zero when the address is missing.
 
 #### Handling missing values
 

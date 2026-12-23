@@ -37,7 +37,7 @@
     "expressions": {
       "hide": "!['green', 'blue'].includes(model.color)",
       "props.disabled": "!(model.firstName ?? '').trim()",
-      "props.label": "'Why did you choose ' + model.color + '?'"
+      "props.label": "`Why did you choose ${model.color}?`"
     }
   }
 ]
