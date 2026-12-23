@@ -21,7 +21,7 @@ describe('ng-add-schematic', () => {
     const packageJson = JSON.parse(tree.get('/package.json').content.toString());
 
     expect(packageJson.dependencies['@angular/forms']).toBeDefined();
-    expect(packageJson.dependencies['@ngx-formly/core']).toBe('^11.0.0');
+    expect(packageJson.dependencies['@ngx-formly/core']).toBe('12.0.0-next.0');
   });
 
   it('should report when module discovery returns no module', async () => {
