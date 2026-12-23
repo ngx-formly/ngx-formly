@@ -7,6 +7,7 @@ import {
   isUndefined,
   isFunction,
   defineHiddenProp,
+  IObserver,
   observe,
   getFieldValue,
   assignFieldValue,
@@ -26,6 +27,10 @@ import {
 import { AbstractControl, UntypedFormArray } from '@angular/forms';
 
 const UNREADABLE = Symbol('unreadable');
+const expressionBindings = new WeakMap<
+  FormlyFieldConfigCache,
+  { extension: FieldExpressionExtension; observers: IObserver<unknown>[] }
+>();
 
 // Maps and Sets serialize as `{}` by default, which hides in-place mutations from the content comparison.
 function snapshotReplacer(_key: string, value: unknown) {
@@ -53,20 +58,31 @@ function snapshot(value: unknown): string | undefined {
 
 export class FieldExpressionExtension implements FormlyExtension {
   onPopulate(field: FormlyFieldConfigCache) {
-    if (field._expressions) {
+    const previous = expressionBindings.get(field);
+    if (previous?.extension === this) {
       return;
     }
 
-    // cache built expression
-    defineHiddenProp(field, '_expressions', {});
-
-    observe(field, ['hide'], ({ currentValue, firstChange }) => {
-      defineHiddenProp(field, '_hide', !!currentValue);
-      if (!firstChange || (firstChange && currentValue === true)) {
-        field.props.hidden = currentValue;
-        field.options._hiddenFieldsForCheck.push({ field });
+    field.expressions ??= {};
+    if (previous) {
+      // Both compiled expressions and their edit observers capture the previous configuration.
+      previous.observers.forEach((observer) => observer.unsubscribe());
+      for (const key of Object.keys(field._expressions)) {
+        if (!Object.hasOwn(field.expressions, key) || field.expressions[key] == null) {
+          field._expressions[key].subscription?.unsubscribe();
+          delete field._expressions[key];
+        }
       }
-    });
+    } else {
+      defineHiddenProp(field, '_expressions', {});
+      observe(field, ['hide'], ({ currentValue, firstChange }) => {
+        defineHiddenProp(field, '_hide', !!currentValue);
+        if (!firstChange || (firstChange && currentValue === true)) {
+          field.props.hidden = currentValue;
+          field.options._hiddenFieldsForCheck.push({ field });
+        }
+      });
+    }
 
     const evalExpr = (key: string, expr: any) => {
       if (isSignal(expr)) {
@@ -105,10 +121,10 @@ export class FieldExpressionExtension implements FormlyExtension {
       }
     };
 
-    field.expressions = field.expressions || {};
-    for (const key of Object.keys(field.expressions)) {
-      observe(field, ['expressions', key], ({ currentValue }) => evalExpr(key, currentValue));
-    }
+    const observers = Object.keys(field.expressions).map((key) =>
+      observe(field, ['expressions', key], ({ currentValue }) => evalExpr(key, currentValue)),
+    );
+    expressionBindings.set(field, { extension: this, observers });
   }
 
   postPopulate(field: FormlyFieldConfigCache) {
@@ -119,14 +135,19 @@ export class FieldExpressionExtension implements FormlyExtension {
     if (!field.options.checkExpressions) {
       let checkLocked = false;
       field.options.checkExpressions = (f, ignoreCache) => {
-        if (checkLocked) {
+        if (checkLocked || !f) {
           return;
         }
 
         checkLocked = true;
         try {
-          const maxPasses = Math.max(100, 2 * this.countFields(field));
-          const options = field.options;
+          // Shared options can outlive the root that first installed this callback.
+          let root: FormlyFieldConfigCache = f;
+          while (root.parent) {
+            root = root.parent;
+          }
+          const maxPasses = Math.max(100, 2 * this.countFields(root));
+          const options = root.options;
           // Rebuilds preserve supplied values, but defaults may need clearing after visibility changes.
           const restoredDefaults = ignoreCache ? new Set<AbstractControl>() : undefined;
           const fieldChanged = this.checkExpressions(f, ignoreCache) || options._hiddenFieldsForCheck.length > 0;
@@ -144,7 +165,7 @@ export class FieldExpressionExtension implements FormlyExtension {
               );
             options._hiddenFieldsForCheck = [];
             if (fieldChanged) {
-              this.checkExpressions(field);
+              this.checkExpressions(root);
             }
           } while (options._hiddenFieldsForCheck.length > 0);
         } finally {

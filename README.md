@@ -39,7 +39,7 @@ Edit the input fields' JSON and try the live form on [formly.dev](https://formly
 Use the search button or Cmd/Ctrl+K to search guide and migration text, plus UI and example page names.
 
 - [Get Started](https://formly.dev/guide)
-- [CSP-safe expressions with built-in functions, methods, template literals, `?.`, and `??`](docs/expression-properties.md#4-expression-evaluation)
+- [CSP-safe expressions](docs/expression-properties.md#4-expression-evaluation) support built-ins, template literals, `?.`, `??`, and [registered application functions](docs/expression-properties.md#register-application-functions).
 - [Themes](https://formly.dev/ui)
 - [Material select trigger labels](docs/properties-options.md#material-select-trigger-labels)
 - [Ionic select interface options](docs/properties-options.md#ionic-select-interfaces)

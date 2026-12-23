@@ -2,6 +2,7 @@ export { provideFormlyCore, provideFormlyConfig, FORMLY_CONFIG, withFormlyFieldE
 export { LegacyFormlyForm, FormlyForm } from './components/formly.form';
 export {
   FormlyFieldConfig,
+  FormlyFieldExpressionOptions,
   FormlyFormOptions,
   FormlyWebMcpOptions,
   FormlyValueChangeEvent,

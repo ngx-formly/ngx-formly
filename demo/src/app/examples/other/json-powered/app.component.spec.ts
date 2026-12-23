@@ -31,11 +31,11 @@ describe('JSON powered example', () => {
     fixture.nativeElement.querySelector('input[value="blue"]').click();
     await fixture.whenStable();
     expect(reason().disabled).toBe(false);
-    expect(reasonLabel()).toBe('Why did you choose blue?');
+    expect(reasonLabel()).toBe('Why did you choose Blue?');
 
     fixture.nativeElement.querySelector('input[value="green"]').click();
     await fixture.whenStable();
-    expect(reasonLabel()).toBe('Why did you choose green?');
+    expect(reasonLabel()).toBe('Why did you choose Green?');
 
     const firstName = fixture.componentInstance.form.get('firstName');
     firstName.setValue('   ');

@@ -1,8 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Expression evaluation preserves JavaScript coercion of user-defined values. */
 // CSP-compliant expression parser for Formly expressions
+import { isObservable, noop } from 'rxjs';
+import { isPromise } from '../../utils';
 
 type ExpressionContext = Record<string, any>;
 type Expression = (context: ExpressionContext) => any;
+type ExpressionFunction = (...args: any[]) => unknown;
 
 interface MethodCall {
   optional: boolean;
@@ -21,7 +24,8 @@ const stringMethods: Record<string, (...args: any[]) => string | boolean> = {
 };
 
 // Only complete call names are available. The namespaces never enter the evaluation context.
-const builtInFunctions: Record<string, (...args: any[]) => unknown> = {
+const builtInNamespaces = new Set(['Math', 'Array', 'Object']);
+const builtInFunctions: Record<string, ExpressionFunction> = {
   Number,
   String,
   Boolean,
@@ -31,6 +35,56 @@ const builtInFunctions: Record<string, (...args: any[]) => unknown> = {
   'Array.isArray': Array.isArray,
   'Object.keys': Object.keys,
 };
+
+// Context names, globals, and JavaScript keywords must never become application calls.
+const reservedNames = new Set(
+  (
+    'model field formState control prototype undefined NaN Infinity arguments eval Function globalThis window document ' +
+    'process this true false null typeof instanceof new delete void in of await yield async import export default ' +
+    'var let const function class extends super static enum implements interface package private protected public ' +
+    'if else switch case for while do break continue return try catch finally throw with debugger'
+  ).split(' '),
+);
+
+export function registerFunctions(
+  functions: Record<string, ExpressionFunction>,
+): ReadonlyMap<string, ExpressionFunction> {
+  const registered = new Map<string, ExpressionFunction>();
+  for (const name of Object.keys(functions)) {
+    if (
+      !/^[a-zA-Z_$][\w$]*$/.test(name) ||
+      reservedNames.has(name) ||
+      builtInNamespaces.has(name) ||
+      Object.hasOwn(builtInFunctions, name) ||
+      Object.hasOwn(Object.prototype, name)
+    ) {
+      throw new Error(`[Formly Error] Invalid field expression function name "${name}"`);
+    }
+    const fn = Object.getOwnPropertyDescriptor(functions, name)?.value;
+    if (typeof fn !== 'function') {
+      throw new Error(`[Formly Error] Expected a function for "${name}"`);
+    }
+    registered.set(name, (...args) => {
+      let result: unknown;
+      try {
+        result = fn(...args);
+      } catch (cause) {
+        const message = cause instanceof Error ? cause.message : String(cause);
+        throw new Error(`${name}(): ${message}`, { cause });
+      }
+      if (isPromise(result) || isObservable(result)) {
+        // Zone.js can replace Promise. Handle native rejections without running arbitrary thenables.
+        if (Object.prototype.toString.call(result) === '[object Promise]') {
+          void Promise.resolve(result).catch(noop);
+        }
+        throw new Error(`${name}() must return a synchronous value`);
+      }
+      return result;
+    });
+  }
+
+  return registered;
+}
 
 // Tokenizer
 enum TokenType {
@@ -278,12 +332,12 @@ class Tokenizer {
 
 // Parser and Evaluator
 class ExpressionParser {
-  private tokens: Token[];
   private pos = 0;
 
-  constructor(tokens: Token[]) {
-    this.tokens = tokens;
-  }
+  constructor(
+    private readonly tokens: Token[],
+    private readonly functions?: ReadonlyMap<string, ExpressionFunction>,
+  ) {}
 
   parse(): Expression {
     const expr = this.parseTernary();
@@ -524,14 +578,14 @@ class ExpressionParser {
 
   private parseIdentifier(): Expression {
     let name = this.consume(TokenType.IDENTIFIER).value;
-    const qualified = name === 'Math' || name === 'Array' || name === 'Object';
+    const qualified = builtInNamespaces.has(name);
     if (qualified) {
       this.consume(TokenType.DOT);
       name += '.' + this.consume(TokenType.IDENTIFIER).value;
     }
 
-    if (Object.hasOwn(builtInFunctions, name)) {
-      const fn = builtInFunctions[name];
+    const fn = Object.hasOwn(builtInFunctions, name) ? builtInFunctions[name] : this.functions?.get(name);
+    if (fn) {
       this.consume(TokenType.PAREN_OPEN);
       const args = this.parseList(TokenType.PAREN_CLOSE);
       return (context) => fn(...args(context));
@@ -637,11 +691,15 @@ class ExpressionParser {
 /**
  * Uses CSP-safe implementation
  */
-export function parseExpression(expression: string, argNames: string[]): any {
+export function parseExpression(
+  expression: string,
+  argNames: string[],
+  functions?: ReadonlyMap<string, ExpressionFunction>,
+): any {
   try {
     const tokenizer = new Tokenizer(expression);
     const tokens = tokenizer.tokenize();
-    const parser = new ExpressionParser(tokens);
+    const parser = new ExpressionParser(tokens, functions);
     const evaluator = parser.parse();
 
     // Return a function that maps the args to the context
