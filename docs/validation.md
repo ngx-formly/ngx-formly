@@ -415,7 +415,9 @@ To compare two fields, put the validator on their group so changing either field
 
 This example compares date strings in `yyyy-mm-dd` format and leaves empty values valid. Add `props.required` if a date is mandatory. See the [custom validation example](https://formly.dev/examples/validation/custom-validation).
 
-Validation strings always use Formly's [CSP-safe expression parser](https://formly.dev/guide/expression-properties#4-expression-evaluation), even if you haven't enabled it for field expressions. You can use the same array and string methods, for example `['draft', 'pending'].includes(control.value)`. Use a function validator for custom logic outside the supported syntax. Invalid syntax throws an error when building the form.
+Validation strings always use Formly's [CSP-safe expression parser](https://formly.dev/guide/expression-properties#4-expression-evaluation), even if you haven't enabled it for field expressions. You can use the same built-ins, for example `['draft', 'pending'].includes(control.value)`. Invalid syntax throws an error when building the form.
+
+String validators cannot call application functions registered with `withFormlyFieldExpression({ functions })`. Use a function validator for custom logic.
 
 These expressions run with Angular's normal validation cycle. Changing a sibling field or `formState` does not automatically revalidate an individual control. Use a group validator for cross-field rules, or explicitly call `updateValueAndValidity()` after changing external state.
 

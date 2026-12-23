@@ -22,9 +22,9 @@ export const appRoutes: Routes = [
           description: `
               <p>Switch between Green and Blue to see the follow-up question change. Clear the first name
               or enter only spaces to disable the answer.</p>
-              <p>A template literal in <code>user-form.json</code> inserts the selected color into the label.
-              <code>withFormlyFieldExpression()</code> enables the CSP-safe parser. The component uses
-              <code>mapFields</code> to load the color options separately.</p>
+              <p>The app registers <code>formatColor</code> with the CSP-safe parser using
+              <code>withFormlyFieldExpression()</code>. A template literal in <code>user-form.json</code>
+              calls it to display the color name. The component uses <code>mapFields</code> to load the options.</p>
             `,
           component: AppComponent,
           files: [

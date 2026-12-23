@@ -60,6 +60,12 @@ export interface FormlyFieldConfigPresetProvider {
   getConfiguration: () => FormlyFieldConfig;
 }
 
+/** Options for the CSP-safe field expression parser. */
+export interface FormlyFieldExpressionOptions {
+  /** Synchronous functions callable by name in field expressions. Validate arguments and avoid side effects. */
+  functions?: Record<string, (...args: any[]) => unknown>;
+}
+
 export interface ConfigOption {
   types?: TypeOption[];
   wrappers?: WrapperOption[];

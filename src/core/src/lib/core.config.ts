@@ -6,7 +6,7 @@ import { FieldFormExtension } from './extensions/field-form/field-form';
 import { FieldValidationExtension } from './extensions/field-validation/field-validation';
 import { FormlyTemplateType } from './templates/field-template.type';
 import { FormlyGroup } from './templates/formly.group';
-import { ConfigOption } from './models';
+import { ConfigOption, FormlyFieldExpressionOptions } from './models';
 import { FormlyConfig } from './services/formly.config';
 
 /**
@@ -33,12 +33,17 @@ export function withDefaultConfig(config: FormlyConfig): ConfigOption {
   };
 }
 
-export function withFormlyFieldExpression(): ConfigOption {
+/**
+ * Enable the CSP-safe parser with `withFormlyFieldExpression()` or register application functions
+ * with `withFormlyFieldExpression({ functions: { formatColor } })`. Only field expressions in this
+ * Formly configuration can call them. JSON controls the arguments and may trigger repeated calls.
+ */
+export function withFormlyFieldExpression(options: FormlyFieldExpressionOptions = {}): ConfigOption {
   return {
     extensions: [
       {
         name: 'field-expression',
-        extension: new FieldExpressionExtension(),
+        extension: new FieldExpressionExtension(options),
         priority: -100,
       },
     ],

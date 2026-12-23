@@ -257,16 +257,29 @@ Example ([Demo](https://stackblitz.com/edit/angular-yobrug?file=src/app/app.comp
 
 By default, Formly evaluates field expression strings using `new Function()`. To support a strict Content Security Policy (CSP), add `withFormlyFieldExpression()` to your Formly configuration in `app.config.ts`. The parser never falls back to `eval()` or `new Function()`.
 
+### Register application functions
+
+Call `withFormlyFieldExpression()` without options for the built-in syntax. To reuse application logic in JSON, register synchronous functions in `app.config.ts`. Only field expressions in that Formly configuration can call them. String validators cannot.
+
 ```typescript
 import { provideFormlyCore, withFormlyFieldExpression } from '@ngx-formly/core';
 import { withFormlyBootstrap } from '@ngx-formly/bootstrap';
 
+function formatColor(value: unknown): string {
+  return value === 'green' ? 'Green' : value === 'blue' ? 'Blue' : 'this color';
+}
+
 export const appConfig = {
-  providers: [provideFormlyCore([...withFormlyBootstrap(), withFormlyFieldExpression()])],
+  providers: [
+    provideFormlyCore([
+      ...withFormlyBootstrap(),
+      withFormlyFieldExpression({ functions: { formatColor } }),
+    ]),
+  ],
 };
 ```
 
-In the [JSON-powered example](https://formly.dev/examples/other/json-powered), choosing Green or Blue reveals a follow-up question. Its label includes the selected color. The field is disabled if the first name is missing, empty, or all spaces.
+In the [JSON-powered example](https://formly.dev/examples/other/json-powered), choosing Blue sets `model.color` to `'blue'`. The label calls `formatColor(model.color)` to display “Why did you choose Blue?”
 
 ```json
 {
@@ -276,10 +289,16 @@ In the [JSON-powered example](https://formly.dev/examples/other/json-powered), c
   "expressions": {
     "hide": "!['green', 'blue'].includes(model.color)",
     "props.disabled": "!(model.firstName ?? '').trim()",
-    "props.label": "`Why did you choose ${model.color}?`"
+    "props.label": "`Why did you choose ${formatColor(model.color)}?`"
   }
 }
 ```
+
+- **Define each name directly on `functions`.** Inherited functions are unavailable. Avoid reserved identifiers such as built-ins (`Number`), context names (`model`), language keywords, and prototype names (`constructor`).
+- **Call the function by name.** The parser evaluates arguments as expressions and skips calls in unselected branches. It rejects unknown names, `model.formatColor(model.color)`, and `model['formatColor'](model.color)`.
+- **Validate inputs and avoid side effects.** JSON controls the arguments and Formly may call a function repeatedly. Register only functions safe to expose to the JSON author. Async functions are unsupported.
+
+Hiding a field cannot enforce authorization. Check permissions on the server.
 
 ### Supported syntax
 
