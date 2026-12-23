@@ -4,12 +4,12 @@ Kendo UI for Angular field types and wrappers for Formly. This adapter renders K
 
 ## Installation
 
-For the Formly 12 preview, use Angular 22 or newer and Kendo Angular inputs, dropdowns, and labels 25.3 or newer. Keep all `@ngx-formly/*` packages on the same version, and use an `@angular/forms` version matching your application.
+For Formly 11, use Angular 22 or newer and Kendo Angular inputs, dropdowns, and labels 25.3 or newer. Keep all `@ngx-formly/*` packages on the same version, and use an `@angular/forms` version matching your application.
 
 In an Angular application with Reactive Forms installed:
 
 ```sh
-npm install @ngx-formly/core@12.0.0-next.0 @ngx-formly/kendo@12.0.0-next.0 @progress/kendo-angular-inputs @progress/kendo-angular-dropdowns @progress/kendo-angular-label
+npm install @ngx-formly/core@^11 @ngx-formly/kendo@^11 @progress/kendo-angular-inputs @progress/kendo-angular-dropdowns @progress/kendo-angular-label
 ```
 
 Set up Kendo UI and a Kendo theme in your application using the [Kendo Angular setup guide](https://www.telerik.com/kendo-angular-ui/components/getting-started). Follow its licensing and peer dependency instructions as well.
@@ -73,7 +73,6 @@ Match `@ngx-formly/kendo` to your `@ngx-formly/core` version, and check the migr
 
 | Angular version | Formly version       | Migration                          |
 | --------------- | -------------------- | ---------------------------------- |
-| Angular >= 22   | `@ngx-formly/kendo@12.0.0-next.0` | [Upgrade to v12](https://github.com/ngx-formly/ngx-formly/blob/v12.0.0-next.0/UPGRADE-12.0.md)    |
 | Angular >= 22   | `@ngx-formly/kendo@11.x` | [Upgrade to v11](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-11.0.md)    |
 | Angular >= 21   | `@ngx-formly/kendo@10.x` | [Upgrade to v10](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-10.0.md)    |
 | Angular >= 20   | `@ngx-formly/kendo@9.x` | [Upgrade to v9](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-9.0.md)      |

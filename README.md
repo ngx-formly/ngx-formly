@@ -95,7 +95,6 @@ existing UI library. Keep address values when their section is hidden."
 
 | Angular version | Formly version       | Migration                          |
 | --------------- | -------------------- | ---------------------------------- |
-| Angular >= 22   | `@ngx-formly/core@12.0.0-next.0` | [Upgrade to v12](UPGRADE-12.0.md)    |
 | Angular >= 22   | `@ngx-formly/core@11.x` | [Upgrade to v11](UPGRADE-11.0.md)    |
 | Angular >= 21   | `@ngx-formly/core@10.x` | [Upgrade to v10](UPGRADE-10.0.md)    |
 | Angular >= 20   | `@ngx-formly/core@9.x` | [Upgrade to v9](UPGRADE-9.0.md)      |

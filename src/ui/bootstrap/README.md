@@ -4,12 +4,12 @@ Bootstrap 5 field types and wrappers for Formly. This adapter renders native HTM
 
 ## Installation
 
-For the Formly 12 preview, use Angular 22 or newer and Bootstrap 5. Keep all `@ngx-formly/*` packages on the same version, and use an `@angular/forms` version matching your application.
+For Formly 11, use Angular 22 or newer and Bootstrap 5. Keep all `@ngx-formly/*` packages on the same version, and use an `@angular/forms` version matching your application.
 
 In an Angular application with Reactive Forms installed:
 
 ```sh
-npm install @ngx-formly/core@12.0.0-next.0 @ngx-formly/bootstrap@12.0.0-next.0 bootstrap@^5
+npm install @ngx-formly/core@^11 @ngx-formly/bootstrap@^11 bootstrap@^5
 ```
 
 Add `node_modules/bootstrap/dist/css/bootstrap.min.css` to the build target's `styles` array in `angular.json`. Bootstrap JavaScript is not required by these field types.
@@ -73,7 +73,6 @@ Match `@ngx-formly/bootstrap` to your `@ngx-formly/core` version, and check the 
 
 | Angular version | Formly version       | Migration                          |
 | --------------- | -------------------- | ---------------------------------- |
-| Angular >= 22   | `@ngx-formly/bootstrap@12.0.0-next.0` | [Upgrade to v12](https://github.com/ngx-formly/ngx-formly/blob/v12.0.0-next.0/UPGRADE-12.0.md)    |
 | Angular >= 22   | `@ngx-formly/bootstrap@11.x` | [Upgrade to v11](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-11.0.md)    |
 | Angular >= 21   | `@ngx-formly/bootstrap@10.x` | [Upgrade to v10](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-10.0.md)    |
 | Angular >= 20   | `@ngx-formly/bootstrap@9.x` | [Upgrade to v9](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-9.0.md)      |
