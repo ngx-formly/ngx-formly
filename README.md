@@ -72,6 +72,20 @@ documentation search, example retrieval, and structural JSON validation.
 Example request: "Use the ngx-formly skill to add a contact form with repeatable addresses, using this project's
 existing UI library. Keep address values when their section is hidden."
 
+### spartan/ui
+
+spartan/ui components live in your own project, so there is no `@ngx-formly` package for them. Instead, the
+[ngx-formly-spartan skill](skills/ngx-formly-spartan/SKILL.md) has your coding agent create Formly field types and a
+form-field wrapper around the spartan components you already have. You pick the types and own the code.
+It covers form controls, not layout components such as cards or tabs.
+
+```bash
+npx skills add ngx-formly/ngx-formly --skill ngx-formly-spartan
+```
+
+Set up spartan in your project first. Example request: "Use the ngx-formly-spartan skill to set up Formly with the
+input, select and date picker types." See the [Spartan demo](https://formly.dev/ui/spartan) for types made this way.
+
 ## Resources
 
 - [How to auto-generate advanced forms using Formly](https://symflower.com/en/company/blog/2022/how-to-auto-generate-forms-with-formly)

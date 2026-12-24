@@ -13,6 +13,7 @@
       { "path": "/guide/formly-field-presets", "label": "Formly Field Presets" },
       { "path": "/guide/json-schema", "label": "JSON Schema" },
       { "path": "/guide/external-libraries", "label": "External libraries" },
+      { "path": "/guide/skills", "label": "Skills" },
       { "path": "/guide/mcp", "label": "MCP tools" },
       { "path": "/guide/web-mcp", "label": "WebMCP" },
       {
@@ -43,7 +44,8 @@
       { "path": "/ui/optimus-ui", "label": "Optimus UI" },
       { "path": "/ui/primeng", "label": "PrimeNG (deprecated)" },
       { "path": "/ui/kendo", "label": "Kendo" },
-      { "path": "/ui/ng-zorro-antd", "label": "Ng-Zorro-Antd" }
+      { "path": "/ui/ng-zorro-antd", "label": "Ng-Zorro-Antd" },
+      { "path": "/ui/spartan", "label": "Spartan" }
     ]
   },
   {

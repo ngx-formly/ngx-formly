@@ -15,6 +15,7 @@ export const uiRoutes: Routes = [
         path: 'ng-zorro-antd',
         loadChildren: () => import('./ui-ng-zorro-antd/app.routes').then((m) => m.appRoutes),
       },
+      { path: 'spartan', loadChildren: () => import('./ui-spartan/app.routes').then((m) => m.appRoutes) },
     ],
   },
 ];

@@ -8,6 +8,7 @@ export default defineConfig(async () => ({
     alias: [
       { find: '@nativescript/core/ui/dialogs', replacement: resolve('src/ui/nativescript/select/src/dialogs.stub.ts') },
       { find: '@ngx-formly/mcp', replacement: resolve('src/mcp/src/index.ts') },
+      { find: /^@spartan-ng\/helm\/(.*)$/, replacement: resolve('demo/src/app/ui/ui-spartan/helm/$1/src/index.ts') },
       { find: /^src\/(.*)$/, replacement: resolve('src/$1') },
       { find: '@ngx-formly/core/testing', replacement: resolve('src/core/testing/src/private_api.ts') },
       { find: /^@ngx-formly\/core$/, replacement: resolve('src/core/src/public_api.ts') },
