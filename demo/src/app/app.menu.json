@@ -43,7 +43,8 @@
       { "path": "/ui/optimus-ui", "label": "Optimus UI" },
       { "path": "/ui/primeng", "label": "PrimeNG (deprecated)" },
       { "path": "/ui/kendo", "label": "Kendo" },
-      { "path": "/ui/ng-zorro-antd", "label": "Ng-Zorro-Antd" }
+      { "path": "/ui/ng-zorro-antd", "label": "Ng-Zorro-Antd" },
+      { "path": "/ui/spartan", "label": "Spartan" }
     ]
   },
   {

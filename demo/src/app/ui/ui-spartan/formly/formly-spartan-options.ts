@@ -1,0 +1,99 @@
+import { Directive } from '@angular/core';
+import { FormlyFieldConfig } from '@ngx-formly/core';
+import { FormlyFieldSelectProps, FormlySelectOption } from '@ngx-formly/core/select';
+import { FormlySpartanFieldProps } from './form-field.wrapper';
+import { FormlySpartanFieldType } from './formly-spartan-error-state';
+
+export interface FormlySpartanOptionProps extends FormlySpartanFieldProps, FormlyFieldSelectProps {
+  /** Decides whether an option is selected. Called only when both values are set. */
+  compareWith?: (optionValue: any, value: any) => boolean;
+}
+
+export interface OptionGroup {
+  label?: string;
+  options: FormlySelectOption[];
+}
+
+export interface OptionList {
+  source: FormlySelectOption[] | null;
+  /** All options, without their groups. */
+  options: FormlySelectOption[];
+  groups: OptionGroup[];
+}
+
+/** Base class for types that give helm the option objects, or their indexes, instead of their values. */
+@Directive()
+export abstract class FormlySpartanOptionsFieldType<
+  F extends FormlyFieldConfig<FormlySpartanOptionProps>,
+> extends FormlySpartanFieldType<F> {
+  private list?: OptionList;
+  private selected: FormlySelectOption[] = [];
+
+  protected readonly labelOf = (option: FormlySelectOption): string => option.label;
+
+  /** Prepares the options for the template. The result stays the same object until the options change. */
+  protected optionList(source: FormlySelectOption[] | null): OptionList {
+    if (this.list?.source !== source) {
+      this.list = {
+        source,
+        options: (source ?? []).flatMap((option) => option.group ?? [option]),
+        groups: groupOptions(source ?? []),
+      };
+    }
+    return this.list!;
+  }
+
+  protected findOption({ options }: OptionList, value: unknown): FormlySelectOption | undefined {
+    return options.find((option) => this.isEqual(option.value, value));
+  }
+
+  /** The options for a list of values. The result stays the same list until its content changes. */
+  protected findOptions(list: OptionList, values: unknown): FormlySelectOption[] {
+    const selected = (Array.isArray(values) ? values : [])
+      .map((value) => this.findOption(list, value))
+      .filter((option) => option !== undefined);
+    if (selected.length !== this.selected.length || selected.some((option, i) => option !== this.selected[i])) {
+      this.selected = selected;
+    }
+    return this.selected;
+  }
+
+  /** The new list of values. Keeps the values that have no option, because the user can't see or remove them. */
+  protected pickedValues(
+    list: OptionList,
+    values: unknown,
+    picked: FormlySelectOption[] | null | undefined,
+  ): unknown[] {
+    const added = new Set(picked);
+    const kept = (Array.isArray(values) ? values : []).filter((value) => {
+      const option = this.findOption(list, value);
+      return !option || added.delete(option);
+    });
+    return [...kept, ...Array.from(added, (option) => option.value)];
+  }
+
+  private isEqual(optionValue: unknown, value: unknown): boolean {
+    const { compareWith } = this.props;
+    return compareWith && optionValue != null && value != null
+      ? compareWith(optionValue, value)
+      : Object.is(optionValue, value);
+  }
+}
+
+/** Keeps the original order, and collects neighbouring ungrouped options in a group without a label. */
+export function groupOptions(options: FormlySelectOption[]): OptionGroup[] {
+  const groups: OptionGroup[] = [];
+  let ungrouped: OptionGroup | undefined;
+  for (const option of options) {
+    if (option.group) {
+      groups.push({ label: option.label, options: option.group });
+      ungrouped = undefined;
+    } else if (ungrouped) {
+      ungrouped.options.push(option);
+    } else {
+      ungrouped = { options: [option] };
+      groups.push(ungrouped);
+    }
+  }
+  return groups;
+}

@@ -1,0 +1,99 @@
+/*
+ * The rest of the site uses Bootstrap and Material, so Tailwind may only style the examples and their popups.
+ * An app that uses spartan throughout follows spartan's own setup instead: https://www.spartan.ng/documentation/installation
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import '@spartan-ng/brain/hlm-tailwind-preset.css';
+
+@source './helm';
+@source './formly';
+@source './app.routes.ts';
+
+@custom-variant dark (&:is([data-bs-theme='dark'] *));
+
+/* Lines up with the example cards below. */
+.formly-spartan-note {
+  max-width: min(1056px, 100% - 64px);
+  margin: 32px auto 0;
+
+  @media (max-width: 767px) {
+    max-width: calc(100% - 24px);
+    margin-top: 20px;
+  }
+}
+
+.formly-spartan formly-form,
+.cdk-overlay-container {
+  /* spartan's default theme. */
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+
+  [data-bs-theme='dark'] & {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+  }
+
+  /* The parts of Tailwind's reset that helm relies on. */
+  @layer base {
+    *,
+    ::before,
+    ::after {
+      padding: 0;
+      margin: 0;
+      border: 0 solid var(--border);
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+      letter-spacing: inherit;
+      background-color: transparent;
+      border-radius: 0;
+    }
+
+    svg {
+      display: block;
+      vertical-align: middle;
+    }
+  }
+
+  /* Important, because the site's Bootstrap has utilities with the same names. */
+  @layer utilities {
+    @media important {
+      @tailwind utilities;
+    }
+  }
+}

@@ -1,0 +1,41 @@
+import { ConfigOption } from '@ngx-formly/core';
+import { FormlySpartanCheckbox } from './checkbox.type';
+import { FormlySpartanFormField } from './form-field.wrapper';
+import { FormlySpartanGroup } from './group.type';
+import { FormlySpartanInput } from './input.type';
+import { FormlySpartanMulticheckbox } from './multicheckbox.type';
+import { FormlySpartanRadio } from './radio.type';
+import { FormlySpartanSelect } from './select.type';
+import { FormlySpartanTextarea } from './textarea.type';
+import { FormlySpartanSwitch } from './switch.type';
+import { FormlySpartanSlider } from './slider.type';
+import { FormlySpartanNativeSelect } from './native-select.type';
+import { FormlySpartanAutocomplete } from './autocomplete.type';
+import { FormlySpartanDatePicker } from './date-picker.type';
+
+export function withFormlySpartan(): ConfigOption[] {
+  return [
+    {
+      wrappers: [{ name: 'form-field', component: FormlySpartanFormField }],
+      types: [
+        { name: 'formly-group', component: FormlySpartanGroup },
+        { name: 'input', component: FormlySpartanInput, wrappers: ['form-field'] },
+        { name: 'string', extends: 'input' },
+        { name: 'number', extends: 'input', defaultOptions: { props: { type: 'number' } } },
+        { name: 'integer', extends: 'input', defaultOptions: { props: { type: 'number' } } },
+        { name: 'textarea', component: FormlySpartanTextarea, wrappers: ['form-field'] },
+        { name: 'checkbox', component: FormlySpartanCheckbox, wrappers: ['form-field'] },
+        { name: 'boolean', extends: 'checkbox' },
+        { name: 'radio', component: FormlySpartanRadio, wrappers: ['form-field'] },
+        { name: 'select', component: FormlySpartanSelect, wrappers: ['form-field'] },
+        { name: 'enum', extends: 'select' },
+        { name: 'multicheckbox', component: FormlySpartanMulticheckbox, wrappers: ['form-field'] },
+        { name: 'switch', component: FormlySpartanSwitch, wrappers: ['form-field'] },
+        { name: 'slider', component: FormlySpartanSlider, wrappers: ['form-field'] },
+        { name: 'native-select', component: FormlySpartanNativeSelect, wrappers: ['form-field'] },
+        { name: 'autocomplete', component: FormlySpartanAutocomplete, wrappers: ['form-field'] },
+        { name: 'date-picker', component: FormlySpartanDatePicker, wrappers: ['form-field'] },
+      ],
+    },
+  ];
+}

@@ -169,7 +169,7 @@ ${filecontent}`;
       filecontent = filecontent.replace('providers: [', 'providers: [\n    provideIonicAngular(),');
     }
 
-    if (options.type && filecontent.indexOf(`@ngx-formly/${options.type}`) === -1) {
+    if (ngProvider[options.type] && filecontent.indexOf(`@ngx-formly/${options.type}`) === -1) {
       filecontent = filecontent.replace(
         `'@ngx-formly/core';`,
         `'@ngx-formly/core';\nimport { ${ngProvider[options.type]} } from '@ngx-formly/${options.type}';`,
