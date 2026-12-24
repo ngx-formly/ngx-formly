@@ -31,7 +31,7 @@ Leave out brain controls that no helm component in the project uses, and control
 
 One control can give more than one type: helm's checkbox makes both `checkbox` (yes or no) and `multicheckbox` (several options). The other way round, a separate helm version for picking several options (such as `hlm-select-multiple` or `hlm-date-picker-multi`) is the same type with `props.multiple`. A version whose model has another shape, such as a date range, is its own type. If the user doesn't say which version they want, create the simplest one, for example a single date opened by a button, and name the others in your report.
 
-Name a type after its helm folder (`native-select`, `date-picker`). When a folder has several types, the others are named after their component (`date-range-picker`). Formly's own names win where they exist: `radio`, not `radio-group`.
+Use the name Formly's other adapters have for the control: `radio` for a radio group, `toggle` for a switch, `datepicker` for a date picker, and `native-select`, `slider` and `autocomplete`. Name any other type after its helm folder. When a folder has several types, the others are named after their component (`date-range-picker`).
 
 ## Shape of a field type
 
@@ -114,6 +114,7 @@ A user's `fieldGroupClassName`, such as `grid grid-cols-2 gap-4`, then overrides
 
 ## Checkbox
 
+- Bind it through the adapter from [integration.md](integration.md#controls-with-another-value-shape).
 - Renders its own label next to the control, and defaults to `hideLabel: true` so that the wrapper doesn't repeat it. If a user sets `hideLabel: false`, only the wrapper shows the label. This label follows the same `allowHtml` and required marker rules.
 
 ## Multicheckbox
@@ -126,7 +127,7 @@ A user's `fieldGroupClassName`, such as `grid grid-cols-2 gap-4`, then overrides
 
 ## Radio
 
-- One `hlm-radio-group` bound to the form control, with an `hlm-radio` and label per option. Options can be disabled one by one.
+- One `hlm-radio-group`, bound through the adapter from [integration.md](integration.md#controls-with-another-value-shape), with an `hlm-radio` and label per option. Options can be disabled one by one.
 
 ## Select
 
@@ -185,6 +186,6 @@ Radio, select, multicheckbox and other types with options read `props.options` t
 | `number`, `integer` | Extend `input`, with `defaultOptions: { props: { type: 'number' } }` |
 | `boolean` | Extends `checkbox` |
 | `enum` | Extends `select` |
-| Another form control | The component, under the name the user gives it, otherwise the helm component's name without its prefix |
+| Another form control | The component, under the name the user gives it, otherwise the name from [Find the form controls](#find-the-form-controls) |
 
 A name that extends a type is registered only together with that type.

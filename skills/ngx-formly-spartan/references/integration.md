@@ -82,12 +82,13 @@ Some controls open a popup that takes the focus. It renders at the end of the pa
 - Moving focus into the popup doesn't count as leaving. Don't call `props.blur` or mark the control as touched yet. Find the popup through the `aria-controls` of a trigger with `aria-expanded="true"`. A closed trigger can name a popup that doesn't exist.
 - Moving focus from the popup to somewhere outside both does count. The host gets no event for that, so listen for `focusin` on the document while focus is in the popup.
 - When the popup closes and focus returns to the trigger, don't call `props.focus` again.
+- A click on a part of the popup that can't take focus, such as a group label, moves focus to nothing: `relatedTarget` is empty and `document.activeElement` is the body. While a trigger is expanded, that doesn't count as leaving. spartan focuses the trigger again when the popup closes.
 
 ## Touched
 
-The input, textarea, checkbox and radio group mark themselves touched on blur. The select doesn't: spartan marks it touched only when its list closes. When it's bound directly, call `markAsTouched()` when focus leaves the trigger while `aria-expanded` isn't `true`. The multicheckbox has no control bound to it, so call `markAsTouched()` when focus leaves the group.
+The input and textarea mark themselves touched on blur. For the checkbox and radio group, the [adapter](#controls-with-another-value-shape) calls the form's `onTouched` callback when focus leaves the field. The select doesn't: spartan marks it touched only when its list closes. When it's bound directly, call `markAsTouched()` when focus leaves the trigger while `aria-expanded` isn't `true`. The multicheckbox has no control bound to it, so call `markAsTouched()` when focus leaves the group.
 
-For any other control, the rule is: touched when focus leaves the whole field, not before and not only when a popup closes. The checkbox, switch and select may also be bound directly. spartan then marks them as soon as the user toggles them or closes the list, as in a hand-written spartan form. That alone is no reason for the adapter below.
+For any other control, the rule is: touched when focus leaves the whole field, not before and not only when a popup closes. The select may also be bound directly. spartan then marks it as soon as the list closes, as in a hand-written spartan form.
 
 ## `props.change` on composite controls
 
@@ -105,6 +106,7 @@ For any other control, the rule is: touched when focus leaves the whole field, n
 
 Bind `[formControl]` to helm only when the control reads and writes the model's own value. Otherwise put a small `ControlValueAccessor` directive, shared by these types, on an element around the control. It holds the form's value and disabled state as signals. The template converts the value for helm's inputs, and helm's output goes back through the directive. Use it when:
 
+- helm keeps showing the picked value after the app put the old one back in `valueChanges`. Stock helm's checkbox, switch and radio group do that when they are bound directly, so always use the adapter for them;
 - helm wants a list, a string or an object where the model has something else;
 - helm shows nothing usable for an empty value, so the template must supply something. Only the display gets it, never the model;
 - helm marks the control as touched too early, for example on every change or when a popup closes. The directive calls the form's `onTouched` callback when focus leaves instead. Don't use `markAsTouched()` for that: with `updateOn: 'blur'`, the callback is what saves the value;
@@ -114,7 +116,9 @@ When options are involved, giving helm the option objects as values, or their in
 
 Watch for these:
 
-- An app can replace the picked value in `valueChanges`. Render the picked value first, or helm sees no change and keeps showing it.
+- An app can replace the picked value in `valueChanges`. Render the picked value first, before you update the form control, or helm sees no change and keeps showing it.
+- In a radio group, an option with the value `null` can be picked while the field is still `undefined`. That is a change by the user.
+- The group's `role`, id, label and `formlyAttributes` stay on helm's radio group. Only the adapter and `[formControl]` go on the element around it.
 - Pass helm the same list or object until its content changes.
 - Some controls show one input and store another, for example a search text next to a value. Both need the initial value.
 

@@ -211,6 +211,14 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
       expect(c.shows(field)).toEqual(second.shown);
     });
 
+    it('shows the old value again when the app puts it back', async () => {
+      const { f, field, settle } = await render({ value: first.value });
+      f.formControl!.valueChanges.subscribe(() => f.formControl!.setValue(first.value, { emitEvent: false }));
+      await c.pick(field, second.shown, settle);
+      expect(f.formControl!.value).toEqual(first.value);
+      expect(c.shows(field)).toEqual(first.shown);
+    });
+
     it('calls props.change with the new value, after the model is updated', async () => {
       const calls: unknown[][] = [];
       const change = (f: FormlyFieldConfig, value: unknown) =>
