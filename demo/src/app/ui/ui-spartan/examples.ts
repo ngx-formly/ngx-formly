@@ -42,6 +42,8 @@ export const examples = [
   AutocompleteExampleConfig,
 ].map((example) => ({
   ...example,
+  // The examples need the project's own helm components, which StackBlitz doesn't have.
+  stackblitz: false,
   files: [
     ...example.files.filter(({ file }) => file !== 'app.config.ts'),
     typeFiles[example.title],

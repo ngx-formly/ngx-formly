@@ -70,4 +70,10 @@ describe('getExampleFiles', () => {
     expect(exported['tsconfig.json']).toBeDefined();
     expect(exported['src/app/app.config.ts']).toContain('provideOptimus({ theme: { preset: Aura } })');
   });
+
+  it('adds no adapter import for a UI library without a package', () => {
+    const { files } = getExampleFiles('spartan', example);
+    expect(files['src/app/app.config.ts']).toContain("from '@ngx-formly/core'");
+    expect(files['src/app/app.config.ts']).not.toContain('@ngx-formly/spartan');
+  });
 });

@@ -169,12 +169,14 @@ ${filecontent}`;
       filecontent = filecontent.replace('providers: [', 'providers: [\n    provideIonicAngular(),');
     }
 
-    if (ngProvider[options.type] && filecontent.indexOf(`@ngx-formly/${options.type}`) === -1) {
+    const provider = ngProvider[options.type];
+    // Spartan has no adapter package to import.
+    if (provider && filecontent.indexOf(`@ngx-formly/${options.type}`) === -1) {
       filecontent = filecontent.replace(
         `'@ngx-formly/core';`,
-        `'@ngx-formly/core';\nimport { ${ngProvider[options.type]} } from '@ngx-formly/${options.type}';`,
+        `'@ngx-formly/core';\nimport { ${provider} } from '@ngx-formly/${options.type}';`,
       );
-      filecontent = filecontent.replace(`// UI_CONFIG`, `...${ngProvider[options.type]}(),`);
+      filecontent = filecontent.replace(`// UI_CONFIG`, `...${provider}(),`);
     }
 
     if (options.useAnimation) {

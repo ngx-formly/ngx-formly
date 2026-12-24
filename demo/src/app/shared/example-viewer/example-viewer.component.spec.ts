@@ -25,4 +25,17 @@ describe('Example model preview', () => {
     detectChanges();
     expect(preview()).toContain('Grace');
   });
+
+  it.each([
+    [undefined, 1],
+    [false, 0],
+  ])('with stackblitz set to %s, shows %i StackBlitz buttons', (stackblitz, count) => {
+    const { queryAll } = createComponent({
+      template: '<formly-example-viewer [exampleData]="exampleData" />',
+      inputs: { exampleData: { title: '', component: PlainModelExampleComponent, files: [], stackblitz } },
+      imports: [ExampleViewerComponent],
+      providers: appConfig.providers,
+    });
+    expect(queryAll('formly-stackblitz-button')).toHaveLength(count);
+  });
 });
