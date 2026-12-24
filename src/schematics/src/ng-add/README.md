@@ -1,9 +1,5 @@
-# Formly Shell
+# Add Formly
 
-Adds Formly and its dependencies and pre-configures the application.
+Run `ng add @ngx-formly/schematics@next --ui-theme=bootstrap` to install the Formly v12 prerelease with Bootstrap. Omit `--ui-theme` to install core without a UI adapter.
 
-- Adds Formly and @angular/forms (if not already installed) to `package.json`
-- Ensure `FormlyModule` is installed and included in root module
-- Adds UI Module theme if passed in options
-
-Command: `ng generate init --collection=@ngx-formly/schematics`
+The schematic registers `provideFormlyCore` in standalone apps or imports the Formly and Reactive Forms modules in NgModule apps. See the [package README](../../README.md) for options and UI setup.

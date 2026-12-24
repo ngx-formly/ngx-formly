@@ -11,8 +11,10 @@ Follow these steps to get started with Ngx Formly. Also check out our [demos](ht
 
   - Installing with `ng add` (recommended):
     ```bash
-    ng add @ngx-formly/schematics --ui-theme=bootstrap
+    ng add @ngx-formly/schematics@next --ui-theme=bootstrap
     ```
+
+    In a standalone app, the schematic registers the providers shown below. In an NgModule app, it adds the corresponding module imports. For standalone apps on `12.0.0-next.0`, use the manual instructions below.
 
     - `ui-theme`: is an optional flag which allows choosing the UI theme to install along with the core package; choose one of the following themes:
       - `bootstrap`
@@ -26,11 +28,12 @@ Follow these steps to get started with Ngx Formly. Also check out our [demos](ht
 
   - Installing with `npm`:
     ```bash
-    npm install @angular/forms @ngx-formly/core @ngx-formly/bootstrap --save
+    npm install --save-exact @ngx-formly/core@next @ngx-formly/bootstrap@next
     ```
+    - Use the version of `@angular/forms` that matches your Angular app. Keep core and the adapter on the [same Formly v12 prerelease](https://github.com/ngx-formly/ngx-formly/blob/release/v12/UPGRADE-12.0.md#try-the-v12-prerelease).
     - Replace `bootstrap` with your UI theme from the list above. For Optimus UI, follow the [installation and provider setup](https://github.com/ngx-formly/ngx-formly/blob/main/src/ui/optimus-ui/README.md#installation).
 
-  Once installed, import the config in the `app.config.ts`:
+  If you installed the packages with npm, add the following provider to the existing `providers` array in `app.config.ts`. Skip this step if `ng add` already registered Formly.
 
 ```ts
 import { ApplicationConfig } from '@angular/core';
