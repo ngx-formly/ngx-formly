@@ -214,11 +214,18 @@ describe('ng-add-schematic', () => {
       expect(runner.tasks).toHaveLength(0);
     });
 
-    it('preserves custom expression functions when a local constant provides Formly', async () => {
+    const providerCall = "provideFormlyCore([withFormlyFieldExpression({ functions: { label: () => 'City' } })])";
+    it.each([
+      ['a local constant', providerCall, 'formly'],
+      ['a spread array', `[${providerCall}]`, '...formly'],
+      ['a nested array', `[${providerCall}]`, 'formly'],
+      ['a satisfies expression', `${providerCall} satisfies Provider`, 'formly'],
+    ])('preserves custom expression functions registered through %s', async (_, initializer, reference) => {
       const config = `
+        import type { Provider } from '@angular/core';
         import { provideFormlyCore, withFormlyFieldExpression } from '@ngx-formly/core';
-        const formly = provideFormlyCore([withFormlyFieldExpression({ functions: { label: () => 'City' } })]);
-        export const appConfig = { providers: [formly] };
+        const formly = ${initializer};
+        export const appConfig = { providers: [${reference}] };
       `;
       appTree.overwrite(configPath, config);
       const tree = await runner.runSchematic('ng-add', { project }, appTree);

@@ -74,18 +74,7 @@ function hasFormlyProvider(host: Tree, mainPath: string, uiTheme?: string): bool
   }
 
   const source = (config?.node ?? bootstrap).getSourceFile();
-  const calls = providers ? findNodes(providers, ts.isCallExpression).map((call) => call.expression.getText()) : [];
-  const references = new Set(providers?.elements.filter(ts.isIdentifier).map((element) => element.text));
-  for (const statement of source.statements) {
-    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) {
-      continue;
-    }
-    for (const { name, initializer } of statement.declarationList.declarations) {
-      if (ts.isIdentifier(name) && references.has(name.text) && initializer && ts.isCallExpression(initializer)) {
-        calls.push(initializer.expression.getText());
-      }
-    }
-  }
+  const calls = providers ? getProviderCalls(providers) : [];
 
   let unsupportedImport = false;
   for (const node of source.statements.filter(ts.isImportDeclaration)) {
@@ -123,6 +112,47 @@ function hasFormlyProvider(host: Tree, mainPath: string, uiTheme?: string): bool
     );
   }
   return false;
+}
+
+function getProviderCalls(providers: ts.ArrayLiteralExpression): string[] {
+  const constants = new Map<string, ts.Expression>();
+  for (const statement of providers.getSourceFile().statements) {
+    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) {
+      continue;
+    }
+    for (const { name, initializer } of statement.declarationList.declarations) {
+      if (ts.isIdentifier(name) && initializer) {
+        constants.set(name.text, initializer);
+      }
+    }
+  }
+
+  const calls: string[] = [];
+  function visit(expression: ts.Expression) {
+    if (ts.isArrayLiteralExpression(expression)) {
+      expression.elements.forEach(visit);
+    } else if (
+      ts.isSpreadElement(expression) ||
+      ts.isSatisfiesExpression(expression) ||
+      ts.isParenthesizedExpression(expression) ||
+      ts.isAsExpression(expression)
+    ) {
+      visit(expression.expression);
+    } else if (ts.isIdentifier(expression)) {
+      const initializer = constants.get(expression.text);
+      if (initializer) {
+        constants.delete(expression.text);
+        visit(initializer);
+      }
+    } else {
+      for (const call of findNodes(expression, ts.isCallExpression)) {
+        calls.push(call.expression.getText());
+      }
+    }
+  }
+
+  visit(providers);
+  return calls;
 }
 
 interface UIModuleName {
