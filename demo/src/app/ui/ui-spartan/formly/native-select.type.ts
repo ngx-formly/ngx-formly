@@ -48,7 +48,7 @@ export interface FormlySpartanNativeSelectProps extends FormlySpartanOptionProps
       <!-- A native select holds strings, so its values are the indexes of the options. -->
       @let selected = indexOf(list, control.value());
       <hlm-native-select
-        class="w-full"
+        class="block w-full"
         [selectId]="id"
         [size]="props.size ?? 'default'"
         [value]="selected"

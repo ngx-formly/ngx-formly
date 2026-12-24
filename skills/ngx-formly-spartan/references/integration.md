@@ -85,7 +85,7 @@ Some controls open a popup that takes the focus. It renders at the end of the pa
 
 ## Touched
 
-The input, textarea, checkbox and radio group mark themselves touched on blur. The select doesn't: spartan marks it touched only when its list closes. Call `markAsTouched()` when focus leaves the trigger while `aria-expanded` isn't `true`. The multicheckbox has no control bound to it, so call `markAsTouched()` when focus leaves the group.
+The input, textarea, checkbox and radio group mark themselves touched on blur. The select doesn't: spartan marks it touched only when its list closes. When it's bound directly, call `markAsTouched()` when focus leaves the trigger while `aria-expanded` isn't `true`. The multicheckbox has no control bound to it, so call `markAsTouched()` when focus leaves the group.
 
 For any other control, the rule is: touched when focus leaves the whole field, not before and not only when a popup closes. The checkbox, switch and select may also be bound directly. spartan then marks them as soon as the user toggles them or closes the list, as in a hand-written spartan form. That alone is no reason for the adapter below.
 
@@ -110,7 +110,7 @@ Bind `[formControl]` to helm only when the control reads and writes the model's 
 - helm marks the control as touched too early, for example on every change or when a popup closes. The directive calls the form's `onTouched` callback when focus leaves instead. Don't use `markAsTouched()` for that: with `updateOn: 'blur'`, the callback is what saves the value;
 - helm's output also emits when the form writes a value. The directive compares with the value it holds, so only the user's changes are left.
 
-When options are involved, giving helm the option objects as values, or their indexes where only strings work, avoids most of the conversion. Options with an empty value then work without the key handling described under [Select options with an empty value](#select-options-with-an-empty-value). The select can be built this way too, and is often simpler. Pick one way and don't mix them. If a list in the model has values without an option, keep them when the user picks another one.
+When options are involved, giving helm the option objects as values, or their indexes where only strings work, avoids most of the conversion. Options with an empty value then work without the key handling described under [Select options with an empty value](#select-options-with-an-empty-value). Build the select this way too, with the option objects as helm's values. The key handling and placeholder rules further down are only for a select that is bound directly. Keep the adapter in the type's own file when only one type uses it. If a list in the model has values without an option, keep them when the user picks another one.
 
 Watch for these:
 
@@ -131,7 +131,7 @@ Repeat this after each render, for example with `afterEveryRender`, because opti
 
 spartan treats `null`, `undefined` and `''` as "nothing selected". Users still expect a "None" option to work:
 
-This applies when helm gets the option values themselves:
+This applies only when the select is bound directly, so that helm gets the option values themselves:
 
 - **Label:** spartan shows the placeholder for these values. Pass the matching option's label as the placeholder when there is one. Compare with spartan's own `value()`, because `formControl.value` is out of date with `updateOn: 'submit'`.
 - **Keyboard:** with Enter or Space, spartan closes the list without selecting a `null` or `undefined` option. Handle the key before spartan does: listen in the capture phase (`Renderer2.listen` with `{ capture: true }`), take `keyManager.activeItem`, and call `select(item.value())` on the select. `viewChild(BrnSelectBaseToken)` gives you either version. The item's own `select()` is protected. Stop the event as well, or Enter opens the list again. That also stops `formlyAttributes`, so call `props.keydown` yourself.

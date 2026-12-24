@@ -29,9 +29,9 @@ A form control is a helm component or directive that a form can bind to. Search 
 
 Leave out brain controls that no helm component in the project uses, and controls that only restyle one you already have, such as the input inside `input-group`.
 
-One control can give more than one type: helm's checkbox makes both `checkbox` (yes or no) and `multicheckbox` (several options). The other way round, a separate helm version for picking several options (`hlm-select-multiple`) is the same type with `props.multiple`. A version whose model has another shape, such as a date range, is its own type. If the user doesn't say which version they want, create the simplest one, for example a single date opened by a button, and name the others in your report.
+One control can give more than one type: helm's checkbox makes both `checkbox` (yes or no) and `multicheckbox` (several options). The other way round, a separate helm version for picking several options (such as `hlm-select-multiple` or `hlm-date-picker-multi`) is the same type with `props.multiple`. A version whose model has another shape, such as a date range, is its own type. If the user doesn't say which version they want, create the simplest one, for example a single date opened by a button, and name the others in your report.
 
-Name a type after its helm folder (`native-select`, `date-picker`), or after the component when the folder has several types (`date-range-picker`). Formly's own names win where they exist: `radio`, not `radio-group`.
+Name a type after its helm folder (`native-select`, `date-picker`). When a folder has several types, the others are named after their component (`date-range-picker`). Formly's own names win where they exist: `radio`, not `radio-group`.
 
 ## Shape of a field type
 
@@ -48,6 +48,8 @@ A field type is a standalone `OnPush` component that extends Formly's `FieldType
 export class FormlySpartanInput extends FormlySpartanFieldType<FieldTypeConfig<FormlySpartanFieldProps>> {}
 ```
 
+`hlmInput` is the stock selector. Use the one in the project's helm.
+
 `FormlySpartanFieldType` and `provideFormlySpartanErrorState` are the shared error state from [integration.md](integration.md). A helm control that is a `ControlValueAccessor` binds `[formControl]` the same way, if its value has the shape the model should have. This works unchanged with Formly's Signal Forms mode.
 
 ## Learn from Formly's own adapters
@@ -63,6 +65,7 @@ A Formly form should look like one written by hand with the same helm. helm styl
 - **Group titles** (the wrapper's label on a radio or multicheckbox) keep the normal text colour when there is an error, because spartan uses a `legend` there. Default these two types, and any other type that is a group of options, to `labelClass: 'gap-1 text-foreground'`.
 - **Option rows** are a plain `<div class="flex items-center gap-3">`. The checkbox's row is the same. A nested `hlmField` would look right but break the error link. Stack the multicheckbox's rows with `grid gap-3`, like helm's radio group.
 - **The select trigger** gets `class="w-full"`, because its default is as narrow as its text. The same goes for any other control that is a box with one value in it.
+- **An element around a control**, such as the adapter's, takes it out of helm's flex layout. A helm host without its own `display` then becomes inline, and what it positions inside, such as the arrow of `hlm-native-select`, moves. Give such a host `block`, for example `class="block w-full"`.
 
 If the project already has hand-written forms, use the classes they use instead.
 
@@ -119,6 +122,7 @@ A user's `fieldGroupClassName`, such as `grid grid-cols-2 gap-4`, then overrides
 - `props.type: 'array'` stores a list of the selected values. Otherwise the model is an object with a boolean per value.
 - Every option is disabled when the form control or the option is.
 - There is no single `ControlValueAccessor`, so `updateOn` has no effect, as in Formly's other adapters. A change marks the control dirty and touched, and calls `props.change` itself. Leaving the group also marks it touched.
+- An app can replace the picked value in `valueChanges`, for example to allow two options at most. Render the picked value before you update the form control, or the box stays ticked.
 
 ## Radio
 

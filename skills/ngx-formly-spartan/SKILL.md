@@ -35,12 +35,14 @@ If Formly isn't installed, install `@ngx-formly/core` with the project's package
 
 Run spartan's read-only project summary with the workspace's runner:
 
-- Angular CLI: `ng g @spartan-ng/cli:info --json`
+- Angular CLI: `npx ng g @spartan-ng/cli:info --json`
 - Nx: `npx nx g @spartan-ng/cli:info --json`
+
+If the command fails because `@spartan-ng/cli` isn't installed, don't install it just for this. Without a `helmImportAlias` in the config file, treat spartan as not set up. With one, read the alias from the tsconfig and the brain version from the project's `package.json` and lockfile instead.
 
 Use `config.importAlias`, `config.componentsPath` and `installedComponents` from the output. If the config file sets `helmImportAlias`, that value takes precedence. `installedComponents` isn't exact: it can list components that have no folder (for example `popover`) and miss ones that do (for example `native-select`). The folders under `componentsPath` decide.
 
-spartan is set up when `versions.spartanBrain` isn't null and either `config.found` is true or the config file sets `helmImportAlias`. With only the alias, find the helm source through the `paths` in the project's tsconfig. Otherwise, **stop**. When `config.found` is false, the reported `componentsPath` and `importAlias` are only defaults, so don't use them. Ask the user either to set up spartan (spartan's own agent skill, or `ng g @spartan-ng/cli:init`, then `ui` for the components in step 4), or to point you at an existing helm library through `helmImportAlias`. Do not guess an alias or create helm components yourself.
+spartan is set up when `versions.spartanBrain` isn't null and either `config.found` is true or the config file sets `helmImportAlias`. With only the alias, find the helm source through the `paths` in the project's tsconfig. Otherwise, **stop**. When `config.found` is false, the reported `componentsPath` and `importAlias` are only defaults, so don't use them. Say what you found, that nothing changed, and ask the user either to set up spartan (with spartan's own agent skill, or by installing `@spartan-ng/cli` and running its `init`, then `ui` for the components in step 4), or to point you at an existing helm library through `helmImportAlias`, which also needs `@spartan-ng/brain` installed. Do not guess an alias or create helm components yourself.
 
 ## 4. Let the user pick the types
 
@@ -61,7 +63,7 @@ The wrapper and the group are always created, because every type needs them. The
 | `radio` | `radio-group`, `label` |
 | `select` | `select` |
 
-If a component that a picked type needs is missing, list the `ui` commands (`ng g @spartan-ng/cli:ui <name>` or `npx nx g @spartan-ng/cli:ui <name>`). Run them only if the user agrees, because they write files and may install packages. If you can't ask, create the other picked types and report this one with its command. helm components always come from spartan's CLI: never write or copy one yourself. What you write is only the Formly layer that imports them.
+If a component that a picked type needs is missing, list the `ui` commands (`npx ng g @spartan-ng/cli:ui <name>` or `npx nx g @spartan-ng/cli:ui <name>`). Run them only if the user agrees, because they write files and may install packages. If you can't ask, create the other picked types and report this one with its command. helm components always come from spartan's CLI: never write or copy one yourself. What you write is only the Formly layer that imports them.
 
 Then read each installed helm component's source under `componentsPath`. Note its selectors, inputs and outputs, and compare them with the helm contract in [integration.md](references/integration.md). Users may have edited their helm, so build on what is there, not on the stock names. Check selectors, not just class names: a wrong selector still compiles but renders an unstyled element. If something the rules need is missing, find another way to keep the rule. If there isn't one, tell the user which behaviour is affected; don't drop it silently.
 
@@ -99,7 +101,7 @@ Don't add a demo form or route unless the user asks for one. Offer one in your r
    Never weaken or delete an assertion to make it pass. A failure means the component is wrong. In the controls spec you write the entries, so check them too: `shows` must read what the user sees, and `pick` must do what a user does. If helm itself makes a check impossible, leave it failing and report it.
 
    To run one `describe` block, filter by test name and check that tests really ran: a filter that matches nothing skips them all without failing. With `ng test` and Vitest, `--watch=false --filter='Forms.{1,5}input.{1,3}'` runs the behaviour spec's `input` block.
-3. Run the spec with the workspace's test command, then build the app, and lint it if it has a lint target, the way its CI does. Fix lint errors in the files you created. On Nx, add `--output-style=static` to see test counts and warnings. Using helm from the app there can break `@nx/enforce-module-boundaries` if the helm libraries have no tags. Tagging them is the workspace's policy, so report it and propose tags rather than changing them yourself.
+3. Run the spec with the workspace's test command, then build the app, and lint it if it has a lint target, the way its CI does. Fix lint errors in the files you created. On Nx, add `--output-style=static` to see test counts and warnings. Using helm from the app there can break `@nx/enforce-module-boundaries` if the helm libraries have no tags. Tagging them is the workspace's policy, so report it and propose tags for all the helm libraries, because they import each other. Don't change them yourself.
 4. If you can open a browser, check the look: put a temporary form that uses every type next to the same form written by hand with helm, compare them empty and with errors, then delete it. If you can't, say that the look is unchecked.
 5. Report the files you created or changed, the form controls in helm that don't have a type yet, how Formly is registered, which checks ran, and any failures or rules you couldn't keep. App-level registration puts Formly and the field types in the initial bundle. If the build reports a budget warning, say so, and mention lazy registration with `provideFormlyConfig` in a feature route as an option.
 

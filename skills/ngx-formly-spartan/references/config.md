@@ -15,7 +15,7 @@ The file holds only `generatedWith`, `types` and the values that differ from the
 | `classPrefix` | `FormlySpartan` | Class name prefix, e.g. `FormlySpartanInput`. |
 | `types` | None: the user picks | The types the project has, as a list of their registered names, for example `["input", "select"]`. Always written. Leave out the wrapper, the group and the aliases, such as `number`. |
 | `registerIn` | The file that calls `provideFormlyCore`, else the app's `app.config.ts` | Where `withFormlySpartan()` gets registered. |
-| `rules` | `[]` | Free-text project conventions the generated code must follow, e.g. `"Use NgModules, not standalone components"` or `"Files use the .component.ts suffix"`. Rules can change style and structure, never the [integration rules](integration.md). |
+| `rules` | `[]` | Free-text project conventions the generated code must follow, e.g. `"Use NgModules, not standalone components"` or `"Files use the .component.ts suffix"`. Rules can change style and structure, never the [integration rules](integration.md). They don't apply to the two specs. |
 
 See [the example](../assets/formly-spartan.example.json) for every key in use.
 

@@ -312,7 +312,7 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
       }
     });
 
-    it.skipIf(c.noValueAccessor)('keeps the picked value until submit with updateOn submit', async () => {
+    (c.noValueAccessor ? it.skip : it)('keeps the picked value until submit with updateOn submit', async () => {
       const { host, el, field, settle } = await render(
         { value: first.value },
         {},
@@ -325,7 +325,7 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
       expect(host.model['value']).toEqual(second.value);
     });
 
-    it.skipIf(c.noValueAccessor)('saves the picked value when focus leaves with updateOn blur', async () => {
+    (c.noValueAccessor ? it.skip : it)('saves the picked value when focus leaves with updateOn blur', async () => {
       const { host, el, field, settle, outside } = await render(
         { value: first.value },
         {},
