@@ -83,6 +83,7 @@ The field's `key` identifies the model property, `type` selects a registered com
 These ship with `@ngx-formly/core` and do not need separate npm installs:
 
 - `@ngx-formly/core/json-schema` converts JSON Schema to field configurations with `FormlyJsonschema`.
+- `@ngx-formly/core/expressions` (v12) provides `compileExpression()` to evaluate [CSP-safe expressions](https://formly.dev/guide/expression-properties) without loading Angular or building a form.
 - `@ngx-formly/core/select` provides shared select-option types and the `FormlySelectOptionsPipe`.
 - `@ngx-formly/core/preset` registers reusable field presets.
 - `@ngx-formly/core/testing` provides helpers for testing custom Formly fields.

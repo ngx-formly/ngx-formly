@@ -24,7 +24,10 @@ export const appRoutes: Routes = [
               or enter only spaces to disable the answer.</p>
               <p>The app registers <code>formatColor</code> with the CSP-safe parser using
               <code>withFormlyFieldExpression()</code>. A template literal in <code>user-form.json</code>
-              calls it to display the color name. The component uses <code>mapFields</code> to load the options.</p>
+              calls it to display the color name.</p>
+              <p>In <code>mapFields</code>, <code>compileExpression()</code> reads the follow-up question's
+              <code>hide</code> rule once. Each radio label previews the result for that choice.
+              Formly applies the same rule when you select a color.</p>
             `,
           component: AppComponent,
           files: [

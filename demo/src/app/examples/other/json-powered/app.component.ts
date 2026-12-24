@@ -2,6 +2,7 @@ import { AsyncPipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
 import { UntypedFormGroup, ReactiveFormsModule } from '@angular/forms';
 import { FormlyForm, FormlyFormOptions, FormlyFieldConfig, FormlyValueChangeEvent } from '@ngx-formly/core';
+import { compileExpression } from '@ngx-formly/core/expressions';
 import { UserService } from './user.service';
 
 import { startWith, takeUntil } from 'rxjs/operators';
@@ -49,11 +50,16 @@ export class AppComponent implements OnDestroy {
    * Adjust the JSON fields loaded from the server.
    */
   mapFields(fields: FormlyFieldConfig[]) {
+    const hide = fields.find((field) => field.key === 'reason')?.expressions?.hide;
     return fields.map((f) => {
-      // Bind an observable to `color` field.
       if (f.key === 'color') {
         f.type = 'radio';
         f.props.options = this.userService.getColors();
+        if (typeof hide === 'string') {
+          const hideReason = compileExpression(hide);
+          f.props.labelProp = ({ label, value }: { label: string; value: string | null }) =>
+            hideReason({ model: { color: value } }) ? label : `${label} (follow-up question)`;
+        }
       }
 
       return f;

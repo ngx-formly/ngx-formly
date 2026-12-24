@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Expression evaluation preserves JavaScript coercion of user-defined values. */
 // CSP-compliant expression parser for Formly expressions
 import { isObservable, noop } from 'rxjs';
-import { isPromise } from '../../utils';
 
 type ExpressionContext = Record<string, any>;
 type Expression = (context: ExpressionContext) => any;
@@ -72,7 +71,7 @@ export function registerFunctions(
         const message = cause instanceof Error ? cause.message : String(cause);
         throw new Error(`${name}(): ${message}`, { cause });
       }
-      if (isPromise(result) || isObservable(result)) {
+      if (typeof (result as Promise<unknown>)?.then === 'function' || isObservable(result)) {
         // Zone.js can replace Promise. Handle native rejections without running arbitrary thenables.
         if (Object.prototype.toString.call(result) === '[object Promise]') {
           void Promise.resolve(result).catch(noop);
@@ -344,6 +343,7 @@ class ExpressionParser {
   constructor(
     private readonly tokens: Token[],
     private readonly functions?: ReadonlyMap<string, ExpressionFunction>,
+    private readonly allowedRoots?: readonly string[],
   ) {}
 
   parse(): Expression {
@@ -600,6 +600,9 @@ class ExpressionParser {
     if (qualified || this.current().type === TokenType.PAREN_OPEN) {
       throw new Error(`Unsupported function: ${name}`);
     }
+    if (this.allowedRoots && !this.allowedRoots.includes(name)) {
+      throw new Error(`Unsupported identifier: ${name}`);
+    }
     return (context) => context[name];
   }
 
@@ -695,30 +698,10 @@ class ExpressionParser {
   }
 }
 
-/**
- * Uses CSP-safe implementation
- */
 export function parseExpression(
   expression: string,
-  argNames: string[],
   functions?: ReadonlyMap<string, ExpressionFunction>,
-): any {
-  try {
-    const tokenizer = new Tokenizer(expression);
-    const tokens = tokenizer.tokenize();
-    const parser = new ExpressionParser(tokens, functions);
-    const evaluator = parser.parse();
-
-    // Return a function that maps the args to the context
-    return (...args: any[]) => {
-      const context: ExpressionContext = Object.create(null);
-      argNames.forEach((name, i) => {
-        context[name] = args[i];
-      });
-      return evaluator(context);
-    };
-  } catch (error) {
-    console.error('Expression parse error:', error);
-    return undefined;
-  }
+  allowedRoots?: readonly string[],
+): Expression {
+  return new ExpressionParser(new Tokenizer(expression).tokenize(), functions, allowedRoots).parse();
 }

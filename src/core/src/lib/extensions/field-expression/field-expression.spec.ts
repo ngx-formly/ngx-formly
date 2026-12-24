@@ -8,6 +8,7 @@ import {
   provideFormlyCore,
   withFormlyFieldExpression,
 } from '@ngx-formly/core';
+import { compileExpression } from '@ngx-formly/core/expressions';
 import { createFieldComponent } from '@ngx-formly/core/testing';
 import { of } from 'rxjs';
 import { onTestFinished } from 'vitest';
@@ -20,6 +21,24 @@ function createExpressionBuilder(config: ConfigOption) {
 
 describe('registered field expression functions', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it('returns the same label for a standalone rule and a CSP field as the model changes', () => {
+    const rule = '`${formState.currency} ${total(Number(model.price), model.quantity ?? 1)}`';
+    const functions = { total: (price: number, quantity: number) => price * quantity };
+    const label = compileExpression(rule, { functions });
+    const model = { price: '5', quantity: 2 };
+    const formState = { currency: 'CHF' };
+    const field: FormlyFieldConfig = { key: 'amount', expressions: { 'props.label': rule } };
+    const builder = createExpressionBuilder(withFormlyFieldExpression({ functions }));
+    builder.build({ model, options: { formState }, fieldGroup: [field] });
+
+    expect(label({ model, formState })).toBe('CHF 10');
+    expect(field.props.label).toBe(label({ model, formState }));
+    model.quantity = 0;
+    field.options.checkExpressions(field);
+    expect(label({ model, formState })).toBe('CHF 0');
+    expect(field.props.label).toBe(label({ model, formState }));
+  });
 
   it('resets the active form with its own functions when two forms share options', () => {
     const first = createExpressionBuilder(withFormlyFieldExpression({ functions: { label: () => 'City' } }));

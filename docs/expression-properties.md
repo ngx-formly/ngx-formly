@@ -300,6 +300,34 @@ In the [JSON-powered example](https://formly.dev/examples/other/json-powered), c
 
 Hiding a field cannot enforce authorization. Check permissions on the server.
 
+### Evaluate a rule without building a form
+
+In Formly v12, `compileExpression()` parses a string once and returns a function you can call with different models.
+It uses the same CSP-safe syntax as `withFormlyFieldExpression()` and runs in Node.js without loading Angular.
+For example, a checkout can decide whether to include an address step before it creates any fields.
+
+```typescript
+import { compileExpression } from '@ngx-formly/core/expressions';
+
+const rule = 'isPickup(model.delivery) || !formState.requiresShipping';
+const functions = { isPickup: (delivery: unknown) => delivery === 'pickup' };
+const skipAddress = compileExpression(rule, { functions });
+const formState = { requiresShipping: true };
+
+skipAddress({ model: { delivery: 'pickup' }, formState }); // true
+skipAddress({ model: { delivery: 'shipping' }, formState }); // false
+```
+
+Pass the same `model` a field would see, which can be a nested object. Optional `formState` defaults to `{}`.
+Functions belong to the compiled rule. To share them with a form, pass the same `functions` to `withFormlyFieldExpression({ functions })`.
+
+An editor can catch errors from `compileExpression()` before running the rule. Invalid syntax, unknown functions and
+references to `field` throw during compilation. A missing model property can still yield `undefined` at evaluation time.
+
+The function returns the expression's value. Formly handles inherited visibility, field lifecycle and validation.
+The [JSON-powered example](https://formly.dev/examples/other/json-powered) evaluates the same `hide` rule for each
+color to show which choices lead to a follow-up question.
+
 ### Supported syntax
 
 Field expressions can read `model`, `formState`, and `field`. You can combine the following operations with comparisons, arithmetic, logical operators, parentheses, and ternaries.

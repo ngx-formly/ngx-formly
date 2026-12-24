@@ -27,6 +27,12 @@ describe('JSON powered example', () => {
     expect(fixture.nativeElement.querySelector('input').value).toBe('Ada');
     expect(fixture.nativeElement.querySelector('p').textContent).toContain('First name: Ada');
     expect(reason()).toBeNull();
+    const radios = fixture.nativeElement.querySelectorAll('input[type="radio"]');
+    expect(Array.from(radios, (radio: HTMLInputElement) => radio.labels[0].textContent.trim())).toEqual([
+      'No Preference',
+      'Green (follow-up question)',
+      'Blue (follow-up question)',
+    ]);
 
     fixture.nativeElement.querySelector('input[value="blue"]').click();
     await fixture.whenStable();

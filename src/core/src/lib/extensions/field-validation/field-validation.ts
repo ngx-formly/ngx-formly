@@ -3,9 +3,11 @@ import { FormlyExtension, ValidatorOption, FormlyFieldConfigCache } from '../../
 import { AbstractControl, Validators, ValidatorFn } from '@angular/forms';
 import { FORMLY_VALIDATORS, defineHiddenProp, isPromise, observe, clone, isObject, hasKey } from '../../utils';
 import { updateValidity } from '../field-form/utils';
-import { parseExpression } from '../field-expression/utils';
+import { ɵcreateFormlyExpressionParser } from '@ngx-formly/core/expressions';
 import { isObservable } from 'rxjs';
 import { map } from 'rxjs/operators';
+
+const parseExpression = ɵcreateFormlyExpressionParser();
 
 export class FieldValidationExtension implements FormlyExtension {
   constructor(private config: FormlyConfig) {}

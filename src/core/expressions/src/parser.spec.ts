@@ -1,4 +1,6 @@
-import { parseExpression as evalStringExpression } from './utils';
+import { createFormlyExpressionParser } from './compile-expression';
+
+const evalStringExpression = createFormlyExpressionParser();
 
 describe('evalStringExpression', () => {
   describe('property access', () => {

@@ -8,6 +8,10 @@
         "label": "Core"
       },
       {
+        "path": "/api/core/expressions",
+        "label": "Expressions"
+      },
+      {
         "path": "/api/core/json-schema",
         "label": "JSON Schema"
       },
