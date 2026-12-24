@@ -62,6 +62,24 @@ To test this, two fresh agents got the same request for nine controls: switch, s
 - This was one run per version, on stock helm only. Afterwards the second agent's remarks led to small additions about popups, touched state, limits and naming spec entries. **No agent has run those yet.**
 - For a new control, the agent writes both the component and its entry in the shared spec, so it can get both wrong in the same way.
 
+### Changes after the maintainer's feedback
+
+- **No standard set.** Every run above created six types by default. The skill now creates only the types the user picks, and the config lists them in `types`. **No agent has run this version yet.**
+- **The specs work for any selection.** The shared checks now cover every type, and the group checks no longer need an `input`. We ran them on components from earlier runs: all six types (332 passed, 2 skipped because `updateOn` doesn't apply to a multicheckbox), only `select` (78 passed), and the nine other controls (856 passed, including the behaviour spec and both sets of entries).
+- **helm still comes from spartan's CLI.** The skill never writes or copies helm or brain code. It writes only the Formly components that import it.
+
+### Can Formly's own schematic do this?
+
+Not today. We ran `ng add @ngx-formly/schematics@next` (12.0.0-next.0) on new Angular 22 apps, and the schematic from this branch on the standalone one:
+
+| App | Result |
+| --- | --- |
+| Standalone, the default for new apps | Fails with "Could not find an NgModule". It adds only the schematics package and registers nothing. Same with this branch. |
+| NgModule, `--ui-theme=bootstrap` | Works. Formly is installed and registered, and the app builds. |
+| `--ui-theme=spartan` | Rejected, because spartan isn't in the list of themes. |
+
+A theme in that list is an npm package to install, which doesn't exist for spartan. The schematic could still install and register Formly for standalone apps, and leave the field types to the skill.
+
 ### Earlier run of this approach
 
 The skill's wording before the look rules was run on more workspaces, with a spec of 106 tests:

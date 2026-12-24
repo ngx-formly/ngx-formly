@@ -15,4 +15,4 @@ Each folder holds what one agent wrote in its own workspace, given only the skil
 | `earlier-angular-cli-default` | Stock helm again, from an earlier wording of the skill without the look rules |
 | `earlier-angular-cli-config-overrides` | From the same earlier wording: a `formly-spartan.json` that sets another output folder and turns `multicheckbox` off |
 
-The files don't compile here, because they import each workspace's helm. The agents' copies of the behaviour spec are left out. They match the skill's spec at the time, apart from the changes listed in [SPIKE.md](../../SPIKE.md).
+The files don't compile here, because they import each workspace's helm. The agents' copies of the behaviour spec are left out. The `formly-spartan.json` files use the earlier form of `types`, an object instead of a list. The specs match the skill's spec at the time, apart from the changes listed in [SPIKE.md](../../SPIKE.md).

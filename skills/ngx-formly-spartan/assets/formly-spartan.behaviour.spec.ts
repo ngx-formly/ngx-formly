@@ -161,20 +161,19 @@ describe.each(modes)('Formly spartan field types (%s)', (_mode, extraProviders) 
   }
 
   describe('group', () => {
-    const group = (f: FormlyFieldConfig) =>
-      document.getElementById(f.id!)!.closest<HTMLElement>('[data-slot=field-group]');
+    // Needs no field type of its own, because the project may not have an input.
+    const field = (): FormlyFieldConfig => ({ key: 'name', template: '<span class="content"></span>' });
+    const groupOf = (el: HTMLElement) => el.querySelector('.content')!.closest<HTMLElement>('[data-slot=field-group]');
 
     it('spaces fields with the helm field group', async () => {
-      const f: FormlyFieldConfig = { key: 'name', type: 'input', props: { label: 'Name' } };
-      await render([f]);
-      expect(group(f)).not.toBeNull();
+      const { el } = await render([field()]);
+      expect(groupOf(el)).not.toBeNull();
     });
 
     it('applies fieldGroupClassName', async () => {
-      const f: FormlyFieldConfig = { key: 'name', type: 'input', props: { label: 'Name' } };
-      await render([{ fieldGroupClassName: 'grid grid-cols-2', fieldGroup: [f] }]);
-      expect(group(f)?.classList).toContain('grid-cols-2');
-      expect(group(f)?.classList).not.toContain('flex');
+      const { el } = await render([{ fieldGroupClassName: 'grid grid-cols-2', fieldGroup: [field()] }]);
+      expect(groupOf(el)?.classList).toContain('grid-cols-2');
+      expect(groupOf(el)?.classList).not.toContain('flex');
     });
   });
 

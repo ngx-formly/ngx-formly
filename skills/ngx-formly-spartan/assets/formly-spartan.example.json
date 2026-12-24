@@ -4,7 +4,7 @@
   "helmImportAlias": "@acme/ui",
   "selectorPrefix": "acme-formly",
   "classPrefix": "AcmeFormly",
-  "types": { "multicheckbox": false },
+  "types": ["input", "checkbox", "select"],
   "registerIn": "src/app/app.config.ts",
   "rules": ["Use NgModules, not standalone components", "Files use the .component.ts suffix"]
 }

@@ -2,7 +2,7 @@
 
 These rules keep Formly and spartan in agreement. Each one comes from a problem found while building and testing the integration, so keep all of them, whatever the user's helm looks like. The specs check them.
 
-They name the standard types, because that's where they were found. They hold for every other form control that behaves the same way.
+They name a few common types, because that's where they were found. They hold for every other form control that behaves the same way.
 
 They were worked out against spartan 1.11 (`@spartan-ng/brain`). Check them against the installed version's source: if spartan now handles something itself, use that and leave out the workaround.
 
@@ -43,7 +43,7 @@ export function provideFormlySpartanErrorState(type: () => Type<FormlySpartanFie
 ## One error element, filled by Formly
 
 - The wrapper renders `<hlm-field-error forceShow [id]="id + '-formly-validation-error'">` only while `showError` is true. It contains `<formly-validation-message [field]="field" />`, so messages come from Formly's `validationMessages`.
-- spartan only links errors it shows itself. While `showError` is true, the wrapper registers the error id with the field's `BrnFieldA11yService` (`registerError` / `unregisterError`, from `@spartan-ng/brain/field`), which it reads with `viewChild(HlmField, { read: BrnFieldA11yService })`. spartan then adds the id to `aria-describedby` on the standard controls, including the button inside the select trigger.
+- spartan only links errors it shows itself. While `showError` is true, the wrapper registers the error id with the field's `BrnFieldA11yService` (`registerError` / `unregisterError`, from `@spartan-ng/brain/field`), which it reads with `viewChild(HlmField, { read: BrnFieldA11yService })`. spartan then adds the id to `aria-describedby` on most controls, including the button inside the select trigger.
 - Don't bind `aria-describedby` on those controls. `hlm-select-trigger`, for example, has no such input, so it would land on an element that never gets focus.
 
 - Other controls may not use `BrnFieldControlDescribedBy`, which does this. Write the service's `describedBy()` to the elements that take focus yourself, or to the group element for a group of options. Update it when the error comes and goes.
@@ -66,7 +66,7 @@ Never give the first radio the plain `id`. The field label's `for` would point a
 
 ## Focus on composite controls
 
-`formlyAttributes` listens for `focus` and `blur` on its host, and focuses that host when `field.focus` is set in code. In the checkbox, multicheckbox, radio and select, the element that takes focus is inside the host, and those events don't bubble. Put a shared directive on the same host. Let each type say which inner elements can take focus: `button, input` covers the standard types, but others may use a `select`, or an element with a `role` and a `tabindex`. Leave out buttons that only help, such as one that clears the value.
+`formlyAttributes` listens for `focus` and `blur` on its host, and focuses that host when `field.focus` is set in code. In the checkbox, multicheckbox, radio and select, the element that takes focus is inside the host, and those events don't bubble. Put a shared directive on the same host. Let each type say which inner elements can take focus: `button, input` covers those four, but others may use a `select`, or an element with a `role` and a `tabindex`. Leave out buttons that only help, such as one that clears the value.
 
 The directive does this:
 

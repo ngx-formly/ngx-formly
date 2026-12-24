@@ -1,6 +1,6 @@
 /**
  * Behaviour checks that are the same for every form control.
- * Copy this file next to the created code, and add an entry to `cases` for each type that isn't a standard one.
+ * Copy this file next to the created code, and give `cases` one entry for each type the project has.
  * Only the entries, formatting and the adaptations the skill lists may change.
  */
 import { Component, Provider } from '@angular/core';
@@ -50,6 +50,10 @@ interface Case {
   pick: (field: HTMLElement, shown: unknown, settle: Settle) => Promise<void>;
   /** Set this when picking a value takes several changes, for example typing before choosing. */
   severalChanges?: boolean;
+  /** Only for a type that is a native `input` or `textarea`: Formly passes `props.change` the DOM event there. */
+  nativeChange?: boolean;
+  /** Only for a type without a value accessor, such as multicheckbox: `updateOn` has no effect there. */
+  noValueAccessor?: boolean;
 }
 
 interface ModelValue {
@@ -60,7 +64,7 @@ interface ModelValue {
 const textOf = (element: Element | null | undefined) => element?.textContent?.trim();
 
 const cases: Case[] = [
-  // Two standard types, as examples.
+  // Examples. Remove the ones the project doesn't have.
   {
     type: 'checkbox',
     values: [
@@ -209,7 +213,8 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
 
     it('calls props.change with the new value, after the model is updated', async () => {
       const calls: unknown[][] = [];
-      const change = (f: FormlyFieldConfig, value: unknown) => calls.push([value, f.formControl!.value]);
+      const change = (f: FormlyFieldConfig, value: unknown) =>
+        calls.push([c.nativeChange && value instanceof Event ? second.value : value, f.formControl!.value]);
       const { field, settle } = await render({ value: first.value }, { change });
       await c.pick(field, second.shown, settle);
       expect(calls.at(-1)).toEqual([second.value, second.value]);
@@ -218,7 +223,7 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
       }
     });
 
-    it('keeps the picked value until submit with updateOn submit', async () => {
+    it.skipIf(c.noValueAccessor)('keeps the picked value until submit with updateOn submit', async () => {
       const { host, el, field, settle } = await render(
         { value: first.value },
         {},
@@ -256,6 +261,21 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
         element.getAttribute('aria-describedby')?.split(' '),
       );
       expect(described.some((ids) => ids?.includes(errorId(f)) && ids.includes(`${f.id}-description`))).toBe(true);
+    });
+
+    it('follows validation.show set after rendering', async () => {
+      const { f, field, settle } = await render({}, { required: true });
+      f.validation = { show: true };
+      f.options!.detectChanges!(f);
+      await settle();
+      expect(document.getElementById(errorId(f))).not.toBeNull();
+      expect(field.getAttribute('data-matches-spartan-invalid')).toBe('true');
+    });
+
+    it.each([true, false])('renders HTML in the label and description with allowHtml %s', async (allowHtml) => {
+      const props = { label: 'A <b class="html">label</b>', description: 'A <b class="html">description</b>' };
+      const { field } = await render({}, { ...props, allowHtml });
+      expect(field.querySelectorAll('b.html').length).toBe(allowHtml ? 2 : 0);
     });
 
     it('is touched only once focus leaves the field', async () => {

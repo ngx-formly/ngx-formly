@@ -1,6 +1,8 @@
 # Components to create
 
-Write these files yourself, from the helm components in the user's project. This file says what each one must do. [integration.md](integration.md) says how Formly and spartan fit together. The behaviour spec checks the result.
+Write these files yourself, from the helm components in the user's project. This file says what each one must do. [integration.md](integration.md) says how Formly and spartan fit together. The specs check the result.
+
+Create the group, the wrapper and the types the user picked, and nothing else.
 
 Keep each component as thin as the user's helm allows: Formly provides the state, helm provides the look, and the component only connects them. Don't copy helm markup or classes into it.
 
@@ -11,13 +13,21 @@ Use these names, so runs stay comparable and the behaviour spec finds the regist
 | File | Contents |
 | --- | --- |
 | `form-field.wrapper.ts` | The `form-field` wrapper, and the shared props interface (`hideLabel`, `hideRequiredMarker`, `descriptionFirst`, `labelClass` on top of `FormlyFieldProps`) |
-| `input.type.ts`, `textarea.type.ts`, `checkbox.type.ts`, `multicheckbox.type.ts`, `radio.type.ts`, `select.type.ts` | One field type each |
-| `<name>.type.ts` | Each type for another form control, see [below](#any-other-form-control) |
+| `<name>.type.ts` | One field type each, for example `input.type.ts` |
 | `group.type.ts` | The `formly-group` type, which lays out the fields |
 | `formly-spartan-*.ts` | Code that several types share: error state, focus, attributes. Create one only when at least two types need it. |
 | `formly-spartan.config.ts` | `withFormlySpartan(): ConfigOption[]`, which registers everything |
 
 Names combine the configured prefixes with the type: the selector `formly-spartan-input` and the class `FormlySpartanInput`.
+
+## Find the form controls
+
+A form control is a helm component or directive that a form can bind to. Search the helm source and `@spartan-ng/brain` for:
+
+- `NG_VALUE_ACCESSOR`. helm often gets it from a brain directive through `hostDirectives`.
+- directives for native `input`, `textarea` and `select` elements, such as `hlmInput`. Angular supplies the value accessor for those.
+
+One control can give more than one type: helm's checkbox makes both `checkbox` (yes or no) and `multicheckbox` (several options).
 
 ## Shape of a field type
 
@@ -104,7 +114,7 @@ A user's `fieldGroupClassName`, such as `grid grid-cols-2 gap-4`, then overrides
 - A `role="group"` element holds one `hlm-checkbox` and label per option.
 - `props.type: 'array'` stores a list of the selected values. Otherwise the model is an object with a boolean per value.
 - Every option is disabled when the form control or the option is.
-- There is no single `ControlValueAccessor`, so a change marks the control dirty and touched, and calls `props.change` itself. Leaving the group also marks it touched.
+- There is no single `ControlValueAccessor`, so `updateOn` has no effect, as in Formly's other adapters. A change marks the control dirty and touched, and calls `props.change` itself. Leaving the group also marks it touched.
 
 ## Radio
 
@@ -123,9 +133,7 @@ A user's `fieldGroupClassName`, such as `grid grid-cols-2 gap-4`, then overrides
 
 ## Any other form control
 
-spartan adds form controls over time, and projects write their own. This skill doesn't list them: work out each one from its source. The standard types above are examples of the result.
-
-**Find them.** A form control is a helm component that is a `ControlValueAccessor`. Search the helm source and `@spartan-ng/brain` for `NG_VALUE_ACCESSOR`, because helm often gets it from a brain directive through `hostDirectives`.
+spartan adds form controls over time, and projects write their own. This skill doesn't list them: work out each one from its source. The types above are examples of the result.
 
 **Read both sources, helm and brain,** and answer these before you write the type:
 
@@ -159,7 +167,7 @@ Radio, select, multicheckbox and other types with options read `props.options` t
 
 ## Registration
 
-`withFormlySpartan()` registers the wrapper as `form-field`, and these types with `wrappers: ['form-field']`. The names match Formly's other adapters, so existing field configs work unchanged.
+`withFormlySpartan()` registers the wrapper as `form-field`, and the types the user picked with `wrappers: ['form-field']`. The names match Formly's other adapters, so existing field configs work unchanged.
 
 | Name | Registered as |
 | --- | --- |
@@ -171,4 +179,4 @@ Radio, select, multicheckbox and other types with options read `props.options` t
 | `enum` | Extends `select` |
 | Another form control | The component, under the name the user gives it, otherwise the helm component's name without its prefix |
 
-Leave out a disabled type together with the names that extend it.
+A name that extends a type is registered only together with that type.
