@@ -16,7 +16,7 @@ import { DatepickerExampleConfig } from '../common/datepicker';
 import { NativeSelectExampleConfig } from '../common/native-select';
 import { SliderExampleConfig } from '../common/slider';
 import { ToggleExampleConfig } from '../common/toggle';
-import { AutocompleteExampleConfig } from './autocomplete';
+import { AutocompleteExampleConfig } from './autocomplete/example';
 
 /** The created field type behind each example. */
 const typeFiles: Record<string, { file: string; filecontent: string }> = {

@@ -43,6 +43,8 @@ test('indexes the published guides, API symbols and demo exports from their sour
   assert.match(material.files['src/app/app.config.ts'], /withFormlyMaterial/);
   assert.ok(material.files['src/app/app.component.html']);
   assert.match(get('ui/bootstrap/datepicker').files['src/app/additional-types.component.ts'], /datepicker/);
+  // Spartan examples need the project's own helm components, so they can't run on their own.
+  assert.ok(!entries.some(({ id }) => id.startsWith('ui/spartan/')));
   for (const example of entries.filter(({ kind }) => kind === 'example')) {
     assert.ok(example.files['src/app/app.config.ts'], example.id);
     assert.ok(example.files['src/main.ts'], example.id);

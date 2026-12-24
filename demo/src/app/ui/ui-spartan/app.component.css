@@ -23,8 +23,9 @@
   }
 }
 
+/* helm marks its elements with data-slot, which the site's own Material popups don't have. */
 .formly-spartan formly-form,
-.cdk-overlay-container {
+.cdk-overlay-pane:has([data-slot]) {
   /* spartan's default theme. */
   --radius: 0.625rem;
   --background: oklch(1 0 0);
