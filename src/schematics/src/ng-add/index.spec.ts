@@ -214,6 +214,17 @@ describe('ng-add-schematic', () => {
       expect(runner.tasks).toHaveLength(0);
     });
 
+    it('preserves custom expression functions when a local constant provides Formly', async () => {
+      const config = `
+        import { provideFormlyCore, withFormlyFieldExpression } from '@ngx-formly/core';
+        const formly = provideFormlyCore([withFormlyFieldExpression({ functions: { label: () => 'City' } })]);
+        export const appConfig = { providers: [formly] };
+      `;
+      appTree.overwrite(configPath, config);
+      const tree = await runner.runSchematic('ng-add', { project }, appTree);
+      expect(tree.readContent(configPath)).toBe(config);
+    });
+
     it.each([
       ['{ provideFormlyCore as formly }', 'formly'],
       ['* as formly', 'formly.provideFormlyCore'],

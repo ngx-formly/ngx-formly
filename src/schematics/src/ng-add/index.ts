@@ -75,6 +75,18 @@ function hasFormlyProvider(host: Tree, mainPath: string, uiTheme?: string): bool
 
   const source = (config?.node ?? bootstrap).getSourceFile();
   const calls = providers ? findNodes(providers, ts.isCallExpression).map((call) => call.expression.getText()) : [];
+  const references = new Set(providers?.elements.filter(ts.isIdentifier).map((element) => element.text));
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) {
+      continue;
+    }
+    for (const { name, initializer } of statement.declarationList.declarations) {
+      if (ts.isIdentifier(name) && references.has(name.text) && initializer && ts.isCallExpression(initializer)) {
+        calls.push(initializer.expression.getText());
+      }
+    }
+  }
+
   let unsupportedImport = false;
   for (const node of source.statements.filter(ts.isImportDeclaration)) {
     if (!ts.isStringLiteral(node.moduleSpecifier)) {
