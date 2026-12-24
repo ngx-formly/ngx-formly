@@ -4,10 +4,12 @@ Angular CLI schematics for adding Formly to standalone and NgModule applications
 
 ## Usage
 
-To try the Formly 12 prerelease, run this in your Angular workspace.
+For a standalone app on Formly 11 or `12.0.0-next.0`, follow the [manual setup guide](https://formly.dev/guide). Those versions require an NgModule for `ng add`.
+
+The following examples use stable Formly 11 in an NgModule app. To use a v12 build with standalone support, replace `@^11` with that build's exact version.
 
 ```sh
-ng add @ngx-formly/schematics@next --ui-theme=bootstrap
+ng add @ngx-formly/schematics@^11 --ui-theme=bootstrap
 ```
 
 Replace `bootstrap` with `material`, `ionic`, `optimus-ui`, `kendo`, `ng-zorro-antd`, or `nativescript`. The `primeng` option is deprecated. [Migrate to Optimus UI](https://github.com/ngx-formly/ngx-formly/blob/main/src/ui/optimus-ui/README.md#migrate-from-primeng). Omit `--ui-theme` if you plan to register your own field types.
@@ -15,10 +17,10 @@ Replace `bootstrap` with `material`, `ionic`, `optimus-ui`, `kendo`, `ng-zorro-a
 For a workspace with multiple projects, specify the target:
 
 ```sh
-ng add @ngx-formly/schematics@next --project=my-app --ui-theme=material
+ng add @ngx-formly/schematics@^11 --project=my-app --ui-theme=material
 ```
 
-## What it changes
+## What the v12 schematic changes
 
 - Adds `@angular/forms`, `@ngx-formly/core` and the selected `@ngx-formly/<theme>` to `package.json` and schedules installation. Use `--skip-package-json` if you manage these dependencies yourself.
 - In a standalone app, adds `provideFormlyCore([withFormlyFieldExpression(), ...withFormlyBootstrap()])` to the application providers for the Bootstrap example above. Without a theme, only `withFormlyFieldExpression()` is passed to core. Import `ReactiveFormsModule` and `FormlyForm` in the component that displays the form.
