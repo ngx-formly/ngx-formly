@@ -1,12 +1,12 @@
 # @ngx-formly/schematics
 
-Angular CLI schematics for adding Formly to an NgModule application. The `ng-add` schematic installs Formly dependencies and adds the Formly and Reactive Forms imports to the application module.
-
-Formly 11 targets Angular 22 or newer. For a standalone application, configure Formly manually using the [core package instructions](https://www.npmjs.com/package/@ngx-formly/core) and your UI adapter's README. This schematic expects an NgModule to update.
+Angular CLI schematics for adding Formly to standalone and NgModule applications. Formly 12 requires Angular 22 or newer.
 
 ## Usage
 
-Run this in your Angular workspace:
+For a standalone app on Formly 11 or `12.0.0-next.0`, follow the [manual setup guide](https://formly.dev/guide). Those versions require an NgModule for `ng add`.
+
+The following examples use stable Formly 11 in an NgModule app. To use a v12 build with standalone support, replace `@^11` with that build's exact version.
 
 ```sh
 ng add @ngx-formly/schematics@^11 --ui-theme=bootstrap
@@ -20,11 +20,13 @@ For a workspace with multiple projects, specify the target:
 ng add @ngx-formly/schematics@^11 --project=my-app --ui-theme=material
 ```
 
-## What it changes
+## What the v12 schematic changes
 
-- Adds `@angular/forms` and `@ngx-formly/core` to `package.json` and schedules dependency installation.
-- Imports `ReactiveFormsModule` and `FormlyModule.forRoot()` into the application module.
-- When `--ui-theme` is set, adds the matching `@ngx-formly/<theme>` dependency and imports its Formly module.
+- Adds `@angular/forms`, `@ngx-formly/core` and the selected `@ngx-formly/<theme>` to `package.json` and schedules installation. Use `--skip-package-json` if you manage these dependencies yourself.
+- In a standalone app, adds `provideFormlyCore([withFormlyFieldExpression(), ...withFormlyBootstrap()])` to the application providers for the Bootstrap example above. Without a theme, only `withFormlyFieldExpression()` is passed to core. Import `ReactiveFormsModule` and `FormlyForm` in the component that displays the form.
+- In an NgModule app, imports `ReactiveFormsModule`, `FormlyModule.forRoot()` and the selected Formly theme module into the application module.
+
+If the standalone providers already include a `provideFormlyCore` call, the schematic leaves it unchanged. Add any new theme to that call manually. For dynamic provider lists or imports the schematic cannot safely update, follow the [manual setup guide](https://formly.dev/guide).
 
 Complete the UI library's setup, including its dependencies, global styles, and providers. The schematic does not configure those or create a form component.
 
@@ -44,5 +46,5 @@ Complete the UI library's setup, including its dependencies, global styles, and 
 ## Documentation
 
 - [Formly guide](https://formly.dev/guide)
-- [Upgrade to Formly 11](https://github.com/ngx-formly/ngx-formly/blob/main/UPGRADE-11.0.md)
-- [Source](https://github.com/ngx-formly/ngx-formly/tree/main/src/schematics)
+- [Upgrade to Formly 12](https://github.com/ngx-formly/ngx-formly/blob/release/v12/UPGRADE-12.0.md)
+- [Source](https://github.com/ngx-formly/ngx-formly/tree/release/v12/src/schematics)

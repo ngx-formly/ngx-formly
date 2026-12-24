@@ -51,13 +51,14 @@ describe('ng-add-schematic', () => {
     });
   });
 
-  it('should skip package.json update', async () => {
-    const options = { skipPackageJson: true } as Schema;
+  it('should skip package.json and installation even when adding a UI module', async () => {
+    const options = { skipPackageJson: true, uiTheme: 'bootstrap' } as Schema;
+    const original = appTree.readContent('/package.json');
     const tree = await runner.runSchematic('ng-add', options, appTree);
 
-    const packageJson = JSON.parse(tree.get('/package.json').content.toString());
-
-    expect(packageJson.dependencies['@ngx-formly/core']).toBeUndefined();
+    expect(tree.readContent('/package.json')).toBe(original);
+    expect(runner.tasks).toHaveLength(0);
+    expect(tree.readContent(`${projectPath}/src/app/app-module.ts`)).toContain('FormlyBootstrapModule');
   });
 
   it('should add to root app module', async () => {
@@ -148,5 +149,116 @@ describe('ng-add-schematic', () => {
       // eslint-disable-next-line:trailing-comma
       /ReactiveFormsModule/
     );
+  });
+
+  describe('standalone applications', () => {
+    const project = 'standalone';
+    const mainPath = '/projects/standalone/src/main.ts';
+    const configPath = '/projects/standalone/src/app/app.config.ts';
+
+    beforeEach(async () => {
+      appTree = await runner.runExternalSchematic('@schematics/angular', 'application', { name: project }, appTree);
+    });
+
+    it('registers core in the selected app and keeps its existing providers', async () => {
+      const modulePath = `${projectPath}/src/app/app-module.ts`;
+      const originalModule = appTree.readContent(modulePath);
+      const main = appTree.readContent(mainPath);
+      const tree = await runner.runSchematic('ng-add', { project }, appTree);
+      const config = tree.readContent(configPath);
+
+      expect(config).toContain("import { provideFormlyCore, withFormlyFieldExpression } from '@ngx-formly/core'");
+      expect(config).toContain('provideRouter(routes)');
+      expect(config).toContain('provideFormlyCore([withFormlyFieldExpression()])');
+      expect(tree.readContent(mainPath)).toBe(main);
+      expect(tree.readContent(modulePath)).toBe(originalModule);
+      expect(JSON.parse(tree.readContent('/package.json')).dependencies['@ngx-formly/core']).toBe('12.0.0-next.0');
+      expect(runner.tasks.map((task) => task.name)).toEqual(['node-package']);
+    });
+
+    it.each([
+      ['bootstrap', 'withFormlyBootstrap'],
+      ['material', 'withFormlyMaterial'],
+      ['ionic', 'withFormlyIonic'],
+      ['nativescript', 'withFormlyNativescript'],
+      ['optimus-ui', 'withFormlyOptimusUI'],
+      ['primeng', 'withFormlyPrimeNG'],
+      ['kendo', 'withFormlyKendo'],
+      ['ng-zorro-antd', 'withFormlyNgZorroAntd'],
+    ])('registers %s once, even on a second run', async (uiTheme, provider) => {
+      const options = { project, uiTheme };
+      const tree = await runner.runSchematic('ng-add', options, appTree);
+      const config = tree.readContent(configPath);
+      const { dependencies } = JSON.parse(tree.readContent('/package.json'));
+
+      expect(dependencies[`@ngx-formly/${uiTheme}`]).toBe(dependencies['@ngx-formly/core']);
+      expect(config).toContain(`import { ${provider} } from '@ngx-formly/${uiTheme}'`);
+      expect(config).toContain(`provideFormlyCore([withFormlyFieldExpression(), ...${provider}()])`);
+      const rerun = await runner.runSchematic('ng-add', options, tree);
+      expect(rerun.readContent(configPath)).toBe(config);
+    });
+
+    it('supports inline providers without changing dependencies when skipPackageJson is set', async () => {
+      appTree.overwrite(mainPath, `
+        import { bootstrapApplication } from '@angular/platform-browser';
+        import { App } from './app/app';
+        bootstrapApplication(App, { providers: [] });
+      `);
+      const original = appTree.readContent('/package.json');
+      const tree = await runner.runSchematic('ng-add', { project, skipPackageJson: true, uiTheme: 'bootstrap' }, appTree);
+
+      expect(tree.readContent(mainPath)).toContain(
+        'provideFormlyCore([withFormlyFieldExpression(), ...withFormlyBootstrap()])',
+      );
+      expect(tree.readContent('/package.json')).toBe(original);
+      expect(runner.tasks).toHaveLength(0);
+    });
+
+    const providerCall = "provideFormlyCore([withFormlyFieldExpression({ functions: { label: () => 'City' } })])";
+    it.each([
+      ['a local constant', providerCall, 'formly'],
+      ['a spread array', `[${providerCall}]`, '...formly'],
+      ['a nested array', `[${providerCall}]`, 'formly'],
+      ['a satisfies expression', `${providerCall} satisfies Provider`, 'formly'],
+    ])('preserves custom expression functions registered through %s', async (_, initializer, reference) => {
+      const config = `
+        import type { Provider } from '@angular/core';
+        import { provideFormlyCore, withFormlyFieldExpression } from '@ngx-formly/core';
+        const formly = ${initializer};
+        export const appConfig = { providers: [${reference}] };
+      `;
+      appTree.overwrite(configPath, config);
+      const tree = await runner.runSchematic('ng-add', { project }, appTree);
+      expect(tree.readContent(configPath)).toBe(config);
+    });
+
+    it.each([
+      ['{ provideFormlyCore as formly }', 'formly'],
+      ['* as formly', 'formly.provideFormlyCore'],
+    ])('preserves existing providers imported via %s', async (bindings, provider) => {
+      const config = `
+        import ${bindings} from '@ngx-formly/core';
+        export const appConfig = { providers: [${provider}({ types: [] })] };
+      `;
+      appTree.overwrite(configPath, config);
+      const tree = await runner.runSchematic('ng-add', { project }, appTree);
+      expect(tree.readContent(configPath)).toBe(config);
+    });
+
+    it.each([
+      "import type { FormlyFieldConfig } from '@ngx-formly/core';",
+      "import { withFormlyBootstrap as withBootstrap } from '@ngx-formly/bootstrap';",
+      "import * as formly from '@ngx-formly/core';",
+    ])('avoids generating invalid imports alongside %s', async (statement) => {
+      appTree.overwrite(configPath, `${statement}\nexport const appConfig = { providers: [] };`);
+      await expect(runner.runSchematic('ng-add', { project, uiTheme: 'bootstrap' }, appTree)).rejects.toThrow(
+        /provideFormlyCore manually/,
+      );
+    });
+
+    it('does not overwrite a providers variable with a second providers property', async () => {
+      appTree.overwrite(configPath, 'const providers = []; export const appConfig = { providers };');
+      await expect(runner.runSchematic('ng-add', { project }, appTree)).rejects.toThrow(/providers/);
+    });
   });
 });
