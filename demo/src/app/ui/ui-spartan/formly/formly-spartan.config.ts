@@ -30,11 +30,11 @@ export function withFormlySpartan(): ConfigOption[] {
         { name: 'select', component: FormlySpartanSelect, wrappers: ['form-field'] },
         { name: 'enum', extends: 'select' },
         { name: 'multicheckbox', component: FormlySpartanMulticheckbox, wrappers: ['form-field'] },
-        { name: 'switch', component: FormlySpartanSwitch, wrappers: ['form-field'] },
+        { name: 'toggle', component: FormlySpartanSwitch, wrappers: ['form-field'] },
         { name: 'slider', component: FormlySpartanSlider, wrappers: ['form-field'] },
         { name: 'native-select', component: FormlySpartanNativeSelect, wrappers: ['form-field'] },
         { name: 'autocomplete', component: FormlySpartanAutocomplete, wrappers: ['form-field'] },
-        { name: 'date-picker', component: FormlySpartanDatePicker, wrappers: ['form-field'] },
+        { name: 'datepicker', component: FormlySpartanDatePicker, wrappers: ['form-field'] },
       ],
     },
   ];

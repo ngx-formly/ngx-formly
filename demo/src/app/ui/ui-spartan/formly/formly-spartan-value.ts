@@ -30,9 +30,10 @@ export class FormlySpartanValue implements ControlValueAccessor {
   readonly value: Signal<any> = this.current.asReadonly();
   readonly disabled: Signal<boolean> = this.isDisabled.asReadonly();
 
-  pick(value: any): void {
+  /** Set `always` when helm only emits what the user picks. An option with the value null then works in an empty field. */
+  pick(value: any, always = false): void {
     // helm can also emit the value it was given. That isn't a change by the user.
-    if (Object.is(value ?? null, this.current() ?? null)) {
+    if (!always && Object.is(value ?? null, this.current() ?? null)) {
       return;
     }
     this.current.set(value);

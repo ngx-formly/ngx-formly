@@ -7,6 +7,7 @@ import { FormlySpartanFieldProps } from './form-field.wrapper';
 import { FormlySpartanAttributes } from './formly-spartan-attributes';
 import { FormlySpartanFieldType, provideFormlySpartanErrorState } from './formly-spartan-error-state';
 import { FormlySpartanFocus } from './formly-spartan-focus';
+import { FormlySpartanValue } from './formly-spartan-value';
 
 @Component({
   selector: 'formly-spartan-checkbox',
@@ -15,6 +16,7 @@ import { FormlySpartanFocus } from './formly-spartan-focus';
     FormlyAttributes,
     FormlySpartanAttributes,
     FormlySpartanFocus,
+    FormlySpartanValue,
     HlmCheckbox,
     HlmFieldLabel,
   ],
@@ -22,16 +24,27 @@ import { FormlySpartanFocus } from './formly-spartan-focus';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex items-center gap-3">
-      <hlm-checkbox
+      <!-- Bound directly, helm would keep showing a value that the app replaces. -->
+      <div
+        class="contents"
+        formlySpartanValue
+        #control="formlySpartanValue"
         [id]="id + '-container'"
-        [inputId]="id"
-        [required]="!!props.required"
         [formControl]="formControl"
         [formlyAttributes]="field"
         [formlySpartanAttributes]="field"
         [formlySpartanFocus]="field"
-        (checkedChange)="reportChange($event)"
-      />
+        (focusLeft)="control.touch()"
+        (picked)="reportChange($event)"
+      >
+        <hlm-checkbox
+          [inputId]="id"
+          [required]="!!props.required"
+          [checked]="!!control.value()"
+          [disabled]="control.disabled()"
+          (checkedChange)="control.pick($event)"
+        />
+      </div>
       <!-- With hideLabel set to false, the wrapper shows the label instead. -->
       @if (props.label && props.hideLabel) {
         <label hlmFieldLabel class="font-normal" [id]="id + '-label'" [for]="id">

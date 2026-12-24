@@ -17,7 +17,7 @@ import { FormlySpartanFieldProps } from './form-field.wrapper';
 import { FormlySpartanAttributes } from './formly-spartan-attributes';
 import { FormlySpartanFieldType, provideFormlySpartanErrorState } from './formly-spartan-error-state';
 import { FormlySpartanFocus } from './formly-spartan-focus';
-import { groupOptions, OptionGroup } from './formly-spartan-options';
+import { groupOptions, isSameValue, OptionGroup } from './formly-spartan-options';
 
 export interface FormlySpartanSelectProps extends FormlyFieldSelectProps, FormlySpartanFieldProps {
   multiple?: boolean;
@@ -127,12 +127,8 @@ export class FormlySpartanSelect extends FormlySpartanFieldType<FieldTypeConfig<
     inject(DestroyRef).onDestroy(unlisten);
   }
 
-  protected readonly isEqual = (optionValue: unknown, value: unknown): boolean => {
-    const { compareWith } = this.props;
-    return compareWith && optionValue != null && value != null
-      ? compareWith(optionValue, value)
-      : Object.is(optionValue, value);
-  };
+  protected readonly isEqual = (optionValue: unknown, value: unknown): boolean =>
+    isSameValue(this.props.compareWith, optionValue, value);
 
   /** Prepares the options for the template. The result stays the same object until the options change. */
   protected optionList(source: FormlySelectOption[] | null): OptionList {

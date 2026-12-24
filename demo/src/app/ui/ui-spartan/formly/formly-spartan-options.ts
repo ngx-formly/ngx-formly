@@ -73,11 +73,21 @@ export abstract class FormlySpartanOptionsFieldType<
   }
 
   private isEqual(optionValue: unknown, value: unknown): boolean {
-    const { compareWith } = this.props;
-    return compareWith && optionValue != null && value != null
-      ? compareWith(optionValue, value)
-      : Object.is(optionValue, value);
+    return isSameValue(this.props.compareWith, optionValue, value);
   }
+}
+
+const isEmpty = (value: unknown) => value === null || value === undefined || value === '';
+
+/** Uses `compareWith` only when both values are set, because users write comparators that read their properties. */
+export function isSameValue(
+  compareWith: FormlySpartanOptionProps['compareWith'],
+  optionValue: unknown,
+  value: unknown,
+): boolean {
+  return compareWith && !isEmpty(optionValue) && !isEmpty(value)
+    ? compareWith(optionValue, value)
+    : Object.is(optionValue, value);
 }
 
 /** Keeps the original order, and collects neighbouring ungrouped options in a group without a label. */

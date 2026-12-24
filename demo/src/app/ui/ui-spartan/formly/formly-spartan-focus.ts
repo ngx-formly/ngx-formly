@@ -64,6 +64,10 @@ export class FormlySpartanFocus implements AfterViewChecked {
     if (this.contains(event.relatedTarget) || this.contains(this.document.activeElement)) {
       return;
     }
+    if (!event.relatedTarget && this.isPopupOpen()) {
+      // For example a click on a group label. spartan focuses the trigger again when the popup closes.
+      return;
+    }
     this.leave(event);
   }
 
@@ -101,6 +105,10 @@ export class FormlySpartanFocus implements AfterViewChecked {
       (control) => !control.matches(DISABLED_CONTROL),
     );
     return enabled.find((control) => control.matches('input:checked')) ?? enabled[0] ?? null;
+  }
+
+  private isPopupOpen(): boolean {
+    return !!this.host.querySelector('[aria-controls][aria-expanded="true"]');
   }
 
   private contains(target: EventTarget | null): boolean {

@@ -9,6 +9,7 @@ import { FormlySpartanFieldProps } from './form-field.wrapper';
 import { FormlySpartanAttributes } from './formly-spartan-attributes';
 import { FormlySpartanFieldType, provideFormlySpartanErrorState } from './formly-spartan-error-state';
 import { FormlySpartanFocus } from './formly-spartan-focus';
+import { FormlySpartanValue } from './formly-spartan-value';
 
 export interface FormlySpartanRadioProps extends FormlySpartanFieldProps, FormlyFieldSelectProps {}
 
@@ -21,6 +22,7 @@ export interface FormlySpartanRadioProps extends FormlySpartanFieldProps, Formly
     FormlySelectOptionsPipe,
     FormlySpartanAttributes,
     FormlySpartanFocus,
+    FormlySpartanValue,
     HlmFieldLabel,
     HlmRadio,
     HlmRadioGroup,
@@ -29,25 +31,36 @@ export interface FormlySpartanRadioProps extends FormlySpartanFieldProps, Formly
   providers: [provideFormlySpartanErrorState(() => FormlySpartanRadio)],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <hlm-radio-group
-      [id]="id"
-      [attr.aria-labelledby]="props.label && !props.hideLabel ? id + '-label' : null"
+    <!-- Bound directly, helm would keep showing a value that the app replaces. -->
+    <div
+      class="contents"
+      formlySpartanValue
+      #control="formlySpartanValue"
       [formControl]="formControl"
-      [formlyAttributes]="field"
-      [formlySpartanAttributes]="field"
-      optionGroup
-      [formlySpartanFocus]="field"
-      (valueChange)="reportChange($event)"
+      (picked)="reportChange($event)"
     >
-      @for (option of props.options | formlySelectOptions: field | async; track $index) {
-        <div class="flex items-center gap-3">
-          <hlm-radio [inputId]="id + '_' + $index" [value]="option.value" [disabled]="!!option.disabled">
-            <hlm-radio-indicator indicator />
-          </hlm-radio>
-          <label hlmFieldLabel class="font-normal" [for]="id + '_' + $index">{{ option.label }}</label>
-        </div>
-      }
-    </hlm-radio-group>
+      <hlm-radio-group
+        [id]="id"
+        [attr.aria-labelledby]="props.label && !props.hideLabel ? id + '-label' : null"
+        [value]="control.value()"
+        [disabled]="control.disabled()"
+        [formlyAttributes]="field"
+        [formlySpartanAttributes]="field"
+        optionGroup
+        [formlySpartanFocus]="field"
+        (focusLeft)="control.touch()"
+        (valueChange)="control.pick($event, true)"
+      >
+        @for (option of props.options | formlySelectOptions: field | async; track $index) {
+          <div class="flex items-center gap-3">
+            <hlm-radio [inputId]="id + '_' + $index" [value]="option.value" [disabled]="!!option.disabled">
+              <hlm-radio-indicator indicator />
+            </hlm-radio>
+            <label hlmFieldLabel class="font-normal" [for]="id + '_' + $index">{{ option.label }}</label>
+          </div>
+        }
+      </hlm-radio-group>
+    </div>
   `,
 })
 export class FormlySpartanRadio extends FormlySpartanFieldType<FieldTypeConfig<FormlySpartanRadioProps>> {

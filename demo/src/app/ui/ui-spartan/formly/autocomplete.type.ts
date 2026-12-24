@@ -99,8 +99,8 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
   FieldTypeConfig<FormlySpartanAutocompleteProps>
 > {
   private readonly config = injectBrnAutocompleteConfig();
-  /** What the user typed, with the value it stands for. */
-  private typed?: { text: string; value: unknown };
+  /** What the user typed, with the value it stands for, and the options when it is the label of one. */
+  private typed?: { text: string; value: unknown; labelIn?: OptionList };
 
   /** Filters the options while the list is open. */
   protected readonly search = signal('');
@@ -120,7 +120,9 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
   protected textForValue(list: OptionList, value: unknown): string {
     // Keep the text as typed: another option can have it as its value, or an empty text can stand for "None".
     if (this.typed && Object.is(this.typed.value, value)) {
-      return this.typed.text;
+      const { text, labelIn } = this.typed;
+      // New options can have another label for the value, for example in another language.
+      return !labelIn || labelIn === list ? text : (this.findOption(list, value)?.label ?? text);
     }
     return this.findOption(list, value)?.label ?? `${value ?? ''}`;
   }
@@ -128,7 +130,7 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
   protected valueForText(list: OptionList, text: string): unknown {
     const option = list.options.find(({ label, disabled }) => label === text && !disabled);
     const value = option ? option.value : text || null;
-    this.typed = { text, value };
+    this.typed = { text, value, labelIn: option && list };
     this.search.set(text);
     return value;
   }

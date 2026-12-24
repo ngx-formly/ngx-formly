@@ -7,10 +7,6 @@ export const appConfig: ApplicationConfig = {
     provideFormlyCore([
       ...withFormlySpartan(),
       {
-        types: [
-          { name: 'toggle', extends: 'switch' },
-          { name: 'datepicker', extends: 'date-picker' },
-        ],
         validationMessages: [{ name: 'required', message: 'This field is required' }],
       },
     ]),

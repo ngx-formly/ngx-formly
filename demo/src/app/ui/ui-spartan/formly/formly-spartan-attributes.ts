@@ -1,5 +1,5 @@
 import {
-  AfterViewChecked,
+  afterEveryRender,
   booleanAttribute,
   Directive,
   effect,
@@ -17,7 +17,7 @@ import { DISABLED_CONTROL, FOCUSABLE_CONTROLS } from './formly-spartan-focus';
  * controls inside it, where they take effect. On a group of options the `aria-*` attributes stay on the group.
  */
 @Directive({ selector: '[formlySpartanAttributes]' })
-export class FormlySpartanAttributes implements AfterViewChecked {
+export class FormlySpartanAttributes {
   readonly field = input.required<FormlyFieldConfig>({ alias: 'formlySpartanAttributes' });
   /** Whether the host is a group of options. */
   readonly optionGroup = input(false, { transform: booleanAttribute });
@@ -33,10 +33,11 @@ export class FormlySpartanAttributes implements AfterViewChecked {
 
   constructor() {
     effect(() => this.linkDescriptions());
+    // Options and attributes can change, and helm can overwrite them when only its own view updates.
+    afterEveryRender(() => this.moveAttributes());
   }
 
-  // Runs after each render, because options and attributes can change and helm can overwrite them.
-  ngAfterViewChecked(): void {
+  private moveAttributes(): void {
     const controls = this.findControls();
     const attributes: Record<string, string | number | undefined> = this.controlAttributes();
     const names = Object.keys(attributes);

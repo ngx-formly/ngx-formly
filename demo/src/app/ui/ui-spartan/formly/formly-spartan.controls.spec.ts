@@ -63,6 +63,9 @@ interface ModelValue {
 
 const textOf = (element: Element | null | undefined) => element?.textContent?.trim();
 
+const labelOf = (field: HTMLElement, control: Element | null) =>
+  control && textOf(field.querySelector(`label[for="${control.id}"]`));
+
 const press = (element: Element, key: string) =>
   element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 
@@ -99,6 +102,38 @@ const cases: Case[] = [
     },
   },
   {
+    type: 'radio',
+    options: true,
+    control: (field) => field.querySelector('input:checked, input')!,
+    shows: (field) => labelOf(field, field.querySelector('input:checked')),
+    pick: async (field, shown, settle) => {
+      const labels = Array.from(field.querySelectorAll<HTMLLabelElement>('[role=radiogroup] label'));
+      labels.find((label) => textOf(label) === shown)!.click();
+      await settle();
+    },
+  },
+  {
+    type: 'multicheckbox',
+    noValueAccessor: true,
+    props: {
+      type: 'array',
+      options: [
+        { label: 'First', value: 1 },
+        { label: 'Second', value: 2 },
+      ],
+    },
+    values: [
+      { value: [1], shown: ['First'] },
+      { value: [1, 2], shown: ['First', 'Second'] },
+    ],
+    control: (field) => field.querySelector('button')!,
+    shows: (field) => Array.from(field.querySelectorAll('button[aria-checked=true]'), (box) => labelOf(field, box)),
+    pick: async (field, _shown, settle) => {
+      field.querySelectorAll('button')[1].click();
+      await settle();
+    },
+  },
+  {
     type: 'select',
     options: true,
     control: (field) => field.querySelector('button')!,
@@ -112,7 +147,7 @@ const cases: Case[] = [
     },
   },
   {
-    type: 'switch',
+    type: 'toggle',
     values: [
       { value: true, shown: 'true' },
       { value: false, shown: 'false' },
@@ -167,7 +202,7 @@ const cases: Case[] = [
     },
   },
   {
-    type: 'date-picker',
+    type: 'datepicker',
     values: [
       { value: new Date(2024, 4, 10), shown: 'Fri May 10 2024' },
       { value: new Date(2024, 4, 20), shown: 'Mon May 20 2024' },
@@ -298,6 +333,14 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
       await c.pick(field, second.shown, settle);
       expect(host.model['value']).toEqual(second.value);
       expect(c.shows(field)).toEqual(second.shown);
+    });
+
+    it('shows the old value again when the app puts it back', async () => {
+      const { f, field, settle } = await render({ value: first.value });
+      f.formControl!.valueChanges.subscribe(() => f.formControl!.setValue(first.value, { emitEvent: false }));
+      await c.pick(field, second.shown, settle);
+      expect(f.formControl!.value).toEqual(first.value);
+      expect(c.shows(field)).toEqual(first.shown);
     });
 
     it('calls props.change with the new value, after the model is updated', async () => {

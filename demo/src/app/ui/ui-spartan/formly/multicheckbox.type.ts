@@ -1,5 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FieldTypeConfig, FormlyAttributes } from '@ngx-formly/core';
 import { FormlyFieldSelectProps, FormlySelectOptionsPipe } from '@ngx-formly/core/select';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
@@ -58,8 +58,12 @@ export class FormlySpartanMulticheckbox extends FormlySpartanFieldType<
     props: { descriptionFirst: true, labelClass: 'gap-1 text-foreground' },
   };
 
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  /** What the user just picked, until the form control has it. */
+  private picked?: Pick<FieldTypeConfig['formControl'], 'value'>;
+
   protected isChecked(optionValue: any): boolean {
-    const { value } = this.formControl;
+    const { value } = this.picked ?? this.formControl;
     return this.props.type === 'array' ? Array.isArray(value) && value.includes(optionValue) : !!value?.[optionValue];
   }
 
@@ -67,10 +71,15 @@ export class FormlySpartanMulticheckbox extends FormlySpartanFieldType<
     const { value } = this.formControl;
     if (this.props.type === 'array') {
       const others = (Array.isArray(value) ? value : []).filter((v) => v !== optionValue);
-      this.formControl.setValue(checked ? [...others, optionValue] : others);
+      this.picked = { value: checked ? [...others, optionValue] : others };
     } else {
-      this.formControl.setValue({ ...value, [optionValue]: checked });
+      this.picked = { value: { ...value, [optionValue]: checked } };
     }
+    // The app can replace the value while the form control updates. helm sees that only if it had the picked one.
+    this.changeDetector.detectChanges();
+    const next = this.picked.value;
+    this.picked = undefined;
+    this.formControl.setValue(next);
     // No ControlValueAccessor is bound to the control, so report the interaction here.
     this.formControl.markAsDirty();
     this.formControl.markAsTouched();
