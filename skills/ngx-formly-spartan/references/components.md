@@ -27,7 +27,11 @@ A form control is a helm component or directive that a form can bind to. Search 
 - `NG_VALUE_ACCESSOR`. helm often gets it from a brain directive through `hostDirectives`.
 - directives for native `input`, `textarea` and `select` elements, such as `hlmInput`. Angular supplies the value accessor for those.
 
-One control can give more than one type: helm's checkbox makes both `checkbox` (yes or no) and `multicheckbox` (several options).
+Leave out brain controls that no helm component in the project uses, and controls that only restyle one you already have, such as the input inside `input-group`.
+
+One control can give more than one type: helm's checkbox makes both `checkbox` (yes or no) and `multicheckbox` (several options). The other way round, a separate helm version for picking several options (`hlm-select-multiple`) is the same type with `props.multiple`. A version whose model has another shape, such as a date range, is its own type. If the user doesn't say which version they want, create the simplest one, for example a single date opened by a button, and name the others in your report.
+
+Name a type after its helm folder (`native-select`, `date-picker`), or after the component when the folder has several types (`date-range-picker`). Formly's own names win where they exist: `radio`, not `radio-group`.
 
 ## Shape of a field type
 
@@ -124,7 +128,7 @@ A user's `fieldGroupClassName`, such as `grid grid-cols-2 gap-4`, then overrides
 
 - Single by default. `props.multiple` uses the multiple version of helm's select.
 - Grouped options show under their group label. They can be mixed with ungrouped ones, in the original order.
-- `props.compareWith(optionValue, value)` decides which options are selected. Call it only when both values are set, and compare with `Object.is` otherwise. Users write comparators such as `(a, b) => a.id === b.id`, which throw on an empty field.
+- `props.compareWith(optionValue, value)` decides which options are selected. Call it only when both values are set (not `null`, `undefined` or `''`), and compare with `Object.is` otherwise. Users write comparators such as `(a, b) => a.id === b.id`, which throw on an empty field.
 - The trigger shows the option's label, or `props.placeholder` when nothing is selected. With `multiple`, the labels are joined with commas. spartan calls `itemToString` with the whole list for the trigger, and with a single value for each item, so handle both. While no option matches the value, for example because the options are still loading, show nothing rather than the raw value.
 - Give helm the same label function until the options change.
 - Write the item markup out twice, once inside each version of the select. spartan finds the items with content queries, so a shared `ng-template` doesn't work.

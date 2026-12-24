@@ -236,6 +236,24 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
       expect(host.model['value']).toEqual(second.value);
     });
 
+    it.skipIf(c.noValueAccessor)('saves the picked value when focus leaves with updateOn blur', async () => {
+      const { host, el, field, settle, outside } = await render(
+        { value: first.value },
+        {},
+        { modelOptions: { updateOn: 'blur' } },
+      );
+      c.control(field).focus();
+      await c.pick(field, second.shown, settle);
+      // A click outside also closes a list that is still open.
+      const button = el.querySelector<HTMLElement>('#outside')!;
+      button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      button.click();
+      outside();
+      await settle();
+      expect(host.model['value']).toEqual(second.value);
+      expect(c.shows(field)).toEqual(second.shown);
+    });
+
     it('is named by the label, with unique ids', async () => {
       const { f, field } = await render();
       const labelId = `${f.id}-label`;

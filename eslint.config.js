@@ -11,7 +11,6 @@ module.exports = defineConfig([
       'src/schematics/**/*.d.ts',
       'demo/src/assets/stackblitz/**/*.ts',
       'cypress.config.ts',
-      'skills/**/spike/**',
       'demo/src/app/ui/ui-spartan/helm/**',
     ],
   },

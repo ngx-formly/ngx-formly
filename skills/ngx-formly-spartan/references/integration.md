@@ -87,7 +87,7 @@ Some controls open a popup that takes the focus. It renders at the end of the pa
 
 The input, textarea, checkbox and radio group mark themselves touched on blur. The select doesn't: spartan marks it touched only when its list closes. Call `markAsTouched()` when focus leaves the trigger while `aria-expanded` isn't `true`. The multicheckbox has no control bound to it, so call `markAsTouched()` when focus leaves the group.
 
-For any control, the rule is the same: touched when focus leaves the whole field, not before and not only when a popup closes.
+For any other control, the rule is: touched when focus leaves the whole field, not before and not only when a popup closes. The checkbox, switch and select may also be bound directly. spartan then marks them as soon as the user toggles them or closes the list, as in a hand-written spartan form. That alone is no reason for the adapter below.
 
 ## `props.change` on composite controls
 
@@ -107,10 +107,10 @@ Bind `[formControl]` to helm only when the control reads and writes the model's 
 
 - helm wants a list, a string or an object where the model has something else;
 - helm shows nothing usable for an empty value, so the template must supply something. Only the display gets it, never the model;
-- helm marks the control as touched too early, for example on every change or when a popup closes. The directive leaves `onTouched` out, and the type marks the control when focus leaves;
+- helm marks the control as touched too early, for example on every change or when a popup closes. The directive calls the form's `onTouched` callback when focus leaves instead. Don't use `markAsTouched()` for that: with `updateOn: 'blur'`, the callback is what saves the value;
 - helm's output also emits when the form writes a value. The directive compares with the value it holds, so only the user's changes are left.
 
-When options are involved, giving helm the option objects as values, or their indexes where only strings work, avoids most of the conversion. Options with an empty value then work without the key handling the select needs.
+When options are involved, giving helm the option objects as values, or their indexes where only strings work, avoids most of the conversion. Options with an empty value then work without the key handling described under [Select options with an empty value](#select-options-with-an-empty-value). The select can be built this way too, and is often simpler. Pick one way and don't mix them. If a list in the model has values without an option, keep them when the user picks another one.
 
 Watch for these:
 
@@ -125,11 +125,13 @@ Watch for these:
 - The tabindex goes to the elements that take focus. In a radio group or multicheckbox that means every option, never the group.
 - On the checkbox and select, `aria-*` attributes go to the inner button, except `aria-describedby`, which spartan manages. On a radio group or multicheckbox they stay on the group.
 
-Repeat this after each render (`ngAfterViewChecked`), because options and attributes can change. Take the values from `props`, not from the host: `formlyAttributes` writes each value only once, and helm can remove it again.
+Repeat this after each render, for example with `afterEveryRender`, because options and attributes can change. `ngAfterViewChecked` misses the times when only helm's own view updates. Take the values from `props`, not from the host: `formlyAttributes` writes each value only once, and helm can remove it again.
 
 ## Select options with an empty value
 
 spartan treats `null`, `undefined` and `''` as "nothing selected". Users still expect a "None" option to work:
+
+This applies when helm gets the option values themselves:
 
 - **Label:** spartan shows the placeholder for these values. Pass the matching option's label as the placeholder when there is one. Compare with spartan's own `value()`, because `formControl.value` is out of date with `updateOn: 'submit'`.
 - **Keyboard:** with Enter or Space, spartan closes the list without selecting a `null` or `undefined` option. Handle the key before spartan does: listen in the capture phase (`Renderer2.listen` with `{ capture: true }`), take `keyManager.activeItem`, and call `select(item.value())` on the select. `viewChild(BrnSelectBaseToken)` gives you either version. The item's own `select()` is protected. Stop the event as well, or Enter opens the list again. That also stops `formlyAttributes`, so call `props.keydown` yourself.
@@ -143,6 +145,7 @@ Look for these in the user's helm source. They are the stock names in spartan 1.
 - `label`: `[hlmLabel]`.
 - `input` and `textarea`: `[hlmInput]` / `[hlmTextarea]` with `id`.
 - `checkbox`: `hlm-checkbox` with `inputId`, `required`, `disabled`, `checked`, `forceInvalid` and the `checkedChange` output.
+  Don't bind `[required]` on an element that also has `[formControl]`: Angular's own required validator matches it, and Formly already validates.
 - `radio-group`: `hlm-radio-group` with the `valueChange` output; `hlm-radio` with `value`, `inputId` and `disabled`; `hlm-radio-indicator`.
 - `select`: `hlm-select` and `hlm-select-multiple` with `itemToString`, `isItemEqualToValue` and the `valueChange` output; `hlm-select-trigger` with `buttonId`; `hlm-select-value` with `placeholder`; `hlm-select-content` with `*hlmSelectPortal`; `hlm-select-group`; `hlm-select-label`; `hlm-select-item` with `value` and `disabled`.
 
