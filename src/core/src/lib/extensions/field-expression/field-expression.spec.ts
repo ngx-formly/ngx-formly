@@ -53,6 +53,27 @@ describe('registered field expression functions', () => {
     expect(() => options.checkExpressions(field)).toThrow('Invalid expression: model.name.slice(1, 4)');
   });
 
+  it.each([
+    ['default', {}, 'field.root.model.address?.city'],
+    ['default', {}, "field.root.get('address.city').model.city"],
+    ['CSP-safe', withFormlyFieldExpression(), 'field.root.model.address?.city'],
+  ])('reads the main model through field.root with the %s evaluator: %s %s', (_, config, expression) => {
+    const field: FormlyFieldConfig = { key: 'name', expressions: { 'props.label': expression } };
+    const root: FormlyFieldConfig = {
+      model: { address: { city: 'Paris' } },
+      fieldGroup: [
+        { key: 'address', fieldGroup: [{ key: 'city' }] },
+        { key: 'team', fieldGroup: [{ key: 'captain', fieldGroup: [field] }] },
+      ],
+    };
+    createExpressionBuilder(config).build(root);
+    expect(field.props.label).toBe('Paris');
+
+    root.model.address.city = 'Tunis';
+    root.options.checkExpressions(root);
+    expect(field.props.label).toBe('Tunis');
+  });
+
   it('evaluates arguments on demand and updates the JSON field when the model changes', () => {
     const canEdit = vi.fn(
       (role: string, key: string, level: number) => role === 'admin' && key === 'city' && level > 1,

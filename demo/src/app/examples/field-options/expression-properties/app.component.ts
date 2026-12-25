@@ -58,6 +58,25 @@ export class AppComponent {
       ],
     },
     {
+      key: 'address',
+      fieldGroup: [
+        {
+          key: 'location',
+          fieldGroup: [
+            {
+              key: 'city',
+              type: 'input',
+              props: {
+                label: 'Nested field reading the main model',
+                placeholder: 'This one is disabled if there is no text in the first input',
+              },
+              expressions: { 'props.disabled': '!field.root.model.text' },
+            },
+          ],
+        },
+      ],
+    },
+    {
       props: { label: 'Container group (cascadeDisabled: false)' },
       cascadeDisabled: false,
       expressions: { 'props.disabled': '!model?.text' },

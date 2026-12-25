@@ -186,6 +186,11 @@ export interface FormlyFieldConfig<Props = FormlyFieldProps & { [additionalPrope
   readonly parent?: FormlyFieldConfig;
 
   /**
+   * The topmost field of the form. On the topmost field, returns the field itself.
+   */
+  readonly root?: FormlyFieldConfig;
+
+  /**
    * The form options.
    */
   readonly options?: FormlyFormOptions;
