@@ -26,6 +26,36 @@ const renderComponent = (field: FormlyFieldConfig, config = {}) => {
 };
 
 describe('Array Field Type', () => {
+  it('should give added rows access to the topmost field', () => {
+    const { field, query, queryAll, detectChanges } = renderComponent({
+      key: 'rows',
+      type: 'array',
+      model: { title: 'Main', rows: [{}] },
+      fieldArray: {
+        fieldGroup: [
+          {
+            key: 'name',
+            type: 'input',
+            expressions: { 'props.placeholder': 'field.root.model.title + field.parent.key' },
+          },
+        ],
+      },
+    });
+    const array = query('formly-array').componentInstance as ArrayTypeComponent;
+    const placeholders = () => field.fieldGroup.map((row) => row.fieldGroup[0].props.placeholder);
+
+    array.add();
+    detectChanges();
+    expect(queryAll('input').length).toBe(2);
+    expect(placeholders()).toEqual(['Main0', 'Main1']);
+
+    array.remove(0);
+    detectChanges();
+    expect(placeholders()).toEqual(['Main0']);
+    expect(field.fieldGroup[0].fieldGroup[0].root).toBe(field.root);
+    expect(field.root.parent).toBeUndefined();
+  });
+
   it.each([false, true])(
     'should keep the surviving row when an edited row is removed (signalForms: %s)',
     (signalForms) => {

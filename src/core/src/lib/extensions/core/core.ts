@@ -23,15 +23,20 @@ export class CoreExtension implements FormlyExtension {
   constructor(private config: FormlyConfig) {}
 
   prePopulate(field: FormlyFieldConfigCache) {
-    const root = field.parent;
+    const parent = field.parent;
     this.initRootOptions(field);
-    if (root) {
-      Object.defineProperty(field, 'options', { get: () => root.options, configurable: true });
+    if (parent) {
+      Object.defineProperty(field, 'options', { get: () => parent.options, configurable: true });
       Object.defineProperty(field, 'model', {
-        get: () => (hasKey(field) && field.fieldGroup ? getFieldValue(field) : root.model),
+        get: () => (hasKey(field) && field.fieldGroup ? getFieldValue(field) : parent.model),
         configurable: true,
       });
     }
+
+    Object.defineProperty(field, 'root', {
+      get: () => (field.parent ? field.parent.root : field),
+      configurable: true,
+    });
 
     Object.defineProperty(field, 'get', {
       value: (key: FormlyFieldConfig['key']) => getField(field, key),
