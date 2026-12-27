@@ -77,6 +77,10 @@ export function unregisterControl(field: FormlyFieldConfigCache, emitEvent = fal
     field._controlActive = false;
   }
   const control = field.formControl;
+  if (!control) {
+    // The field is still waiting for its component.
+    return;
+  }
   const fieldIndex = control._fields ? control._fields.indexOf(field) : -1;
   if (fieldIndex !== -1) {
     control._fields.splice(fieldIndex, 1);

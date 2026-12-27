@@ -23,10 +23,6 @@ import { of } from 'rxjs';
 export class FieldFormExtension implements FormlyExtension {
   private root: FormlyFieldConfigCache;
   prePopulate(field: FormlyFieldConfigCache) {
-    if (!this.root) {
-      this.root = field;
-    }
-
     if (field.parent) {
       Object.defineProperty(field, 'form', {
         get: () => field.parent!.formControl,
@@ -36,6 +32,10 @@ export class FieldFormExtension implements FormlyExtension {
   }
 
   onPopulate(field: FormlyFieldConfigCache) {
+    if (!this.root) {
+      this.root = field;
+    }
+
     if (field.hasOwnProperty('fieldGroup') && !hasKey(field)) {
       defineHiddenProp(field, 'formControl', field.form);
     } else {
@@ -186,7 +186,7 @@ export class FieldFormExtension implements FormlyExtension {
     const c = field.formControl;
     if (c?._fields?.length > 1 && c._fields.some((f) => f[type].length > 0)) {
       return true;
-    } else if (field[type].length > 0) {
+    } else if (field[type]?.length > 0) {
       return true;
     }
 

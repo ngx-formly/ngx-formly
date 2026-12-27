@@ -113,6 +113,7 @@
           { "path": "/examples/advanced/i18n", "label": "i18n ngx-translate (Translations)" },
           { "path": "/examples/advanced/i18n-alternative", "label": "i18n ngx-translate (alternative approach)" },
           { "path": "/examples/advanced/json-schema", "label": "Json schema" },
+          { "path": "/examples/advanced/lazy-types", "label": "Lazy Loaded Types" },
           { "path": "/examples/advanced/repeating-section", "label": "Repeating Section (Array type)" },
           { "path": "/examples/advanced/repeating-section-input", "label": "Repeating Section With Length Input" },
           { "path": "/examples/advanced/multi-step-form", "label": "Multi-Step Form (Stepper)" },

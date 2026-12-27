@@ -15,6 +15,27 @@ describe('Server side rendering', () => {
     });
   });
 
+  it('should render and hydrate lazy types and wrappers', () => {
+    cy.request('/lazy')
+      .its('body')
+      .should('contain', 'lazy wrapper')
+      .and('contain', 'input label')
+      .and('contain', 'placeholder="lazy placeholder"')
+      .and('not.contain', 'Form loading');
+
+    cy.on('window:before:load', (win) => cy.spy(win.console, 'error').as('consoleError'));
+    cy.visit('/lazy');
+    cy.contains('Form ready');
+    cy.get('formly-app-lazy [ngh]').should('not.exist');
+    cy.get('input').should('have.length', 2);
+    cy.get('.lazy-wrapper input[placeholder="lazy placeholder"]')
+      .should('have.value', 'lazy default')
+      .clear()
+      .type('Angular 22');
+    cy.get('pre').should('contain', '"lazy": "Angular 22"');
+    cy.get('@consoleError').should('not.have.been.called');
+  });
+
   it('should render material ui', () => {
     cy.request('/material')
       .its('body')

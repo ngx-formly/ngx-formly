@@ -1,0 +1,11 @@
+@if (opened()) {
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    @if (formly.initializing()) {
+      <p role="status">Loading the form…</p>
+    }
+    <formly-form #formly [model]="model" [fields]="fields" [options]="options" [form]="form"></formly-form>
+    <button type="submit" class="btn btn-primary submit-button" [disabled]="!form.valid">Submit</button>
+  </form>
+} @else {
+  <button type="button" class="btn btn-primary" (click)="opened.set(true)">Open the form</button>
+}

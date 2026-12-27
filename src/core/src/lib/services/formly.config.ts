@@ -1,4 +1,4 @@
-import { Injectable, ComponentRef, Type } from '@angular/core';
+import { ComponentRef, Injectable, Injector, Type, reflectComponentType, runInInjectionContext } from '@angular/core';
 import { FieldType } from './../templates/field.type';
 import { reverseDeepMerge } from './../utils';
 import {
@@ -12,11 +12,20 @@ import {
   ValidationMessageOption,
   ExtensionOption,
   FormlyFieldConfigPresetProvider,
+  FormlyComponentLoader,
 } from '../models';
 import { FieldWrapper } from '../templates/field.wrapper';
 
+type ComponentLoader = FormlyComponentLoader<unknown>;
+
 function defaultShowValidation(field: FieldType) {
   return field.formControl?.touched || field.options.parentForm?.submitted || !!field.field.validation?.show;
+}
+
+function assertSingleComponent(kind: string, { name, component, loadComponent }: TypeOption | WrapperOption) {
+  if (component && loadComponent) {
+    throw new Error(`[Formly Error] The ${kind} "${name}" cannot use both \`component\` and \`loadComponent\`.`);
+  }
 }
 
 /**
@@ -44,6 +53,9 @@ export class FormlyConfig {
   presets: { [name: string]: FormlyFieldConfig | FormlyFieldConfigPresetProvider } = {};
   private extensionsByPriority: Record<number, { [name: string]: FormlyExtension }> = {};
   private componentRefs: Record<string, ComponentRef<FieldType>> = {};
+  // Every form registers the configuration again, so the results are kept by loader.
+  private loadedComponents = new WeakMap<ComponentLoader, Type<unknown>>();
+  private componentLoads = new Map<ComponentLoader, Promise<void>>();
 
   addConfig(config: ConfigOption | ConfigOption[]) {
     if (Array.isArray(config)) {
@@ -85,6 +97,7 @@ export class FormlyConfig {
     if (Array.isArray(options)) {
       options.forEach((option) => this.setType(option));
     } else {
+      assertSingleComponent('type', options);
       if (!this.types[options.name]) {
         this.types[options.name] = <TypeOption>{ name: options.name };
       }
@@ -96,6 +109,14 @@ export class FormlyConfig {
           }
         },
       );
+
+      // The last registration of a type wins, whichever way it provides the component.
+      if (options.loadComponent) {
+        this.types[options.name].loadComponent = options.loadComponent;
+        this.types[options.name].component = this.loadedComponents.get(options.loadComponent) as Type<FieldType>;
+      } else if (options.component) {
+        delete this.types[options.name].loadComponent;
+      }
     }
   }
 
@@ -179,8 +200,93 @@ export class FormlyConfig {
     this.componentRefs = {};
   }
 
+  /** @ignore @internal Returns the loaders of the components that are required by the field and not loaded yet. */
+  getPendingLoaders(field: FormlyFieldConfig, includeChildren = false): ComponentLoader[] {
+    const loaders = new Set<ComponentLoader>();
+    const visited = new Set<unknown>();
+    const visitChildren = ({ fieldGroup, fieldArray }: FormlyFieldConfig) => {
+      if (includeChildren) {
+        fieldGroup?.forEach(visit);
+        if (typeof fieldArray !== 'function') {
+          visit(fieldArray);
+        }
+      }
+    };
+    const visit = (f: FormlyFieldConfig) => {
+      if (!f || visited.has(f)) {
+        return;
+      }
+      visited.add(f);
+
+      const type = f.type ?? (f.fieldGroup ? 'formly-group' : undefined);
+      let wrappers = f.wrappers;
+      let typeWrappers: string[];
+      let resolved = false;
+      let option = typeof type === 'string' ? this.types[type] : undefined;
+      for (const parents = new Set<TypeOption>(); option && !parents.has(option); option = this.types[option.extends]) {
+        parents.add(option);
+        if (!resolved && !option.component && option.loadComponent) {
+          loaders.add(option.loadComponent);
+        }
+        resolved ||= !!option.component || !!option.loadComponent;
+        wrappers ??= option.defaultOptions?.wrappers;
+        typeWrappers ??= option.wrappers;
+        if (option.defaultOptions && !visited.has(option)) {
+          visited.add(option);
+          visitChildren(option.defaultOptions);
+        }
+      }
+
+      (wrappers ?? typeWrappers)?.forEach((name) => {
+        const wrapper = typeof name === 'string' ? this.wrappers[name] : undefined;
+        if (wrapper?.loadComponent && !wrapper.component) {
+          loaders.add(wrapper.loadComponent);
+        }
+      });
+      visitChildren(f);
+    };
+    visit(field);
+
+    return [...loaders];
+  }
+
+  /** @ignore @internal */
+  isLoaded(loader: ComponentLoader) {
+    return this.loadedComponents.has(loader);
+  }
+
+  /** @ignore @internal Loads a component once. A failed load is not kept, so that the next form can try again. */
+  loadComponent(loader: ComponentLoader, injector: Injector): Promise<void> {
+    if (!this.componentLoads.has(loader)) {
+      const load = async () => {
+        try {
+          const result = await runInInjectionContext(injector, loader);
+          const component = (result && 'default' in result ? result.default : result) as Type<unknown>;
+          const isStandalone = component && reflectComponentType(component)?.isStandalone;
+          if (!isStandalone) {
+            throw new Error('[Formly Error] `loadComponent` must return a standalone component.');
+          }
+
+          this.loadedComponents.set(loader, component);
+          [...Object.values(this.types), ...Object.values(this.wrappers)]
+            .filter((option) => option.loadComponent === loader)
+            .forEach((option) => (option.component = component as Type<FieldType> & Type<FieldWrapper>));
+        } finally {
+          this.componentLoads.delete(loader);
+        }
+      };
+      // Start after the entry is stored, so that a loader which throws synchronously is removed as well.
+      this.componentLoads.set(loader, Promise.resolve().then(load));
+    }
+
+    return this.componentLoads.get(loader);
+  }
+
   setWrapper(options: WrapperOption) {
-    this.wrappers[options.name] = options;
+    assertSingleComponent('wrapper', options);
+    this.wrappers[options.name] = options.loadComponent
+      ? { ...options, component: this.loadedComponents.get(options.loadComponent) as Type<FieldWrapper> }
+      : options;
     if (options.types) {
       options.types.forEach((type) => {
         this.setTypeWrapper(type, options.name);
@@ -265,7 +371,7 @@ export class FormlyConfig {
     }
 
     const extendedType = this.getType(this.types[name].extends);
-    if (!this.types[name].component) {
+    if (!this.types[name].component && !this.types[name].loadComponent) {
       this.types[name].component = extendedType.component;
     }
 

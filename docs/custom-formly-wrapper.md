@@ -150,3 +150,7 @@ Sometimes you always want a components with certain wrappers.
   };
   ```
 You can do this by setting the `wrappers: ['form-field']` to that type in the config
+
+## Lazy loading wrappers
+
+Register a wrapper with `loadComponent` instead of `component` to download it the first time a form uses it. See [Lazy Loading Types](https://formly.dev/guide/custom-formly-field#lazy-loading-types).

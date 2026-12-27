@@ -31,6 +31,8 @@ export interface FormlyFieldConfigCache extends FormlyFieldConfig {
     };
   };
   _hide?: boolean;
+  /** The field cannot be rendered yet because its type or a wrapper is not loaded. */
+  _pending?: boolean;
   _validators?: ValidatorFn[];
   _asyncValidators?: AsyncValidatorFn[];
   _componentRefs?: (ComponentRef<FieldType> | EmbeddedViewRef<FieldType>)[];
