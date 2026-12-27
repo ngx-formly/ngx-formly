@@ -19,7 +19,7 @@ import {
 } from '@angular/core';
 import { isLeafControl } from '../extensions/field-form/utils';
 import { FormlyConfig } from '../services/formly.config';
-import { loadRenderedField } from '../services/root-builders';
+import { loadRenderedField } from '../services/field-loader';
 import { FormlyFieldConfig, FormlyFieldConfigCache, FormlyHookConfig } from '../models';
 import {
   defineHiddenProp,
