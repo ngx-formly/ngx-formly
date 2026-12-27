@@ -35,6 +35,7 @@ export class CoreExtension implements FormlyExtension {
 
     Object.defineProperty(field, 'root', {
       get: () => (field.parent ? field.parent.root : field),
+      enumerable: false,
       configurable: true,
     });
 

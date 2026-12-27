@@ -251,6 +251,16 @@ describe('CoreExtension', () => {
       expect(child.root).toBe(second);
       expect(second.root).toBe(second);
     });
+
+    it('should stay non-enumerable when the config has its own root property', () => {
+      const child = { key: 'city', root: 'custom' } as unknown as FormlyFieldConfig;
+      const root: FormlyFieldConfig = { model: {}, fieldGroup: [child] };
+      createBuilder({ extensions: ['core'] }).build(root);
+
+      expect(child.root).toBe(root);
+      expect(Object.keys(child)).not.toContain('root');
+      expect(() => JSON.stringify(child)).not.toThrow();
+    });
   });
 
   describe('assign model to fields', () => {
