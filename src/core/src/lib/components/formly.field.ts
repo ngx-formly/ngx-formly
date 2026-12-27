@@ -19,6 +19,7 @@ import {
 } from '@angular/core';
 import { isLeafControl } from '../extensions/field-form/utils';
 import { FormlyConfig } from '../services/formly.config';
+import { loadRenderedField } from '../services/root-builders';
 import { FormlyFieldConfig, FormlyFieldConfigCache, FormlyHookConfig } from '../models';
 import {
   defineHiddenProp,
@@ -109,11 +110,15 @@ export class FormlyField implements DoCheck, OnInit, OnChanges, AfterContentInit
   }
 
   ngOnDestroy() {
+    const initialized = !this.pendingHooks.some(([name]) => name === 'onInit');
+    this.pendingHooks = [];
     this.resetRefs(this.field);
     this.hostObservers.forEach((hostObserver) => hostObserver.unsubscribe());
     this.hooksObservers.forEach((unsubscribe) => unsubscribe());
     this.valueChangesUnsubscribe();
-    this.triggerHook('onDestroy');
+    if (initialized) {
+      this.field?.hooks?.onDestroy?.(this.field);
+    }
   }
 
   private renderField(
@@ -186,9 +191,7 @@ export class FormlyField implements DoCheck, OnInit, OnChanges, AfterContentInit
   private triggerHook(name: keyof FormlyHookConfig, changes?: SimpleChanges) {
     if (this.isPending) {
       // The field is not built, so its hooks and value changes start when its component is loaded.
-      if (name !== 'onDestroy') {
-        this.pendingHooks.push([name, changes]);
-      }
+      this.pendingHooks.push([name, changes]);
       if (name === 'onChanges' && changes.field && !changes.field.firstChange) {
         this.valueChangesUnsubscribe();
         this.hostObservers.forEach((hostObserver) => hostObserver.unsubscribe());
@@ -264,7 +267,7 @@ export class FormlyField implements DoCheck, OnInit, OnChanges, AfterContentInit
     }
 
     // require Formly build
-    if (!this.field.options || this.isPending) {
+    if (!this.field.options || this.isPending || (!this.field.hide && loadRenderedField(this.field))) {
       this.detectFieldBuild = true;
 
       return;
@@ -291,6 +294,10 @@ export class FormlyField implements DoCheck, OnInit, OnChanges, AfterContentInit
               this.renderer.removeAttribute(this.elementRef.nativeElement, 'class');
             }
           } else {
+            if (!firstChange && loadRenderedField(this.field)) {
+              this.detectFieldBuild = true;
+              return;
+            }
             this.renderField(containerRef, this.field);
             if (this.field.className) {
               this.renderer.setAttribute(this.elementRef.nativeElement, 'class', this.field.className);

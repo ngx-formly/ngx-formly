@@ -276,6 +276,7 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
     }
     this.waiting = false;
 
+    this.builder.root = this.field;
     this.builder.build(this.field);
     this.valueChangesUnsubscribe = this.valueChanges();
     if (this.clearedControls.size) {
@@ -341,8 +342,13 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
       }
     }
     if (form) {
+      const { errors } = form;
       form.addValidators(this.loadingValidator);
-      form.setErrors({ ...form.errors, ...this.loadingValidator() });
+      if (form.asyncValidator) {
+        // Stop a running check, whose result would replace the error.
+        form.updateValueAndValidity({ emitEvent: false });
+      }
+      form.setErrors({ ...errors, ...form.errors, ...this.loadingValidator() });
     }
   }
 

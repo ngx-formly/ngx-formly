@@ -11,15 +11,19 @@ import {
   PendingTasks,
   ViewContainerRef,
 } from '@angular/core';
-import { UntypedFormGroup, UntypedFormArray, FormGroupDirective } from '@angular/forms';
+import { FormControl, UntypedFormGroup, UntypedFormArray, FormGroupDirective } from '@angular/forms';
 import { FormlyConfig } from './formly.config';
+import { getRoot, rootBuilders } from './root-builders';
 import { FormlyFieldConfig, FormlyFormOptions, FormlyFieldConfigCache, ConfigOption } from '../models';
 import {
+  clone,
   defineHiddenProp,
   observe,
   disableTreeValidityCall,
   getFieldValue,
   getKeyPath,
+  hasKey,
+  isEqualValue,
   isHiddenField,
   isSignalRequired,
 } from '../utils';
@@ -29,10 +33,27 @@ import { FORMLY_SIGNAL_FORMS } from '../signal-forms';
 type Loader = ReturnType<FormlyConfig['getPendingLoaders']>[number];
 
 const buildOwners = new WeakMap<FormlyFormOptions['build'], { field: FormlyFieldConfig }>();
-const rootBuilders = new WeakMap<FormlyFieldConfig, FormlyFormBuilder>();
 
 function isAttached(field: FormlyFieldConfigCache): boolean {
   return !field.parent || (!!field.parent.fieldGroup?.includes(field) && isAttached(field.parent));
+}
+
+const loadingValidator = () => ({ formlyLoading: true });
+
+/** Parent types can read the control and the props of their children, also while these wait for a component. */
+function setPlaceholder(field: FormlyFieldConfigCache) {
+  if (!field) {
+    return;
+  }
+
+  field.props ??= {};
+  if (!hasKey(field) && field.fieldGroup) {
+    field.fieldGroup.forEach(setPlaceholder);
+  } else if (!field.formControl) {
+    const value = hasKey(field) && field.parent ? getFieldValue(field) : field.defaultValue;
+    defineHiddenProp(field, 'formControl', new FormControl(value, loadingValidator));
+    defineHiddenProp(field, '_placeholder', true);
+  }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -41,6 +62,8 @@ export class FormlyFormBuilder implements OnDestroy {
   onLoad?: () => void;
   /** @ignore @internal False until the components that the current fields need are loaded. */
   initialized = true;
+  /** @ignore @internal The root field of the form component. Other fields do not affect its form. */
+  root?: FormlyFieldConfig;
   /** Fields that wait for a component, including those whose component failed to load. */
   private readonly pendingFields = new Map<FormlyFieldConfigCache, { loaders: Loader[]; attached: boolean }>();
   private readonly loading = new Set<Loader>();
@@ -107,6 +130,7 @@ export class FormlyFormBuilder implements OnDestroy {
           options.checkExpressions?.(field, true);
           options._detectChanges?.(field);
         }
+        this.checkComponents(field);
       });
 
       if (!controlsForCheck) {
@@ -158,15 +182,30 @@ export class FormlyFormBuilder implements OnDestroy {
       }
     });
 
-    return this.pendingFields.size > 0;
+    return this.formFields.length > 0;
   }
 
   /** @ignore @internal */
   get isLoading() {
-    return (
-      this.hasPendingFields &&
-      [...this.pendingFields.values()].some(({ loaders }) => loaders.some((loader) => this.loading.has(loader)))
+    return this.formFields.some((field) =>
+      this.pendingFields.get(field).loaders.some((loader) => this.loading.has(loader)),
     );
+  }
+
+  /** The waiting fields of the form, without those that a component builds on its own. */
+  private get formFields() {
+    return [...this.pendingFields.keys()].filter((field) => isAttached(field) && getRoot(field) === this.root);
+  }
+
+  /** @ignore @internal */
+  loadRenderedField(field: FormlyFieldConfigCache): boolean {
+    const waiting = this.waitFor(field, this.config.getPendingLoaders(field));
+    if (waiting) {
+      // The field is being rendered, so update the form afterwards.
+      void Promise.resolve().then(() => !this.destroyed && this.onLoad?.());
+    }
+
+    return waiting;
   }
 
   /** @ignore @internal Loads the components that are known before the first build. Returns null if there are none. */
@@ -213,12 +252,8 @@ export class FormlyFormBuilder implements OnDestroy {
             return;
           }
 
-          try {
-            this.buildLoadedFields();
-            this.onLoad?.();
-          } catch (error) {
-            this.injector.get(ErrorHandler).handleError(error);
-          }
+          this.buildLoadedFields();
+          this.onLoad?.();
         });
       });
 
@@ -227,13 +262,9 @@ export class FormlyFormBuilder implements OnDestroy {
 
   private buildLoadedFields() {
     const { initialized } = this;
-    [...this.pendingFields].forEach(([field, { loaders, attached }]) => {
-      // A previous iteration can already have built the field.
-      if (
-        !this.pendingFields.has(field) ||
-        (attached && !isAttached(field)) ||
-        !loaders.every((loader) => this.config.isLoaded(loader))
-      ) {
+    const targets = new Map<FormlyFieldConfigCache, FormlyFieldConfigCache[]>();
+    this.pendingFields.forEach(({ loaders, attached }, field) => {
+      if ((attached && !isAttached(field)) || !loaders.every((loader) => this.config.isLoaded(loader))) {
         return;
       }
 
@@ -242,18 +273,65 @@ export class FormlyFormBuilder implements OnDestroy {
       while (target.parent && attached && (target === field || !target.fieldArray)) {
         target = target.parent;
       }
+      targets.set(target, [...(targets.get(target) ?? []), field]);
+    });
+
+    targets.forEach((fields, target) => {
+      // A previous build can already have included or removed these fields.
+      const entries = fields
+        .map((field) => [field, this.pendingFields.get(field)] as const)
+        .filter(([field, entry]) => entry && (!entry.attached || isAttached(field)));
+      if (!entries.length) {
+        return;
+      }
 
       const options = target.options;
       const initialModel = options._initialModel;
-      this.build(target);
-      if (!target.parent) {
-        // The user may have changed the model since the first build.
-        options._initialModel = initialModel;
-      } else if (target !== field && initialized) {
-        // Default values of the first build are not reported either.
-        options.fieldChanges.next({ field: target, value: getFieldValue(target), type: 'valueChanges' });
+      const previousValue = clone(getFieldValue(target));
+      try {
+        this.build(target);
+      } catch (error) {
+        // Keep the fields waiting, so that an incomplete form is not valid and the other fields are still built.
+        entries.forEach(([field, entry]) => {
+          defineHiddenProp(field, '_pending', true);
+          this.pendingFields.set(field, entry);
+        });
+        this.injector.get(ErrorHandler).handleError(error);
+        return;
+      } finally {
+        if (!target.parent) {
+          // The user may have changed the model since the first build.
+          options._initialModel = initialModel;
+        }
+      }
+
+      const value = getFieldValue(target);
+      // Default values of the first build are not reported either.
+      if (target.parent && !fields.includes(target) && initialized && !isEqualValue(previousValue, value)) {
+        options.fieldChanges.next({ field: target, value, type: 'valueChanges' });
       }
     });
+  }
+
+  /** The loaders of the type, without which the field cannot be built. */
+  private getTypeLoaders(field: FormlyFieldConfigCache) {
+    const { type, fieldGroup, options } = field;
+
+    // Without a view the component is never created, so only the rendering has to wait.
+    return options?._viewContainerRef ? this.config.getPendingLoaders({ type, fieldGroup, wrappers: [] }) : [];
+  }
+
+  /** Finds the types and wrappers that were set during the build, for example by an expression. */
+  private checkComponents(field: FormlyFieldConfigCache) {
+    if (!field) {
+      return;
+    }
+
+    this.waitFor(field, this.config.getPendingLoaders(field));
+    // The children of a field without its type are not built.
+    if (!this.getTypeLoaders(field).length) {
+      field.fieldGroup?.forEach((f) => this.checkComponents(f));
+    }
   }
 
   private _build(field: FormlyFieldConfigCache) {
@@ -261,18 +339,20 @@ export class FormlyFormBuilder implements OnDestroy {
       return;
     }
 
+    if (field._placeholder) {
+      delete field._placeholder;
+      delete (field as { formControl?: unknown }).formControl;
+    }
+
     const extensions = Object.values(this.config.extensions);
     extensions.forEach((extension) => extension.prePopulate?.(field));
-    // Without a view the component is never created, so only the rendering has to wait.
-    const canSkip = !!field.options?._viewContainerRef;
-    const { type, fieldGroup } = field;
-    if (canSkip && this.waitFor(field, this.config.getPendingLoaders({ type, fieldGroup, wrappers: [] }))) {
+    if (this.waitFor(field, this.getTypeLoaders(field))) {
+      setPlaceholder(field);
       return;
     }
     extensions.forEach((extension) => extension.onPopulate?.(field));
     field.fieldGroup?.forEach((f) => this._build(f));
     extensions.forEach((extension) => extension.postPopulate?.(field));
-    this.waitFor(field, this.config.getPendingLoaders(field));
   }
 
   private _setOptions(field: FormlyFieldConfigCache) {

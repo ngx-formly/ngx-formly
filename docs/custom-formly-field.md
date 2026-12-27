@@ -135,7 +135,7 @@ Use the `initializing` signal of `<formly-form>` to display a loading message:
 
 Until then the form has no controls, so `form.get('start')` returns `null`, and functions such as `options.resetModel` are not defined. If you pass no `[form]`, Formly creates it with the fields. The form stays invalid with the error `formlyLoading`.
 
-The types inside a `fieldArray` object are loaded with the form. A `fieldArray` function can return a type that was not known at that point. Only the new field then waits for its component, while the rest of the form stays usable. The form is invalid until the field is ready.
+The types inside a `fieldArray` object are loaded with the form. A `fieldArray` function can return a type that was not known at that point. Only the new field then waits for its component, while the rest of the form stays usable. The form is invalid until the field is ready, and `field.formControl` is a temporary, invalid control that is not part of the form.
 
 ### When a component fails to load
 

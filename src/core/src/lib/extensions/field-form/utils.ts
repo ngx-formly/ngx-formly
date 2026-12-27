@@ -133,13 +133,29 @@ export function findControl(field: FormlyFieldConfigCache): AbstractControl {
   }
 
   // Hidden fields retain controls even when they are absent from the registered form tree.
-  return findArrayControl(field.form, getKeyPath(field)) || field.form?.get(getKeyPath(field));
+  const path = getKeyPath(field);
+  const control: FormlyFieldConfigCache['formControl'] = findArrayControl(field.form, path) || field.form?.get(path);
+  if (
+    field.form instanceof UntypedFormArray &&
+    control?._fields?.length &&
+    !control._fields.some((f) => `${getKeyPath(f)}` === `${path}`)
+  ) {
+    // Rows without a control, such as those that wait for a component, shift the controls of the next rows.
+    return null;
+  }
+
+  return control;
 }
 
 function findArrayControl(form: FormlyFieldConfigCache['formControl'], path: string[]) {
   for (const owner of form?._fields || []) {
     const target: FormlyFieldConfigCache = owner.fieldArray && getField(owner, path);
-    if (target?.formControl && !target._controlOwner?.destroyed && target.shareFormControl !== false) {
+    if (
+      target?.formControl &&
+      !target._placeholder &&
+      !target._controlOwner?.destroyed &&
+      target.shareFormControl !== false
+    ) {
       return target.formControl;
     }
   }
