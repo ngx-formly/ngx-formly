@@ -444,6 +444,19 @@ describe.each(modes)('Formly spartan field types (%s)', (_mode, extraProviders) 
       expect(seen).toEqual([['forms']]);
     });
 
+    it('shows each option of a group', async () => {
+      const options = [
+        { label: 'Angular', value: 'ng', group: 'Tools' },
+        { label: 'Forms', value: 'forms', group: 'Tools' },
+      ];
+      const f: FormlyFieldConfig = { ...field(), props: { ...field().props, options } };
+      const { el, host, settle } = await render([f]);
+      expect(el.querySelectorAll('[role=checkbox]').length).toBe(2);
+      document.getElementById(`${f.id}_1`)!.click();
+      await settle();
+      expect(host.model['topics']).toEqual(['forms']);
+    });
+
     it('focuses the control when field.focus is set in code', async () => {
       const onFocus = vi.fn();
       const f: FormlyFieldConfig = { ...field(), focus: true, props: { ...field().props, focus: onFocus } };
@@ -670,6 +683,22 @@ describe.each(modes)('Formly spartan field types (%s)', (_mode, extraProviders) 
       itemNamed('English').click();
       await settle();
       expect(seen).toEqual(['en']);
+    });
+
+    it.each([
+      ['single', false, 'en', 'fr'],
+      ['multiple', true, ['en'], ['fr']],
+    ])('does not call props.change for a value set in code while the list is open (%s)', async (...args) => {
+      const [, multiple, before, after] = args;
+      const change = vi.fn();
+      const f: FormlyFieldConfig = { ...field(), props: { ...field().props, multiple, change } };
+      const { settle } = await render([f], { lang: before });
+      document.getElementById(f.id!)!.click();
+      await settle();
+      f.formControl!.setValue(after, { emitEvent: false });
+      await settle();
+      expect(selected()).toEqual(['French']);
+      expect(change).not.toHaveBeenCalled();
     });
 
     it('renders grouped and ungrouped options', async () => {

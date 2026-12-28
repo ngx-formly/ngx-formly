@@ -29,7 +29,7 @@ Inspect `package.json`, the lockfile and the app's existing Formly registration.
 - the app's component selector prefix. If a lint rule (`@angular-eslint/component-selector`) enforces one, the default `selectorPrefix` becomes `<prefix>-formly-spartan`. `prefix` in `angular.json` or `project.json` alone doesn't count, because every CLI app has it;
 - how Formly is registered (`provideFormlyCore` / `provideFormlyConfig`, or `FormlyModule.forRoot`). Also check whether another UI adapter, such as `withFormlyBootstrap()`, already registers the same type names.
 
-If Formly isn't installed, install `@ngx-formly/core` with the project's package manager, at the major that matches the project's Angular version. Do this after step 3, so that nothing changes if you have to stop there.
+If Formly isn't installed, install `@ngx-formly/core` with the project's package manager, at the major that matches the project's Angular version. Do this only once the user has picked their types in step 4, so that nothing changes if you have to stop before that.
 
 ## 3. Find spartan
 

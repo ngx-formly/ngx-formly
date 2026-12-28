@@ -131,6 +131,7 @@ A user's `fieldGroupClassName`, such as `grid grid-cols-2 gap-4`, then overrides
 
 ## Select
 
+- Bind it through the adapter from [integration.md](integration.md#controls-with-another-value-shape), with the option objects as helm's values.
 - Single by default. `props.multiple` uses the multiple version of helm's select.
 - Grouped options show under their group label. They can be mixed with ungrouped ones, in the original order.
 - `props.compareWith(optionValue, value)` decides which options are selected. Call it only when both values are set (not `null`, `undefined` or `''`), and compare with `Object.is` otherwise. Users write comparators such as `(a, b) => a.id === b.id`, which throw on an empty field.
@@ -138,7 +139,7 @@ A user's `fieldGroupClassName`, such as `grid grid-cols-2 gap-4`, then overrides
 - Give helm the same label function until the options change.
 - Write the item markup out twice, once inside each version of the select. spartan finds the items with content queries, so a shared `ng-template` doesn't work.
 - Put ungrouped options in an `hlm-select-group` without a label, because the group carries the padding.
-- Options with the value `null`, `undefined` or `''` can be picked by mouse and keyboard, and show their label. See the select notes in [integration.md](integration.md).
+- Options with the value `null`, `undefined` or `''` can be picked by mouse and keyboard, and show their label.
 
 ## Any other form control
 
@@ -172,7 +173,7 @@ spartan adds form controls over time, and projects write their own. This skill d
 
 ## Options
 
-Radio, select, multicheckbox and other types with options read `props.options` through the `formlySelectOptions` pipe from `@ngx-formly/core/select`, followed by `async`. That covers arrays, observables and Formly's `labelProp`, `valueProp` and `groupProp`. Options can arrive after the first render, so nothing may assume they're there from the start.
+Radio, select, multicheckbox and other types with options read `props.options` through the `formlySelectOptions` pipe from `@ngx-formly/core/select`, followed by `async`. That covers arrays, observables and Formly's `labelProp`, `valueProp` and `groupProp`. With groups, the pipe returns items with a `label` and the options in `group`, mixed with ungrouped options. Show the groups where helm has an element for them. Elsewhere, as in the radio and multicheckbox, show their options as one flat list: looping over the items directly would render each group as one broken option. Options can arrive after the first render, so nothing may assume they're there from the start.
 
 ## Registration
 
