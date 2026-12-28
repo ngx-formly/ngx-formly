@@ -151,6 +151,13 @@ describe('ng-add-schematic', () => {
     );
   });
 
+  it('directs library users to select an application', async () => {
+    const project = 'my-lib';
+    appTree = await runner.runExternalSchematic('@schematics/angular', 'library', { name: project }, appTree);
+    await expect(runner.runSchematic('ng-add', { project }, appTree)).rejects.toThrow(/my-lib.*application/);
+    expect(runner.tasks).toHaveLength(0);
+  });
+
   describe('standalone applications', () => {
     const project = 'standalone';
     const mainPath = '/projects/standalone/src/main.ts';
@@ -212,6 +219,92 @@ describe('ng-add-schematic', () => {
       );
       expect(tree.readContent('/package.json')).toBe(original);
       expect(runner.tasks).toHaveLength(0);
+    });
+
+    it.each([
+      ['importProvidersFrom', 'FormlyModule', 'importProvidersFrom(FormlyModule.forRoot())'],
+      ['makeEnvironmentProviders', 'provideFormlyCore', 'makeEnvironmentProviders([provideFormlyCore()])'],
+    ])('preserves Formly registered through %s', async (wrapper, symbol, registration) => {
+      const config = `
+        import { ${wrapper} } from '@angular/core';
+        import { ${symbol} } from '@ngx-formly/core';
+        export const appConfig = { providers: [${registration}] };
+      `;
+      appTree.overwrite(configPath, config);
+      const tree = await runner.runSchematic('ng-add', { project }, appTree);
+      expect(tree.readContent(configPath)).toBe(config);
+    });
+
+    it('follows a local provider list inside an aliased Angular wrapper', async () => {
+      const config = `
+        import { makeEnvironmentProviders as wrap } from '@angular/core';
+        import { provideFormlyCore } from '@ngx-formly/core';
+        const local = [provideFormlyCore()];
+        export const appConfig = { providers: [wrap(local)] };
+      `;
+      appTree.overwrite(configPath, config);
+      const tree = await runner.runSchematic('ng-add', { project }, appTree);
+      expect(tree.readContent(configPath)).toBe(config);
+    });
+
+    it.each(['(provideFormlyCore)', 'register'])('preserves Formly called via %s', async (callee) => {
+      const config = `
+        import { provideFormlyCore } from '@ngx-formly/core';
+        const register = provideFormlyCore;
+        export const appConfig = { providers: [${callee}()] };
+      `;
+      appTree.overwrite(configPath, config);
+      const tree = await runner.runSchematic('ng-add', { project }, appTree);
+      expect(tree.readContent(configPath)).toBe(config);
+    });
+
+    it('requests manual setup when a barrel re-exports the provider', async () => {
+      appTree.create('/projects/standalone/src/app/barrel.ts', "export { provideFormlyCore } from '@ngx-formly/core';");
+      appTree.overwrite(configPath, `
+        import { provideFormlyCore as setup } from './barrel';
+        export const appConfig = { providers: [setup()] };
+      `);
+      await expect(runner.runSchematic('ng-add', { project }, appTree)).rejects.toThrow(/provideFormlyCore manually/);
+    });
+
+    it.each(['...modules', 'modules'])('requests manual setup for importProvidersFrom(%s)', async (argument) => {
+      appTree.create('/projects/standalone/src/app/modules.ts', `
+        import { FormlyModule } from '@ngx-formly/core';
+        export const modules = [FormlyModule.forRoot()];
+      `);
+      appTree.overwrite(configPath, `
+        import { importProvidersFrom } from '@angular/core';
+        import { modules } from './modules';
+        export const appConfig = { providers: [importProvidersFrom(${argument})] };
+      `);
+      await expect(runner.runSchematic('ng-add', { project }, appTree)).rejects.toThrow(/provideFormlyCore manually/);
+    });
+
+    it('adds Formly alongside unrelated NgModule imports', async () => {
+      appTree.overwrite(configPath, `
+        import { importProvidersFrom } from '@angular/core';
+        import { ReactiveFormsModule } from '@angular/forms';
+        export const appConfig = { providers: [importProvidersFrom(ReactiveFormsModule)] };
+      `);
+      const tree = await runner.runSchematic('ng-add', { project }, appTree);
+      expect(tree.readContent(configPath)).toContain(
+        'importProvidersFrom(ReactiveFormsModule), provideFormlyCore([withFormlyFieldExpression()])',
+      );
+    });
+
+    it.each([
+      ['{ shared }', 'shared'],
+      ['* as config', 'config.shared'],
+    ])('requests manual setup for an imported provider list via %s', async (bindings, reference) => {
+      appTree.create('/projects/standalone/src/app/shared.ts', `
+        import { provideFormlyCore } from '@ngx-formly/core';
+        export const shared = [provideFormlyCore()];
+      `);
+      appTree.overwrite(configPath, `
+        import ${bindings} from './shared';
+        export const appConfig = { providers: [...${reference}] };
+      `);
+      await expect(runner.runSchematic('ng-add', { project }, appTree)).rejects.toThrow(/provideFormlyCore manually/);
     });
 
     const providerCall = "provideFormlyCore([withFormlyFieldExpression({ functions: { label: () => 'City' } })])";
