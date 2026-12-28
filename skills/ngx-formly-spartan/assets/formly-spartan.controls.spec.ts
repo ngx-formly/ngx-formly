@@ -431,6 +431,15 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
         expect(host.model['value']).toBeNull();
         expect(c.shows(field)).toEqual('None');
       });
+
+      it('lets the user pick an option with the value null in an empty field', async () => {
+        const withNone = [{ label: 'None', value: null }, ...options];
+        const { f, host, field, settle } = await render({}, { options: withNone });
+        await c.pick(field, 'None', settle);
+        expect(host.model).toEqual({ value: null });
+        expect(f.formControl!.dirty).toBe(true);
+        expect(c.shows(field)).toEqual('None');
+      });
     }
   });
 });

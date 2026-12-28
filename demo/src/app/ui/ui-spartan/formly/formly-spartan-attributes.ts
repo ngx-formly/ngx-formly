@@ -15,9 +15,23 @@ import { DISABLED_CONTROL, FOCUSABLE_CONTROLS } from './formly-spartan-focus';
 /** Elements that take `aria-required`. The others, such as a slider or a group of checkboxes, have no required state. */
 const ARIA_REQUIRED = '[role=radiogroup], [role=combobox], [role=checkbox], [role=switch], [role=listbox]';
 
+/** Attributes that only work on the text box itself. */
+const TEXT_BOX_ATTRIBUTES = [
+  'autocapitalize',
+  'autocorrect',
+  'enterkeyhint',
+  'inputmode',
+  'maxlength',
+  'minlength',
+  'pattern',
+  'readonly',
+  'spellcheck',
+];
+
 /**
- * Moves `props.tabindex`, `props.required` and the `aria-*` entries of `props.attributes` from the `formlyAttributes`
- * host to the controls inside it, where they take effect. On a group of options, all but the tabindex are for the group.
+ * Moves `props.tabindex`, `props.readonly`, `props.required` and the `aria-*` and text box entries of
+ * `props.attributes` from the `formlyAttributes` host to the controls inside it, where they take effect. On a group of
+ * options, all but the tabindex are for the group.
  */
 @Directive({ selector: '[formlySpartanAttributes]' })
 export class FormlySpartanAttributes {
@@ -33,6 +47,8 @@ export class FormlySpartanAttributes {
   private readonly renderer = inject(Renderer2);
   private readonly a11y = inject(BrnFieldA11yService, { optional: true });
   private applied: string[] = [];
+  /** The tabindex that helm gave a control, to put back when the user's is removed. */
+  private readonly ownTabindex = new WeakMap<Element, string | null>();
 
   constructor() {
     effect(() => this.linkDescriptions());
@@ -49,7 +65,12 @@ export class FormlySpartanAttributes {
       controls
         // A disabled element that isn't a form element must stay out of the tab order.
         .filter((control) => name !== 'tabindex' || !control.matches(DISABLED_CONTROL))
-        .forEach((control) => this.write(control, name, attributes[name]));
+        .filter((control) => !TEXT_BOX_ATTRIBUTES.includes(name) || control.matches('input'))
+        .forEach((control) =>
+          name === 'tabindex'
+            ? this.writeTabindex(control, attributes[name])
+            : this.write(control, name, attributes[name]),
+        );
       this.write(this.host, name, undefined);
     }
     if (!this.optionGroup()) {
@@ -86,21 +107,38 @@ export class FormlySpartanAttributes {
   }
 
   private controlAttributes(): Record<string, string | number> {
-    const { attributes = {}, tabindex } = this.field().props ?? {};
+    const { attributes = {}, readonly, tabindex } = this.field().props ?? {};
     const result: Record<string, string | number> = {};
     const controlTabindex = attributes['tabindex'] ?? tabindex;
     if (controlTabindex != null) {
       result['tabindex'] = controlTabindex;
     }
     if (!this.optionGroup()) {
+      if (readonly) {
+        result['readonly'] = '';
+      }
       for (const [name, value] of Object.entries(attributes)) {
         // spartan manages aria-describedby itself.
         if (name.startsWith('aria-') && name !== 'aria-describedby' && value != null) {
           result[name] = value;
+        } else if (TEXT_BOX_ATTRIBUTES.includes(name.toLowerCase()) && value != null) {
+          result[name.toLowerCase()] = value;
         }
       }
     }
     return result;
+  }
+
+  private writeTabindex(control: Element, value: string | number | undefined): void {
+    if (value !== undefined) {
+      if (!this.ownTabindex.has(control)) {
+        this.ownTabindex.set(control, control.getAttribute('tabindex'));
+      }
+      this.write(control, 'tabindex', value);
+    } else if (this.ownTabindex.has(control)) {
+      this.write(control, 'tabindex', this.ownTabindex.get(control) ?? undefined);
+      this.ownTabindex.delete(control);
+    }
   }
 
   private write(element: Element, name: string, value: string | number | undefined): void {

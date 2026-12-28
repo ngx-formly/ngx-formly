@@ -27,7 +27,7 @@ export interface OptionList {
 export abstract class FormlySpartanOptionsFieldType<
   F extends FormlyFieldConfig<FormlySpartanOptionProps>,
 > extends FormlySpartanFieldType<F> {
-  private list?: OptionList;
+  protected list?: OptionList;
   private selected: FormlySelectOption[] = [];
 
   /** Always text: Formly's JSON Schema service uses the values of an enum as labels, which can be numbers. */
@@ -77,15 +77,18 @@ export abstract class FormlySpartanOptionsFieldType<
   /** Stores the value of the picked option, or an empty value when the user cleared it. */
   protected pickOption(
     control: FormlySpartanValue,
-    { options }: OptionList,
+    list: OptionList,
     option: FormlySelectOption | null | undefined,
   ): void {
-    // Clearing must not pick an option that has the value null.
-    const cleared: null | undefined = options.some(({ value }) => value === null) ? undefined : null;
-    const value = option ? option.value : cleared;
+    const value = option ? option.value : this.emptyValue(list);
     if (!Object.is(value, control.value())) {
       control.pick(value, true);
     }
+  }
+
+  /** The value of a cleared field, which must not be the value of an option. */
+  protected emptyValue({ options }: OptionList): null | undefined {
+    return options.some(({ value }) => value === null) ? undefined : null;
   }
 
   private isEqual(optionValue: unknown, value: unknown): boolean {

@@ -117,17 +117,18 @@ When options are involved, giving helm the option objects as values, or their in
 Watch for these:
 
 - An app can replace the picked value in `valueChanges`. Render the picked value first, before you update the form control, or helm sees no change and keeps showing it.
-- In a radio group or a select, also a native one, an option with the value `null` can be picked while the field is still `undefined`. That is a change by the user.
+- In a radio group, a select, also a native one, or an autocomplete, an option with the value `null` can be picked while the field is still `undefined`. That is a change by the user.
 - The group's `role`, id, label and `formlyAttributes` stay on helm's radio group. Only the adapter and `[formControl]` go on the element around it.
 - Pass helm the same list or object until its content changes.
 - Some controls show one input and store another, for example a search text next to a value. Both need the initial value.
 
 ## Attributes on composite controls
 
-`formlyAttributes` writes `props.attributes`, `props.tabindex` and `props.required` to its host. Move them to where they take effect, and off the host:
+`formlyAttributes` writes `props.attributes`, `props.tabindex`, `props.readonly` and `props.required` to its host. Move them to where they take effect, and off the host:
 
-- The tabindex goes to the elements that take focus. In a radio group or multicheckbox that means every option, never the group.
+- The tabindex goes to the elements that take focus. In a radio group or multicheckbox that means every option, never the group. When the user's tabindex is removed, put back the one helm gave the element: a `span` such as a slider thumb can't be reached with the keyboard without it.
 - On the checkbox and select, `aria-*` attributes go to the inner button, except `aria-describedby`, which spartan manages. On a radio group or multicheckbox they stay on the group.
+- `props.readonly`, and attributes for a text box such as `maxlength` or `inputmode`, go to the inner `input` of a control the user can type in, such as the autocomplete. Its list, clear button and keys must not change a read-only value either.
 - `props.required` has to reach assistive technology, because the `*` in the label is hidden from it. Set `aria-required` on the radio group itself and on an inner element with the role `combobox`, such as the select's trigger or the autocomplete's input. A native `select` gets the `required` attribute. helm's checkbox and switch have a `required` input. ARIA has no required state for a slider, a plain button or the multicheckbox's `role="group"`, so leave it off there. Follow the flag when it changes.
 
 Repeat this after each render, for example with `afterEveryRender`, because options and attributes can change. `ngAfterViewChecked` misses the times when only helm's own view updates. Take the values from `props`, not from the host: `formlyAttributes` writes each value only once, and helm can remove it again.

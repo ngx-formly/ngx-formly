@@ -1,5 +1,13 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import {
+  afterEveryRender,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldTypeConfig, FormlyAttributes } from '@ngx-formly/core';
 import { FormlySelectOption, FormlySelectOptionsPipe } from '@ngx-formly/core/select';
@@ -58,13 +66,15 @@ export interface FormlySpartanAutocompleteProps extends FormlySpartanOptionProps
     >
       <!-- spartan shows the search in the input, so it needs the text as well. -->
       @let text = textForValue(list, control.value());
-      <hlm-autocomplete-search
+      <hlm-autocomplete
         [autoHighlight]="autoHighlight"
         [itemToString]="itemToString"
-        [value]="text"
+        [isItemEqualToValue]="isSameItem"
+        [value]="shownItem(list, control.value(), text)"
         [search]="text"
         [disabled]="control.disabled()"
-        (valueChange)="control.pick(valueForText(list, $event ?? ''))"
+        (searchChange)="enterText(list, $event)"
+        (valueChange)="enterItem(list, $event)"
         (closed)="search.set('')"
         (change)="$event.stopPropagation()"
       >
@@ -72,7 +82,7 @@ export interface FormlySpartanAutocompleteProps extends FormlySpartanOptionProps
           [inputId]="id"
           [placeholder]="props.placeholder ?? ''"
           [showSearch]="props.showSearch ?? true"
-          [showClear]="!!props.showClear"
+          [showClear]="!!props.showClear && !props.readonly"
         />
         <hlm-autocomplete-content *hlmAutocompletePortal>
           <hlm-autocomplete-empty>{{ emptyText }}</hlm-autocomplete-empty>
@@ -91,7 +101,7 @@ export interface FormlySpartanAutocompleteProps extends FormlySpartanOptionProps
             }
           </div>
         </hlm-autocomplete-content>
-      </hlm-autocomplete-search>
+      </hlm-autocomplete>
     </div>
   `,
 })
@@ -99,8 +109,9 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
   FieldTypeConfig<FormlySpartanAutocompleteProps>
 > {
   private readonly config = injectBrnAutocompleteConfig();
-  /** What the user typed, with the value it stands for, and the options when it is the label of one. */
-  private typed?: { text: string; value: unknown; labelIn?: OptionList };
+  private readonly control = viewChild.required(FormlySpartanValue);
+  /** The text the user typed or picked, and the value and options it was for. */
+  private typed?: { text: string; value: unknown; list: OptionList; isOption: boolean };
 
   /** Filters the options while the list is open. */
   protected readonly search = signal('');
@@ -113,31 +124,84 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
     return this.props.emptyText ?? 'No results found.';
   }
 
-  /** spartan passes an option for each item, and the text for the input. */
+  protected readonly isSameItem = Object.is;
+
+  /** spartan passes an option for each item, and for the input also the typed text. */
   protected readonly itemToString = (item: unknown): string =>
     typeof item === 'string' ? item : this.labelOf(item as FormlySelectOption);
 
+  constructor() {
+    super();
+    afterEveryRender(() => this.matchLateOptions());
+    // spartan opens the list and clears the value from the keyboard, also when the input is read-only.
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
+      'keydown',
+      (event) => {
+        if (this.props.readonly && ['ArrowDown', 'ArrowUp', 'Escape'].includes(event.key)) {
+          event.stopPropagation();
+        }
+      },
+      true,
+    );
+  }
+
   protected textForValue(list: OptionList, value: unknown): string {
-    // Keep the text as typed: another option can have it as its value, or an empty text can stand for "None".
-    if (this.typed && Object.is(this.typed.value, value)) {
-      const { text, labelIn } = this.typed;
-      // New options can have another label for the value, for example in another language.
-      return !labelIn || labelIn === list ? text : (this.optionLabel(list, value) ?? text);
+    if (this.typed && !Object.is(this.typed.value, value)) {
+      this.typed = undefined;
     }
-    return this.optionLabel(list, value) ?? `${value ?? ''}`;
-  }
-
-  private optionLabel(list: OptionList, value: unknown): string | undefined {
     const option = this.findOption(list, value);
-    return option && this.labelOf(option);
+    const label = option && this.labelOf(option);
+    if (this.typed) {
+      // Keep the text as typed: another option can have it as its value, or an empty text can stand for "None".
+      // New options can have another label for the value, for example in another language.
+      const { text, isOption } = this.typed;
+      return isOption && this.typed.list !== list ? (label ?? text) : text;
+    }
+    return label ?? (typeof value === 'string' || typeof value === 'number' ? `${value}` : '');
   }
 
-  protected valueForText(list: OptionList, text: string): unknown {
-    const option = list.options.find((item) => this.labelOf(item) === text && !item.disabled);
-    const value = option ? option.value : text || null;
-    this.typed = { text, value, labelIn: option && list };
+  /** The option whose label is shown, otherwise the text. spartan then reports every option that differs from it. */
+  protected shownItem(list: OptionList, value: unknown, text: string): FormlySelectOption | string | null {
+    const option = this.findOption(list, value);
+    return option && this.labelOf(option) === text ? option : text || null;
+  }
+
+  protected enterText(list: OptionList, text: string): void {
     this.search.set(text);
-    return value;
+    this.storeText(list, text);
+  }
+
+  protected enterItem(list: OptionList, item: unknown): void {
+    if (item) {
+      const option = item as FormlySelectOption;
+      this.store(list, this.labelOf(option), option);
+    } else {
+      this.enterText(list, '');
+    }
+  }
+
+  /** Options can load after the user typed the label of one. */
+  private matchLateOptions(): void {
+    const { typed, list } = this;
+    if (typed?.text && !typed.isOption && list && typed.list !== list) {
+      this.storeText(list, typed.text);
+    }
+  }
+
+  private storeText(list: OptionList, text: string): void {
+    const option = list.options.find((item) => this.labelOf(item) === text && !item.disabled);
+    this.store(list, text, option);
+  }
+
+  private store(list: OptionList, text: string, option: FormlySelectOption | undefined): void {
+    const value = option ? option.value : text || this.emptyValue(list);
+    this.typed = { text, value, list, isOption: !!option };
+    const control = this.control();
+    const current = control.value();
+    if (!Object.is(value, current)) {
+      // An option with the value null is a change in an empty field. An empty text isn't.
+      control.pick(value, !!option || current !== undefined);
+    }
   }
 
   protected matches({ groups }: OptionList, search: string): OptionGroup[] {

@@ -44,6 +44,8 @@ export interface FormlySpartanSliderProps extends FormlySpartanFieldProps {
       controls="[role=slider]"
       (focusLeft)="control.touch()"
       (picked)="reportChange($event)"
+      (keydown)="$event.defaultPrevented && confirmShown(control)"
+      (click)="isOnSlider($event) && confirmShown(control)"
     >
       <hlm-slider
         [id]="id"
@@ -80,6 +82,17 @@ export class FormlySpartanSlider extends FormlySpartanFieldType<FieldTypeConfig<
   }
 
   protected readonly formatTick = (tick: number): string => `${tick}`;
+
+  /** spartan reports nothing when the user picks the number that an empty field already shows. */
+  protected confirmShown(control: FormlySpartanValue): void {
+    if (control.value() == null && !control.disabled()) {
+      control.pick(this.props.range ? [...this.shown] : this.shown[0]);
+    }
+  }
+
+  protected isOnSlider({ target }: Event): boolean {
+    return !!(target as Element).closest('[data-slot=slider-track], [data-slot=slider-thumb]');
+  }
 
   /** helm draws a thumb per number, so an empty field shows the limits. The list stays the same until it changes. */
   protected thumbs(value: unknown): number[] {

@@ -4,7 +4,9 @@ import { FormGroup, ReactiveFormsModule, RequiredValidator } from '@angular/form
 import { By } from '@angular/platform-browser';
 import { FormlyFieldConfig, FormlyForm, provideFormlyCore } from '@ngx-formly/core';
 import { provideFormlySignals } from '@ngx-formly/core/signals';
+import { FormlySelectOption } from '@ngx-formly/core/select';
 import { BrnSlider } from '@spartan-ng/brain/slider';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { withFormlySpartan } from './formly-spartan.config';
 
 @Component({
@@ -217,6 +219,203 @@ describe.each(modes)('Formly spartan demo types (%s)', (_mode, extraProviders) =
       expect(select.selectedOptions[0].textContent!.trim()).toBe('One');
       await pick(select, 'Choose', settle);
       expect(select.selectedOptions[0].textContent!.trim()).toBe('Choose');
+    });
+  });
+
+  describe('options, empty values and attributes', () => {
+    const none = { label: 'None', value: null };
+    const one = { label: 'One', value: 1 };
+    const typeText = async (el: HTMLElement, text: string, settle: () => Promise<void>) => {
+      const input = el.querySelector('input')!;
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+    };
+    const pickItem = async (index: number, settle: () => Promise<void>) => {
+      document.querySelectorAll<HTMLElement>('[role=option]')[index].click();
+      await settle();
+    };
+    const open = async (el: HTMLElement, settle: () => Promise<void>) => {
+      const control = el.querySelector<HTMLElement>('input, button')!;
+      control.focus();
+      control.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', keyCode: 40, bubbles: true }));
+      await settle();
+    };
+
+    it.each(['select', 'autocomplete'])(
+      'stores the picked one of two options with the same label (%s)',
+      async (type) => {
+        const options = [
+          { label: 'Springfield', value: 'IL', group: 'Illinois' },
+          { label: 'Springfield', value: 'MA', group: 'Massachusetts' },
+        ];
+        const { el, host, settle } = await render({ type, props: { options } });
+        await open(el, settle);
+        await pickItem(1, settle);
+        expect(host.model['value']).toBe('MA');
+      },
+    );
+
+    it.each(['before', 'after'])(
+      'stores the picked autocomplete option when its label is typed %s it loads',
+      async (when) => {
+        const options = new BehaviorSubject<(typeof one)[]>(when === 'after' ? [one] : []);
+        const { el, host, settle } = await render({ type: 'autocomplete', props: { options } });
+        await typeText(el, 'One', settle);
+        options.next([one]);
+        await settle();
+        await pickItem(0, settle);
+        expect(host.model['value']).toBe(1);
+      },
+    );
+
+    it.each([
+      ['One', 1, 1],
+      ['None', 0, null],
+    ])('stores the autocomplete option %s picked in an empty field', async (label, index, value) => {
+      const change = vi.fn();
+      const { f, el, host, settle } = await render({ type: 'autocomplete', props: { options: [none, one], change } });
+      await open(el, settle);
+      await pickItem(index, settle);
+      expect(el.querySelector('input')!.value).toBe(label);
+      expect(host.model).toEqual({ value });
+      expect(f.formControl!.dirty).toBe(true);
+      expect(change).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['without', [one]],
+      ['with', [none, one]],
+    ])('stays empty when a cleared autocomplete is loaded again, %s an option for null', async (_name, options) => {
+      const first = await render({ type: 'autocomplete', props: { options } }, { value: 1 });
+      await typeText(first.el, '', first.settle);
+      const saved = { ...first.host.model };
+      TestBed.resetTestingModule();
+      const { el } = await render({ type: 'autocomplete', props: { options } }, saved);
+      expect(el.querySelector('input')!.value).toBe('');
+    });
+
+    it.each([
+      ['nothing', undefined],
+      ['its value', 'de'],
+    ])('shows the label of a value set in code after the user typed %s', async (_name, text) => {
+      const options = [
+        { label: 'Germany', value: 'de' },
+        { label: 'France', value: 'fr' },
+      ];
+      const { f, el, settle } = await render({ type: 'autocomplete', props: { options } });
+      if (text) {
+        await typeText(el, text, settle);
+      }
+      f.formControl!.setValue('fr');
+      await settle();
+      expect(el.querySelector('input')!.value).toBe('France');
+      f.formControl!.setValue('de');
+      await settle();
+      expect(el.querySelector('input')!.value).toBe('Germany');
+    });
+
+    it.each(['select', 'autocomplete'])('shows no raw object while its options load (%s)', async (type) => {
+      const options = new Subject<FormlySelectOption[]>();
+      const compareWith = (a: { id: number }, b: { id: number }) => a.id === b.id;
+      const { el, settle } = await render({ type, props: { options, compareWith } }, { value: { id: 2 } });
+      const shown = () => el.querySelector('input')?.value ?? el.querySelector('button')!.textContent!.trim();
+      expect(shown()).toBe('');
+      options.next([{ label: 'Two', value: { id: 2 } }]);
+      await settle();
+      expect(shown()).toBe('Two');
+    });
+
+    it('matches the typed text again once the options load', async () => {
+      const options = new BehaviorSubject<(typeof one)[]>([]);
+      const change = vi.fn();
+      const { el, host, settle } = await render({ type: 'autocomplete', props: { options, change } });
+      await typeText(el, 'One', settle);
+      expect(host.model['value']).toBe('One');
+      options.next([one]);
+      await settle();
+      expect(host.model['value']).toBe(1);
+      expect(el.querySelector('input')!.value).toBe('One');
+      expect(change.mock.calls.map(([, value]) => value)).toEqual(['One', 1]);
+    });
+
+    it('opens no list and clears nothing in a read-only autocomplete', async () => {
+      const props = { readonly: true, showClear: true, options: [one], attributes: { maxlength: 5 } };
+      const { f, el, host, settle } = await render({ type: 'autocomplete', props }, { value: 1 });
+      const input = el.querySelector('input')!;
+      const press = async (key: string, keyCode: number) => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }));
+        await settle();
+      };
+      await press('ArrowDown', 40);
+      await press('Escape', 27);
+      expect(document.querySelectorAll('[role=option]').length).toBe(0);
+      expect(el.querySelector('[data-slot=autocomplete-clear]')).toBeNull();
+      expect(input.getAttribute('maxlength')).toBe('5');
+      expect(host.model['value']).toBe(1);
+      f.props!.readonly = false;
+      f.options!.detectChanges!(f);
+      await settle();
+      expect(input.readOnly).toBe(false);
+      await press('Escape', 27);
+      expect(host.model['value']).toBeNull();
+    });
+
+    it.each([
+      [false, 0],
+      [true, [0, 100]],
+    ])('stores what an empty slider shows when it is clicked, with range %s', async (range, value) => {
+      const { el, host, settle } = await render({ type: 'slider', props: { range } });
+      expect(host.model).toEqual({});
+      el.querySelector<HTMLElement>('[data-slot=slider-track]')!.click();
+      await settle();
+      expect(host.model['value']).toEqual(value);
+    });
+
+    it('leaves an empty slider empty for other keys and while it is disabled', async () => {
+      const { f, el, host, settle } = await render({ type: 'slider' });
+      const press = async (key: string) => {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        el.querySelector('[role=slider]')!.dispatchEvent(event);
+        await settle();
+      };
+      await press('Tab');
+      f.formControl!.disable();
+      await settle();
+      await press('Home');
+      el.querySelector<HTMLElement>('[data-slot=slider-track]')!.click();
+      await settle();
+      expect(f.formControl!.dirty).toBe(false);
+      expect(host.model['value']).toBeUndefined();
+    });
+
+    it.each(['input', 'autocomplete'])('makes the text box of an %s read-only', async (type) => {
+      const { el } = await render({ type, props: { readonly: true, options: [one] } });
+      expect(el.querySelector('input')!.readOnly).toBe(true);
+    });
+
+    it.each([
+      ['another value', 'ArrowRight', 1],
+      ['the lowest value', 'Home', 0],
+    ])('lets the user set an empty slider to %s', async (_name, key, value) => {
+      const { f, el, host, settle } = await render({ type: 'slider', props: { required: true } });
+      el.querySelector('[role=slider]')!.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+      await settle();
+      expect(host.model['value']).toBe(value);
+      expect(f.formControl!.valid).toBe(true);
+    });
+
+    it.each([
+      ['was never set', undefined],
+      ['is removed', 3],
+    ])('keeps a slider in the tab order when props.tabindex %s', async (_name, tabindex) => {
+      const { f, el, settle } = await render({ type: 'slider', props: { tabindex } }, { value: 20 });
+      f.props!.tabindex = undefined;
+      f.options!.detectChanges!(f);
+      await settle();
+      expect(el.querySelector('[role=slider]')!.getAttribute('tabindex')).toBe('0');
     });
   });
 
