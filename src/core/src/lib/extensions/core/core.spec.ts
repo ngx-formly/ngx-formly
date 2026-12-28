@@ -222,6 +222,47 @@ describe('CoreExtension', () => {
     expect(field.fieldGroup[0]['index']).toEqual(0);
   });
 
+  describe('root', () => {
+    it('should return the topmost field at any depth', () => {
+      const child: FormlyFieldConfig = { key: 'city' };
+      const group: FormlyFieldConfig = { key: 'address', fieldGroup: [{ fieldGroup: [child] }] };
+      const root: FormlyFieldConfig = { model: {}, fieldGroup: [group] };
+      createBuilder({ extensions: ['core'] }).build(root);
+
+      expect(root.root).toBe(root);
+      expect(group.root).toBe(root);
+      expect(child.root).toBe(root);
+      expect(Object.keys(child)).not.toContain('root');
+      expect(() => Object.assign(child, { root: group })).toThrow(TypeError);
+    });
+
+    it('should follow the current form after a rebuild', () => {
+      const builder = createBuilder({ extensions: ['core'] });
+      const child: FormlyFieldConfig = { key: 'city' };
+      const group: FormlyFieldConfig = { key: 'address', fieldGroup: [child] };
+      const first: FormlyFieldConfig = { model: {}, fieldGroup: [group] };
+      builder.build(first);
+      first.options.build();
+      expect(child.root).toBe(first);
+
+      const second: FormlyFieldConfig = { model: {}, fieldGroup: [{ fieldGroup: [group] }] };
+      builder.build(second);
+      expect(group.root).toBe(second);
+      expect(child.root).toBe(second);
+      expect(second.root).toBe(second);
+    });
+
+    it('should stay non-enumerable when the config has its own root property', () => {
+      const child = { key: 'city', root: 'custom' } as unknown as FormlyFieldConfig;
+      const root: FormlyFieldConfig = { model: {}, fieldGroup: [child] };
+      createBuilder({ extensions: ['core'] }).build(root);
+
+      expect(child.root).toBe(root);
+      expect(Object.keys(child)).not.toContain('root');
+      expect(() => JSON.stringify(child)).not.toThrow();
+    });
+  });
+
   describe('assign model to fields', () => {
     it('with simple field', () => {
       const model = { city: 'foo' };

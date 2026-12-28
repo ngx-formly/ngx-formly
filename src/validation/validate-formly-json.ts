@@ -72,6 +72,7 @@ const FIELD_NAMES: (keyof FormlyFieldConfig)[] = [
   'get',
   'model',
   'parent',
+  'root',
   'options',
   'form',
   'formControl',
@@ -288,7 +289,7 @@ function readTargetProperty(path: string) {
 function expressionTargetCorrection(target: string): string | undefined {
   let path = target;
   let root = readTargetProperty(path);
-  while (root && ['parent', 'fieldArray', 'fieldGroup'].includes(root.name)) {
+  while (root && ['parent', 'root', 'fieldArray', 'fieldGroup'].includes(root.name)) {
     path = root.rest;
     if (root.name === 'fieldGroup') {
       const index = readTargetProperty(path);

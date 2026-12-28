@@ -49,6 +49,27 @@ To access into the main model you have to use:
 - `formState`
 - or use the `this.model` defined on your main component, see https://stackblitz.com/edit/angular-formly-6nvp4q
 - or `field.parent.model` to get the parent model value
+- or `field.root.model` to get the main model from a field at any depth, instead of chaining `field.parent.parent`
+
+`field.root` is the topmost field of the form. In a JSON configuration, use it in a string expression:
+
+```json
+{
+  "key": "street",
+  "type": "input",
+  "expressions": {
+    "props.disabled": "!field.root.model.address?.city"
+  }
+}
+```
+
+Use `field.root.get('address.city')` to reach another field by its key path. For a field without a `fieldGroup`, `model` is the model that contains its value, so `field.root.get('address.city').model` returns the `address` object when `city` is nested in an `address` field group.
+
+:::note
+
+The CSP-safe evaluator (`withFormlyFieldExpression()`) does not support `get()` in string expressions. Read `field.root.model` there instead.
+
+:::
 
 ## What is `hooks` in Formly
 

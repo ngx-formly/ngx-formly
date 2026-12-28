@@ -31,6 +31,12 @@ export class CurrencyField extends FieldType<FieldTypeConfig<CurrencyProps>> {
 }
 ```
 
+## Reserved field property `root`
+
+Formly v12 reserves `field.root` as a read-only reference to the topmost field in the form. If you store custom metadata in `root` on a field, move it to `props.root` in TypeScript and stored JSON. Update expressions to read `field.props.root` and write to `'props.root'`.
+
+Move custom `defaultOptions.root` values to `defaultOptions.props.root` too. Otherwise, Formly can merge those defaults into the topmost field and change the form model or disable other controls. Model properties named `root` and fields with `key: 'root'` need no changes.
+
 ## Expressions and visibility
 
 Move `expressionProperties` entries to `expressions` and rename expression targets such as `templateOptions.disabled` to `props.disabled`. A callback now takes the field as its first argument. Read the model from `field.model` and form state from `field.options.formState`.
