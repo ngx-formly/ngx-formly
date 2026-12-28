@@ -54,6 +54,17 @@ describe.each(modes)('Formly spartan demo types (%s)', (_mode, extraProviders) =
     expect(el.querySelector('button')!.getAttribute('aria-required')).toBe('true');
   });
 
+  it('marks a native select as required, and follows the flag', async () => {
+    const { f, el, fixture, settle } = await render({ type: 'native-select', props: { required: true, options: [] } });
+    const select = el.querySelector('select')!;
+    expect(fixture.debugElement.query(By.directive(RequiredValidator))).toBeNull();
+    expect(select.required).toBe(true);
+    f.props!.required = false;
+    f.options!.detectChanges!(f);
+    await settle();
+    expect(select.required).toBe(false);
+  });
+
   it('lets the user pick a radio option again after the app rejected it', async () => {
     const options = [
       { label: 'Free', value: 1 },

@@ -4,7 +4,8 @@
  */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
-@import '@spartan-ng/brain/hlm-tailwind-preset.css';
+/* Only a reference, because the preset also has rules for every dialog backdrop on the site. */
+@reference '@spartan-ng/brain/hlm-tailwind-preset.css';
 
 @source './helm';
 @source './formly';
@@ -28,6 +29,7 @@
 .cdk-overlay-pane:has([data-slot]) {
   /* spartan's default theme. */
   --radius: 0.625rem;
+  --radius-md: calc(var(--radius) * 0.8);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);

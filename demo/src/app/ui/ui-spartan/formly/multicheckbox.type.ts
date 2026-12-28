@@ -8,6 +8,7 @@ import { FormlySpartanFieldProps } from './form-field.wrapper';
 import { FormlySpartanAttributes } from './formly-spartan-attributes';
 import { FormlySpartanFieldType } from './formly-spartan-error-state';
 import { FormlySpartanFocus } from './formly-spartan-focus';
+import { flattenOptions } from './formly-spartan-options';
 
 /** With `type: 'array'` the model is a list of the selected values, otherwise an object with a boolean per value. */
 export interface FormlySpartanMulticheckboxProps extends FormlySpartanFieldProps, FormlyFieldSelectProps {}
@@ -36,7 +37,7 @@ export interface FormlySpartanMulticheckboxProps extends FormlySpartanFieldProps
       [formlySpartanFocus]="field"
       (focusLeft)="formControl.markAsTouched()"
     >
-      @for (option of props.options | formlySelectOptions: field | async; track $index) {
+      @for (option of flattenOptions(props.options | formlySelectOptions: field | async); track $index) {
         <div class="flex items-center gap-3">
           <hlm-checkbox
             [inputId]="id + '_' + $index"
@@ -57,6 +58,8 @@ export class FormlySpartanMulticheckbox extends FormlySpartanFieldType<
   override defaultOptions = {
     props: { descriptionFirst: true, labelClass: 'gap-1 text-foreground' },
   };
+
+  protected readonly flattenOptions = flattenOptions;
 
   private readonly changeDetector = inject(ChangeDetectorRef);
   /** What the user just picked, until the form control has it. */

@@ -9,6 +9,7 @@ import { FormlySpartanFieldProps } from './form-field.wrapper';
 import { FormlySpartanAttributes } from './formly-spartan-attributes';
 import { FormlySpartanFieldType, provideFormlySpartanErrorState } from './formly-spartan-error-state';
 import { FormlySpartanFocus } from './formly-spartan-focus';
+import { flattenOptions } from './formly-spartan-options';
 import { FormlySpartanValue } from './formly-spartan-value';
 
 export interface FormlySpartanRadioProps extends FormlySpartanFieldProps, FormlyFieldSelectProps {}
@@ -51,7 +52,7 @@ export interface FormlySpartanRadioProps extends FormlySpartanFieldProps, Formly
         (focusLeft)="control.touch()"
         (valueChange)="control.pick($event, true)"
       >
-        @for (option of props.options | formlySelectOptions: field | async; track $index) {
+        @for (option of flattenOptions(props.options | formlySelectOptions: field | async); track $index) {
           <div class="flex items-center gap-3">
             <hlm-radio [inputId]="id + '_' + $index" [value]="option.value" [disabled]="!!option.disabled">
               <hlm-radio-indicator indicator />
@@ -67,4 +68,6 @@ export class FormlySpartanRadio extends FormlySpartanFieldType<FieldTypeConfig<F
   override defaultOptions = {
     props: { descriptionFirst: true, labelClass: 'gap-1 text-foreground' },
   };
+
+  protected readonly flattenOptions = flattenOptions;
 }

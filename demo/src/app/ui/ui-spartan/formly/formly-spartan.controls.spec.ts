@@ -87,7 +87,41 @@ const pickDay = async (day: number, settle: Settle) => {
   await settle();
 };
 
+const options = [
+  { label: 'First', value: 1 },
+  { label: 'Second', value: 2 },
+];
+
+const typed = {
+  control: (field: HTMLElement) => field.querySelector<HTMLInputElement>('input, textarea')!,
+  shows: (field: HTMLElement) => field.querySelector<HTMLInputElement>('input, textarea')!.value,
+  pick: async (field: HTMLElement, shown: unknown, settle: Settle) => {
+    const input = field.querySelector<HTMLInputElement>('input, textarea')!;
+    await type(input, `${shown}`, settle);
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+  },
+};
+
 const cases: Case[] = [
+  ...['input', 'textarea'].map((type) => ({
+    type,
+    nativeChange: true,
+    values: [
+      { value: 'one', shown: 'one' },
+      { value: 'two', shown: 'two' },
+    ] as [ModelValue, ModelValue],
+    ...typed,
+  })),
+  {
+    type: 'number',
+    nativeChange: true,
+    values: [
+      { value: 1, shown: '1' },
+      { value: 2, shown: '2' },
+    ],
+    ...typed,
+  },
   {
     type: 'checkbox',
     values: [
@@ -115,16 +149,26 @@ const cases: Case[] = [
   {
     type: 'multicheckbox',
     noValueAccessor: true,
-    props: {
-      type: 'array',
-      options: [
-        { label: 'First', value: 1 },
-        { label: 'Second', value: 2 },
-      ],
-    },
+    props: { type: 'array', options },
     values: [
       { value: [1], shown: ['First'] },
       { value: [1, 2], shown: ['First', 'Second'] },
+    ],
+    control: (field) => field.querySelector('button')!,
+    shows: (field) => Array.from(field.querySelectorAll('button[aria-checked=true]'), (box) => labelOf(field, box)),
+    pick: async (field, _shown, settle) => {
+      field.querySelectorAll('button')[1].click();
+      await settle();
+    },
+  },
+  {
+    type: 'multicheckbox',
+    name: 'multicheckbox with an object',
+    noValueAccessor: true,
+    props: { options },
+    values: [
+      { value: { 1: true }, shown: ['First'] },
+      { value: { 1: true, 2: true }, shown: ['First', 'Second'] },
     ],
     control: (field) => field.querySelector('button')!,
     shows: (field) => Array.from(field.querySelectorAll('button[aria-checked=true]'), (box) => labelOf(field, box)),
@@ -144,6 +188,22 @@ const cases: Case[] = [
       const items = Array.from(document.querySelectorAll<HTMLElement>('[role=option]'));
       items.find((item) => textOf(item) === shown)!.click();
       await settle();
+    },
+  },
+  {
+    type: 'select',
+    name: 'select multiple',
+    props: { multiple: true, options },
+    values: [
+      { value: [1], shown: 'First' },
+      { value: [1, 2], shown: 'First, Second' },
+    ],
+    control: (field) => field.querySelector('button')!,
+    shows: (field) => textOf(field.querySelector('button')),
+    pick: async (field, _shown, settle) => {
+      field.querySelector('button')!.click();
+      await settle();
+      await pickOption('Second', settle);
     },
   },
   {
@@ -217,10 +277,6 @@ const cases: Case[] = [
   },
 ];
 
-const options = [
-  { label: 'First', value: 1 },
-  { label: 'Second', value: 2 },
-];
 const optionValues: [ModelValue, ModelValue] = [
   { value: 1, shown: 'First' },
   { value: 2, shown: 'Second' },
@@ -336,11 +392,16 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
     });
 
     it('shows the old value again when the app puts it back', async () => {
-      const { f, field, settle } = await render({ value: first.value });
+      const change = vi.fn();
+      const { f, field, settle } = await render({ value: first.value }, { change });
       f.formControl!.valueChanges.subscribe(() => f.formControl!.setValue(first.value, { emitEvent: false }));
       await c.pick(field, second.shown, settle);
       expect(f.formControl!.value).toEqual(first.value);
       expect(c.shows(field)).toEqual(first.shown);
+      if (!c.severalChanges) {
+        // Only the pick is a change by the user. Putting the old value back isn't.
+        expect(change).toHaveBeenCalledTimes(1);
+      }
     });
 
     it('calls props.change with the new value, after the model is updated', async () => {
@@ -411,6 +472,31 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
         element.getAttribute('aria-describedby')?.split(' '),
       );
       expect(described.some((ids) => ids?.includes(errorId(f)) && ids.includes(`${f.id}-description`))).toBe(true);
+    });
+
+    it('tells assistive technology whether the field is required', async () => {
+      const { f, field, settle } = await render({}, { required: true });
+      const control = c.control(field);
+      const target = control.closest('[role=radiogroup]') ?? control;
+      // The native attribute means nothing on other elements, such as the one around the control.
+      const isRequired = () =>
+        target.matches('input[required], select[required], textarea[required], [aria-required=true]');
+      // ARIA has no required state for the others, such as a slider, a plain button or a group of checkboxes.
+      const supported =
+        !document.getElementById(f.id!)!.matches('[role=group]') &&
+        target.matches(
+          'input, select, textarea, [role=radiogroup], [role=combobox], [role=checkbox], [role=switch], [role=listbox]',
+        );
+      const setRequired = async (required: boolean) => {
+        f.props!.required = required;
+        f.options!.detectChanges!(f);
+        await settle();
+      };
+      expect(isRequired()).toBe(supported);
+      await setRequired(false);
+      expect(isRequired()).toBe(false);
+      await setRequired(true);
+      expect(isRequired()).toBe(supported);
     });
 
     it('follows validation.show set after rendering', async () => {
@@ -506,6 +592,15 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
         await settle();
         expect(c.shows(field)).toEqual('Second');
         expect(f.formControl!.value).toBe(2);
+      });
+
+      it('lets the user pick an option in a group', async () => {
+        const grouped = options.map((option) => ({ ...option, group: 'Group' }));
+        const { host, field, settle } = await render({ value: first.value }, { options: grouped });
+        expect(c.shows(field)).toEqual('First');
+        await c.pick(field, 'Second', settle);
+        expect(host.model['value']).toBe(2);
+        expect(c.shows(field)).toEqual('Second');
       });
 
       it('lets the user pick an option with the value null', async () => {

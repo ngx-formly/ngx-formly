@@ -12,9 +12,12 @@ import { FormlyFieldConfig } from '@ngx-formly/core';
 import { BrnFieldA11yService } from '@spartan-ng/brain/field';
 import { DISABLED_CONTROL, FOCUSABLE_CONTROLS } from './formly-spartan-focus';
 
+/** Elements that take `aria-required`. The others, such as a slider or a group of checkboxes, have no required state. */
+const ARIA_REQUIRED = '[role=radiogroup], [role=combobox], [role=checkbox], [role=switch], [role=listbox]';
+
 /**
- * Moves `props.tabindex` and the `aria-*` entries of `props.attributes` from the `formlyAttributes` host to the
- * controls inside it, where they take effect. On a group of options the `aria-*` attributes stay on the group.
+ * Moves `props.tabindex`, `props.required` and the `aria-*` entries of `props.attributes` from the `formlyAttributes`
+ * host to the controls inside it, where they take effect. On a group of options, all but the tabindex are for the group.
  */
 @Directive({ selector: '[formlySpartanAttributes]' })
 export class FormlySpartanAttributes {
@@ -53,7 +56,20 @@ export class FormlySpartanAttributes {
       this.write(this.host, 'aria-describedby', undefined);
     }
     this.applied = names;
+    this.moveRequired(controls);
     this.linkDescriptions();
+  }
+
+  private moveRequired(controls: Element[]): void {
+    const { attributes, required } = this.field().props ?? {};
+    this.write(this.host, 'required', undefined);
+    for (const element of this.optionGroup() ? [this.host] : controls) {
+      if (element.matches('select')) {
+        this.write(element, 'required', required ? '' : undefined);
+      } else if (element.matches(ARIA_REQUIRED) && attributes?.['aria-required'] == null) {
+        this.write(element, 'aria-required', required ? 'true' : undefined);
+      }
+    }
   }
 
   private findControls(): Element[] {

@@ -36,7 +36,7 @@ export abstract class FormlySpartanOptionsFieldType<
     if (this.list?.source !== source) {
       this.list = {
         source,
-        options: (source ?? []).flatMap((option) => option.group ?? [option]),
+        options: flattenOptions(source),
         groups: groupOptions(source ?? []),
       };
     }
@@ -80,7 +80,7 @@ export abstract class FormlySpartanOptionsFieldType<
 const isEmpty = (value: unknown) => value === null || value === undefined || value === '';
 
 /** Uses `compareWith` only when both values are set, because users write comparators that read their properties. */
-export function isSameValue(
+function isSameValue(
   compareWith: FormlySpartanOptionProps['compareWith'],
   optionValue: unknown,
   value: unknown,
@@ -88,6 +88,11 @@ export function isSameValue(
   return compareWith && !isEmpty(optionValue) && !isEmpty(value)
     ? compareWith(optionValue, value)
     : Object.is(optionValue, value);
+}
+
+/** All options, without their groups. */
+export function flattenOptions(options: FormlySelectOption[] | null): FormlySelectOption[] {
+  return (options ?? []).flatMap((option) => option.group ?? [option]);
 }
 
 /** Keeps the original order, and collects neighbouring ungrouped options in a group without a label. */
