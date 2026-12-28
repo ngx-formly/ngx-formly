@@ -162,7 +162,9 @@ spartan adds form controls over time, and projects write their own. This skill d
 
 - One value is a plain value (a number, a string, a `Date`), not a list with one item. Use a list only when the user can pick several.
 - Options store their `value`, never their label, and keep its type. A saved value shows its label.
+- A label can be a number, for example from a numeric `enum` in a JSON Schema. Turn it into text before you search in it or compare it with what the user typed.
 - If the user can also type something that isn't an option, store that text as typed. Text that equals an option's label counts as that option.
+- Clearing a field writes `null`. If an option has the value `null`, that option must not appear in the field the user just emptied: write `undefined` instead. This includes the empty option of a native `select`.
 - Rendering a field never changes the model. An empty field stays empty until the user does something.
 
 **Props:** use the names Formly already has (`options`, `min`, `max`, `step`, `placeholder`, `multiple`, `compareWith`), then helm's own input names. Formly treats `min` and `max` as numbers and validates them, so use helm's names for other kinds of limit. Add only inputs a form author would set, and give text shown to users a prop.

@@ -122,13 +122,18 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
     if (this.typed && Object.is(this.typed.value, value)) {
       const { text, labelIn } = this.typed;
       // New options can have another label for the value, for example in another language.
-      return !labelIn || labelIn === list ? text : (this.findOption(list, value)?.label ?? text);
+      return !labelIn || labelIn === list ? text : (this.optionLabel(list, value) ?? text);
     }
-    return this.findOption(list, value)?.label ?? `${value ?? ''}`;
+    return this.optionLabel(list, value) ?? `${value ?? ''}`;
+  }
+
+  private optionLabel(list: OptionList, value: unknown): string | undefined {
+    const option = this.findOption(list, value);
+    return option && this.labelOf(option);
   }
 
   protected valueForText(list: OptionList, text: string): unknown {
-    const option = list.options.find(({ label, disabled }) => label === text && !disabled);
+    const option = list.options.find((item) => this.labelOf(item) === text && !item.disabled);
     const value = option ? option.value : text || null;
     this.typed = { text, value, labelIn: option && list };
     this.search.set(text);
@@ -140,7 +145,7 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
     if (!text) {
       return groups;
     }
-    const isMatch = (option: FormlySelectOption) => option.label.toLowerCase().includes(text);
+    const isMatch = (option: FormlySelectOption) => this.labelOf(option).toLowerCase().includes(text);
     return groups
       .map((group) => ({ ...group, options: group.options.filter(isMatch) }))
       .filter((group) => group.options.length > 0);

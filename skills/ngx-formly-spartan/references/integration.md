@@ -117,7 +117,7 @@ When options are involved, giving helm the option objects as values, or their in
 Watch for these:
 
 - An app can replace the picked value in `valueChanges`. Render the picked value first, before you update the form control, or helm sees no change and keeps showing it.
-- In a radio group, an option with the value `null` can be picked while the field is still `undefined`. That is a change by the user.
+- In a radio group or a select, also a native one, an option with the value `null` can be picked while the field is still `undefined`. That is a change by the user.
 - The group's `role`, id, label and `formlyAttributes` stay on helm's radio group. Only the adapter and `[formControl]` go on the element around it.
 - Pass helm the same list or object until its content changes.
 - Some controls show one input and store another, for example a search text next to a value. Both need the initial value.

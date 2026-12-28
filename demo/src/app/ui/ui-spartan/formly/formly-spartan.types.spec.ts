@@ -167,6 +167,59 @@ describe.each(modes)('Formly spartan demo types (%s)', (_mode, extraProviders) =
     expect(input.value).toBe('Deutschland');
   });
 
+  it.each([
+    ['text', 'One', 'Two'],
+    ['numeric', 1, 2],
+  ])('finds an autocomplete option by its %s label', async (_kind, one, two) => {
+    const options = [
+      { label: one, value: 1 },
+      { label: two, value: 2 },
+    ];
+    // Formly's JSON Schema service uses the values of a numeric enum as labels.
+    const { el, host, settle } = await render({
+      type: 'autocomplete',
+      props: { options } as FormlyFieldConfig['props'],
+    });
+    const input = el.querySelector('input')!;
+    input.value = `${two}`;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(host.model['value']).toBe(2);
+  });
+
+  describe('native select with an option for null', () => {
+    const options = [
+      { label: 'None', value: null },
+      { label: 'One', value: 1 },
+    ];
+    const pick = async (select: HTMLSelectElement, label: string, settle: () => Promise<void>) => {
+      select.value = Array.from(select.options).find((option) => option.textContent!.trim() === label)!.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+    };
+
+    it.each([
+      ['One', 1],
+      ['None', null],
+    ])('stores the picked option %s in an empty field', async (label, value) => {
+      const change = vi.fn();
+      const { f, el, host, settle } = await render({ type: 'native-select', props: { options, change } });
+      await pick(el.querySelector('select')!, label, settle);
+      expect(host.model).toEqual({ value });
+      expect(f.formControl!.dirty).toBe(true);
+      expect(change).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the placeholder again after the user clears it', async () => {
+      const props = { options, placeholder: 'Choose' };
+      const { el, settle } = await render({ type: 'native-select', props }, { value: 1 });
+      const select = el.querySelector('select')!;
+      expect(select.selectedOptions[0].textContent!.trim()).toBe('One');
+      await pick(select, 'Choose', settle);
+      expect(select.selectedOptions[0].textContent!.trim()).toBe('Choose');
+    });
+  });
+
   it.each(['select', 'native-select'])('does not call compareWith with an empty string in a %s', async (type) => {
     const compareWith = vi.fn((a: { id: number }, b: { id: number }) => a.id === b.id);
     const options = [

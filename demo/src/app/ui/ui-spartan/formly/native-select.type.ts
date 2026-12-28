@@ -53,7 +53,7 @@ export interface FormlySpartanNativeSelectProps extends FormlySpartanOptionProps
         [size]="props.size ?? 'default'"
         [value]="selected"
         [disabled]="control.disabled()"
-        (valueChange)="control.pick($event ? list.options[+$event].value : null)"
+        (valueChange)="pickOption(control, list, $event ? list.options[+$event] : null)"
         (change)="$event.stopPropagation()"
       >
         <!-- Without an empty option, the browser would show the first option for an empty field. -->

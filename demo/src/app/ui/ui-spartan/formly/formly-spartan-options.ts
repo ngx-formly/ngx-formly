@@ -3,6 +3,7 @@ import { FormlyFieldConfig } from '@ngx-formly/core';
 import { FormlyFieldSelectProps, FormlySelectOption } from '@ngx-formly/core/select';
 import { FormlySpartanFieldProps } from './form-field.wrapper';
 import { FormlySpartanFieldType } from './formly-spartan-error-state';
+import { FormlySpartanValue } from './formly-spartan-value';
 
 export interface FormlySpartanOptionProps extends FormlySpartanFieldProps, FormlyFieldSelectProps {
   /** Decides whether an option is selected. Called only when both values are set. */
@@ -29,7 +30,8 @@ export abstract class FormlySpartanOptionsFieldType<
   private list?: OptionList;
   private selected: FormlySelectOption[] = [];
 
-  protected readonly labelOf = (option: FormlySelectOption): string => option.label;
+  /** Always text: Formly's JSON Schema service uses the values of an enum as labels, which can be numbers. */
+  protected readonly labelOf = (option: FormlySelectOption): string => `${option.label ?? ''}`;
 
   /** Prepares the options for the template. The result stays the same object until the options change. */
   protected optionList(source: FormlySelectOption[] | null): OptionList {
@@ -70,6 +72,20 @@ export abstract class FormlySpartanOptionsFieldType<
       return !option || added.delete(option);
     });
     return [...kept, ...Array.from(added, (option) => option.value)];
+  }
+
+  /** Stores the value of the picked option, or an empty value when the user cleared it. */
+  protected pickOption(
+    control: FormlySpartanValue,
+    { options }: OptionList,
+    option: FormlySelectOption | null | undefined,
+  ): void {
+    // Clearing must not pick an option that has the value null.
+    const cleared: null | undefined = options.some(({ value }) => value === null) ? undefined : null;
+    const value = option ? option.value : cleared;
+    if (!Object.is(value, control.value())) {
+      control.pick(value, true);
+    }
   }
 
   private isEqual(optionValue: unknown, value: unknown): boolean {
