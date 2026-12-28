@@ -3,7 +3,7 @@ import { UntypedFormArray, UntypedFormGroup } from '@angular/forms';
 import { FieldType } from './field.type';
 import { clone, assignFieldValue, getFieldValue, getField, getKeyPath, hasKey } from '../utils';
 import { FormlyFieldConfig, FormlyExtension, FormlyFieldConfigCache } from '../models';
-import { shareControlWhenBuilt } from '../services/field-loader';
+import { shareControl, shareControlWhenBuilt } from '../services/field-loader';
 import { registerControl, unregisterControl, findControl, clearFormlyValidators } from '../extensions/field-form/utils';
 
 export interface FieldArrayTypeConfig<T = FormlyFieldConfig['props']> extends FormlyFieldConfig<T> {
@@ -122,7 +122,7 @@ export abstract class FieldArrayType<F extends FormlyFieldConfig = FieldArrayTyp
         return;
       }
       if (target?.formControl) {
-        registerControl(field, target.formControl);
+        shareControl(field, target.formControl);
       }
     });
     fixedFields.forEach((field) => {

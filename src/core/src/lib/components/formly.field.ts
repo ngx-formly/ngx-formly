@@ -1,5 +1,7 @@
 import {
+  ChangeDetectorRef,
   Component,
+  inject,
   Input,
   ViewContainerRef,
   ViewChild,
@@ -9,7 +11,9 @@ import {
   OnInit,
   OnChanges,
   OnDestroy,
+  AfterContentChecked,
   AfterContentInit,
+  AfterViewChecked,
   AfterViewInit,
   Renderer2,
   ElementRef,
@@ -47,7 +51,17 @@ import { FormlyFieldTemplates } from './formly.template';
   styleUrls: ['./formly.field.scss'],
   standalone: true,
 })
-export class FormlyField implements DoCheck, OnInit, OnChanges, AfterContentInit, AfterViewInit, OnDestroy {
+export class FormlyField
+  implements
+    DoCheck,
+    OnInit,
+    OnChanges,
+    AfterContentInit,
+    AfterContentChecked,
+    AfterViewInit,
+    AfterViewChecked,
+    OnDestroy
+{
   /** The field config. */
   @Input() field: FormlyFieldConfig;
   @ViewChild('container', { read: ViewContainerRef, static: true }) viewContainerRef!: ViewContainerRef;
@@ -56,6 +70,7 @@ export class FormlyField implements DoCheck, OnInit, OnChanges, AfterContentInit
   private componentRefs: (ComponentRef<FieldType> | EmbeddedViewRef<FieldType>)[] = [];
   private hooksObservers: (() => void)[] = [];
   private detectFieldBuild = false;
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private pendingHooks: [name: keyof FormlyHookConfig, changes?: SimpleChanges][] = [];
 
   private get containerRef() {
@@ -88,14 +103,24 @@ export class FormlyField implements DoCheck, OnInit, OnChanges, AfterContentInit
     this.triggerHook('afterContentInit');
   }
 
+  ngAfterContentChecked() {
+    if (!this.detectFieldBuild) {
+      this.runPendingHooks(['afterContentInit']);
+    }
+  }
+
   ngAfterViewInit() {
     this.triggerHook('afterViewInit');
   }
 
-  ngDoCheck() {
-    if (this.pendingHooks.length && !this.isPending) {
-      this.runPendingHooks();
+  ngAfterViewChecked() {
+    if (!this.detectFieldBuild) {
+      this.runPendingHooks(['afterContentInit', 'afterViewInit']);
     }
+  }
+
+  ngDoCheck() {
+    this.runPendingHooks(['onChanges', 'onInit']);
     if (this.detectFieldBuild && this.field && this.field.options) {
       this.render();
     }
@@ -182,16 +207,29 @@ export class FormlyField implements DoCheck, OnInit, OnChanges, AfterContentInit
     return !!(this.field as FormlyFieldConfigCache)?._pending;
   }
 
-  private runPendingHooks() {
-    const hooks = this.pendingHooks;
-    this.pendingHooks = [];
-    hooks.forEach(([name, changes]) => this.triggerHook(name, changes));
+  /** A load marks the form for check, but not an OnPush component that displays the field. */
+  private checkOnceLoaded() {
+    if (this.isPending) {
+      defineHiddenProp(this.field, '_onLoaded', () => this.changeDetectorRef.markForCheck());
+    }
+  }
+
+  /** Runs the postponed hooks with one of these names. */
+  private runPendingHooks(names: (keyof FormlyHookConfig)[]) {
+    if (!this.pendingHooks.length || this.isPending) {
+      return;
+    }
+
+    const hooks = this.pendingHooks.filter(([name]) => names.includes(name));
+    this.pendingHooks = this.pendingHooks.filter(([name]) => !names.includes(name));
+    hooks.forEach(([name, changes]) => this.runHook(name, changes));
   }
 
   private triggerHook(name: keyof FormlyHookConfig, changes?: SimpleChanges) {
     if (this.isPending) {
       // The field is not built, so its hooks and value changes start when its component is loaded.
       this.pendingHooks.push([name, changes]);
+      this.checkOnceLoaded();
       if (name === 'onChanges' && changes.field && !changes.field.firstChange) {
         this.valueChangesUnsubscribe();
         this.hostObservers.forEach((hostObserver) => hostObserver.unsubscribe());
@@ -199,10 +237,11 @@ export class FormlyField implements DoCheck, OnInit, OnChanges, AfterContentInit
       }
       return;
     }
-    if (this.pendingHooks.length) {
-      this.runPendingHooks();
-    }
+    this.runPendingHooks(['onChanges', 'onInit']);
+    this.runHook(name, changes);
+  }
 
+  private runHook(name: keyof FormlyHookConfig, changes?: SimpleChanges) {
     if (name === 'onInit' || (name === 'onChanges' && changes.field && !changes.field.firstChange)) {
       this.valueChangesUnsubscribe();
       this.valueChangesUnsubscribe = this.fieldChanges(this.field);
@@ -269,6 +308,7 @@ export class FormlyField implements DoCheck, OnInit, OnChanges, AfterContentInit
     // require Formly build
     if (!this.field.options || this.isPending || (!this.field.hide && loadRenderedField(this.field))) {
       this.detectFieldBuild = true;
+      this.checkOnceLoaded();
 
       return;
     }
@@ -295,7 +335,7 @@ export class FormlyField implements DoCheck, OnInit, OnChanges, AfterContentInit
             }
           } else {
             if (!firstChange && loadRenderedField(this.field)) {
-              this.detectFieldBuild = true;
+              this.render();
               return;
             }
             this.renderField(containerRef, this.field);

@@ -370,7 +370,7 @@ export class FieldExpressionExtension implements FormlyExtension {
         updateValidity(c);
       }
 
-      if (field._waitingRow) {
+      if (field._waitingRow || field._placeholder) {
         // Its temporary control is not part of the form.
       } else if (hide === true && (!c._fields || c._fields.every((f) => !!f._hide))) {
         unregisterControl(field, true);
@@ -390,7 +390,12 @@ export class FieldExpressionExtension implements FormlyExtension {
           }
         }
       } else if (hide === false) {
-        if (field.resetOnHide && !isUndefined(field.defaultValue) && isUndefined(getFieldValue(field))) {
+        if (
+          field.resetOnHide &&
+          !field._keepEmpty &&
+          !isUndefined(field.defaultValue) &&
+          isUndefined(getFieldValue(field))
+        ) {
           assignFieldValue(field, field.defaultValue);
           restoredDefaults?.add(c);
         }

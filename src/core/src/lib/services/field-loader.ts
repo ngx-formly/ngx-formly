@@ -8,12 +8,18 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { AbstractControl, FormControl } from '@angular/forms';
-import { isObservable } from 'rxjs';
-import { FormlyComponentLoader, FormlyFieldConfig, FormlyFieldConfigCache } from '../models';
+import { AbstractControl, FormControl, UntypedFormArray, UntypedFormGroup } from '@angular/forms';
+import { isObservable, Subscription } from 'rxjs';
+import { FormlyComponentLoader, FormlyFieldConfig, FormlyFieldConfigCache, FormlyValueChangeEvent } from '../models';
 import type { FieldExpressionExtension } from '../extensions/field-expression-legacy/field-expression';
-import { registerControl } from '../extensions/field-form/utils';
-import { clone, defineHiddenProp, getFieldValue, hasKey, isEqualValue } from '../utils';
+import {
+  acceptsImperativeApi,
+  createdControls,
+  isLeafControl,
+  registerControl,
+  unregisterControl,
+} from '../extensions/field-form/utils';
+import { assignFieldValue, clone, defineHiddenProp, getFieldValue, getKeyPath, hasKey, isEqualValue } from '../utils';
 import type { FormlyConfig } from './formly.config';
 
 type LoadFn = FormlyComponentLoader<unknown>;
@@ -29,6 +35,10 @@ interface PendingField {
   loadFns: LoadFn[];
   /** Whether the field was part of its parent. Such a field stops waiting when it is removed from the parent. */
   attached: boolean;
+  /** Whether the field was hidden in the last check of the form. */
+  hidden?: boolean;
+  /** The controls that the application disabled together with the form, while the field had none. */
+  disabledWith?: AbstractControl[];
 }
 
 const fieldLoaders = new WeakMap<FormlyFieldConfig, FieldLoader>();
@@ -43,6 +53,9 @@ function isAttached(field: FormlyFieldConfigCache): boolean {
   return !field.parent || (!!field.parent.fieldGroup?.includes(field) && isAttached(field.parent));
 }
 
+/** Without the object, Angular turns `undefined` into `null`, which would end up in the model. */
+const createTemporaryControl = (value: unknown) => new FormControl({ value, disabled: false }, pendingValidator);
+
 /** Parent types can read the control and the props of their children, also while these wait for a component. */
 function addPlaceholder(field: FormlyFieldConfigCache) {
   if (!field) {
@@ -54,7 +67,7 @@ function addPlaceholder(field: FormlyFieldConfigCache) {
     field.fieldGroup.forEach(addPlaceholder);
   } else if (!field.formControl) {
     const value = hasKey(field) && field.parent ? getFieldValue(field) : field.defaultValue;
-    defineHiddenProp(field, 'formControl', new FormControl(value, pendingValidator));
+    defineHiddenProp(field, 'formControl', createTemporaryControl(value));
     defineHiddenProp(field, '_placeholder', true);
   }
 }
@@ -75,6 +88,30 @@ function disable(field: FormlyFieldConfigCache) {
       field.fieldGroup.forEach((f) => f && disable(f));
     }
   } else if (hasKey(field)) {
+    field.props.disabled = true;
+  }
+}
+
+function disableControl(field: FormlyFieldConfigCache) {
+  if (!hasKey(field) && field.fieldGroup) {
+    field.fieldGroup.forEach((f) => f && disableControl(f));
+  } else if (acceptsImperativeApi(field.formControl)) {
+    field.formControl?.disable();
+  }
+}
+
+function getDisabledControls(field: FormlyFieldConfigCache): AbstractControl[] {
+  if (field?.fieldGroup) {
+    return field.fieldGroup.flatMap(getDisabledControls);
+  }
+
+  return field?.formControl?.disabled ? [field.formControl] : [];
+}
+
+/** Shares a control with a field outside of its array, which would otherwise enable a disabled control. */
+export function shareControl(field: FormlyFieldConfigCache, control: FormlyFieldConfigCache['formControl']) {
+  registerControl(field, control);
+  if (isLeafControl(control) && control.disabled) {
     field.props.disabled = true;
   }
 }
@@ -127,6 +164,13 @@ export class FieldLoader {
   private readonly loading = new Set<LoadFn>();
   private readonly failed = new Set<LoadFn>();
 
+  /** Follows the controls of the previous fields, which are not displayed while the form waits for the new ones. */
+  private controlChanges?: Subscription;
+  private lastChange?: FormlyValueChangeEvent;
+  /** The fields that are built again after a load. */
+  private rebuildTarget?: FormlyFieldConfigCache;
+
+  private disabledFieldsMarked = false;
   private invalidForm?: AbstractControl;
   // Every form component adds its own validator, because several of them can share a form.
   private readonly formValidator = () => ({ formlyLoading: true });
@@ -140,6 +184,38 @@ export class FieldLoader {
   /** Whether the form component waits before it builds the current fields. */
   get waitingToBuild() {
     return this._waitingToBuild;
+  }
+
+  /**
+   * Whether the application disabled the form during the load, so that the late fields have to be disabled too.
+   * This removes the errors of the form, unlike disabling each of its fields.
+   */
+  isDisabledDuringLoad(form: AbstractControl | undefined) {
+    return !!form && this.invalidForm === form && form.disabled && !form.errors?.formlyLoading;
+  }
+
+  /** Disables the fields of the first build, and those that wait for another type after it. */
+  disableForm(form: AbstractControl) {
+    form.disable();
+    this.disabledFieldsMarked = false;
+  }
+
+  /** Has to run before a build, because a new field enables the form again. */
+  markDisabledFields() {
+    const disabled = !!this.root && this.isDisabledDuringLoad(this.root.form);
+    // Fields that are added after the form was disabled stay enabled.
+    if (disabled && !this.disabledFieldsMarked) {
+      const controls = getDisabledControls(this.root);
+      this.getFormFields().forEach((field) => (this.pendingFields.get(field).disabledWith ??= controls));
+    }
+    this.disabledFieldsMarked = disabled;
+  }
+
+  /** Returns the last value that the application gave to a previous control during the load, once. */
+  takeLastChange() {
+    const change = this.lastChange;
+    this.lastChange = undefined;
+    return change;
   }
 
   register(root: FormlyFieldConfig) {
@@ -158,6 +234,7 @@ export class FieldLoader {
   destroy() {
     this.destroyed = true;
     this.loadId++;
+    this.controlChanges?.unsubscribe();
     this.pendingFields.clear();
     this.clearWaitingForRow();
     this.stopHideWatchers();
@@ -172,12 +249,15 @@ export class FieldLoader {
       ? []
       : this.config.getPendingLoaders(root, true).filter((loadFn) => !this.failed.has(loadFn));
     this._waitingToBuild = loadFns.length > 0;
+    this.controlChanges?.unsubscribe();
     if (!this._waitingToBuild) {
       return false;
     }
 
     this._initializing.set(true);
     this.setFormPending(true);
+    this.controlChanges = new Subscription();
+    this.followControls(root.form);
     void this.injector.get(PendingTasks).run(async () => {
       await this.load(loadFns);
       if (loadId === this.loadId) {
@@ -196,6 +276,7 @@ export class FieldLoader {
     }
 
     this.removeDetachedFields();
+    this.resetHiddenFields();
     const fields = this.getFormFields().map((field) => this.pendingFields.get(field));
     if (!this.initialized) {
       // The first build can reveal more types: display the form once these are loaded too.
@@ -208,7 +289,14 @@ export class FieldLoader {
 
   /** Whether `updateForm()` has to run because a pending field was hidden or displayed. */
   get visibilityChanged() {
-    return !this._waitingToBuild && !!this.root && !!this.invalidForm !== this.hasVisiblePendingField();
+    if (this._waitingToBuild || !this.root) {
+      return false;
+    }
+
+    return (
+      !!this.invalidForm !== this.hasVisiblePendingField() ||
+      this.getFormFields().some((field) => this.pendingFields.get(field).hidden !== this.isHidden(field))
+    );
   }
 
   /** Returns true if the field cannot be built yet, because its type is not loaded. */
@@ -235,7 +323,7 @@ export class FieldLoader {
 
   waitForRow(field: FormlyFieldConfigCache, row: FormlyFieldConfigCache, getTarget: () => FormlyFieldConfigCache) {
     defineHiddenProp(field, '_waitingRow', row);
-    field.formControl = getTarget()?.formControl ?? new FormControl(getFieldValue(field), pendingValidator);
+    field.formControl = getTarget()?.formControl ?? createTemporaryControl(getFieldValue(field));
     this.waitingForRow.set(field, getTarget);
   }
 
@@ -266,7 +354,7 @@ export class FieldLoader {
       field.formControl = null;
       const control = getTarget()?.formControl;
       if (control) {
-        registerControl(field, control);
+        shareControl(field, control);
       }
       this.build(field);
       field.options.detectChanges(field);
@@ -275,7 +363,8 @@ export class FieldLoader {
 
   /** Finds the types and wrappers that were set during the build, for example by an expression. */
   waitForComponents(field: FormlyFieldConfigCache) {
-    if (!field) {
+    // Without a view the components are only needed if the fields are rendered later.
+    if (!field?.options?._viewContainerRef) {
       return;
     }
 
@@ -283,6 +372,11 @@ export class FieldLoader {
     // The children of a field without its type are not built.
     if (!this.getTypeLoadFns(field).length) {
       field.fieldGroup?.forEach((f) => this.waitForComponents(f));
+    } else if (createdControls.has(field.formControl) && !field._componentRefs?.length) {
+      // The type can bring its own children, which need another kind of control.
+      unregisterControl(field);
+      field.formControl = null;
+      addPlaceholder(field);
     }
   }
 
@@ -308,6 +402,8 @@ export class FieldLoader {
       this.pendingFields.delete(field);
       if (field._pending) {
         field._pending = false;
+        field._onLoaded?.();
+        delete field._onLoaded;
       }
       return false;
     }
@@ -322,7 +418,7 @@ export class FieldLoader {
 
   private addPendingField(field: FormlyFieldConfigCache, pendingField: PendingField) {
     defineHiddenProp(field, '_pending', true);
-    this.pendingFields.set(field, pendingField);
+    this.pendingFields.set(field, { ...this.pendingFields.get(field), ...pendingField });
   }
 
   private loadPendingFields(loadFn: LoadFn) {
@@ -353,6 +449,11 @@ export class FieldLoader {
 
   private buildLoadedFields() {
     const { initialized } = this;
+    this.markDisabledFields();
+    // The fields stay enabled if the application enabled the form again.
+    const disabledFields = [...this.pendingFields]
+      .filter(([, { disabledWith }]) => disabledWith && (!disabledWith.length || disabledWith.some((c) => c.disabled)))
+      .map(([field]) => field);
     const targets = new Map<FormlyFieldConfigCache, FormlyFieldConfigCache[]>();
     this.pendingFields.forEach((pendingField, field) => {
       if (this.canBuild(field, pendingField)) {
@@ -386,6 +487,7 @@ export class FieldLoader {
         target.options.fieldChanges.next({ field: target, value, type: 'valueChanges' });
       }
     });
+    disabledFields.filter((field) => !field._pending && isAttached(field)).forEach(disableControl);
   }
 
   private canBuild(field: FormlyFieldConfigCache, { loadFns, attached }: PendingField) {
@@ -405,14 +507,98 @@ export class FieldLoader {
   private rebuild(target: FormlyFieldConfigCache) {
     const { options } = target;
     const initialModel = options._initialModel;
+    // These defaults were applied before, so the user or the application has cleared the fields.
+    const clearedFields = this.getClearedFields(target);
+    clearedFields.forEach((field) => defineHiddenProp(field, '_keepEmpty', true));
+    this.rebuildTarget = target;
     try {
       this.build(target);
     } finally {
+      this.rebuildTarget = undefined;
+      clearedFields.forEach((field) => delete field._keepEmpty);
       if (!target.parent) {
         // The user may have changed the model since the first build.
         options._initialModel = initialModel;
       }
     }
+  }
+
+  private getClearedFields(field: FormlyFieldConfigCache): FormlyFieldConfigCache[] {
+    if (!field) {
+      return [];
+    }
+
+    const cleared =
+      hasKey(field) &&
+      !!field._expressions &&
+      !field._pending &&
+      !field._hide &&
+      field.defaultValue !== undefined &&
+      getFieldValue(field) === undefined;
+
+    return [...(cleared ? [field] : []), ...(field.fieldGroup ?? []).flatMap((f) => this.getClearedFields(f))];
+  }
+
+  /** Whether a build after a load has to keep the field hidden, because one of its parents is. */
+  isRebuildHidden(field: FormlyFieldConfigCache): boolean {
+    return field === this.rebuildTarget && this.isHidden(field);
+  }
+
+  /** Writes the values that the application sets on the previous controls to the model, like a displayed field does. */
+  private followControls(control: FormlyFieldConfigCache['formControl']) {
+    if (control instanceof UntypedFormGroup || control instanceof UntypedFormArray) {
+      Object.values(control.controls).forEach((c) => this.followControls(c));
+      return;
+    }
+
+    const field = control?._fields?.[0];
+    if (!field || !isLeafControl(control)) {
+      return;
+    }
+
+    this.controlChanges.add(
+      control.valueChanges.subscribe((controlValue: unknown) => {
+        const value = (field.parsers ?? []).reduce(
+          (v: unknown, parse) => (parse as (value: unknown, field: FormlyFieldConfig) => unknown)(v, field),
+          controlValue,
+        );
+        assignFieldValue(field, value);
+        this.lastChange = { field, value, type: 'valueChanges' };
+      }),
+    );
+  }
+
+  /** Clears the model of the fields that were hidden since the last check, like a field that is built. */
+  private resetHiddenFields() {
+    this.getFormFields().forEach((field) => {
+      const pendingField = this.pendingFields.get(field);
+      const hidden = this.isHidden(field);
+      if (hidden && pendingField.hidden === false && !field._expressions) {
+        this.resetField(field, field.parent?.model, field);
+      }
+      pendingField.hidden = hidden;
+    });
+  }
+
+  // The children of a pending field are not built, so they do not know their model.
+  private resetField(field: FormlyFieldConfig, model: unknown, pendingField: FormlyFieldConfigCache) {
+    if (!field || !(field.resetOnHide ?? this.config.extras.resetFieldOnHide)) {
+      return;
+    }
+    if (!hasKey(field)) {
+      field.fieldGroup?.forEach((f) => this.resetField(f, model, pendingField));
+      return;
+    }
+
+    const path = getKeyPath(field);
+    const key = path.pop();
+    const target = path.reduce((value, k) => value?.[k] as Record<string, unknown>, model as Record<string, unknown>);
+    if (target?.[key] === undefined) {
+      return;
+    }
+
+    delete target[key];
+    pendingField.options.fieldChanges.next({ field, value: undefined, type: 'valueChanges' });
   }
 
   /** Returns false if the function throws. */

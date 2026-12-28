@@ -116,7 +116,8 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
    * It stays `false` when no field uses a type or wrapper that still has to be loaded.
    */
   readonly initializing: Signal<boolean>;
-  private clearedControls: ReturnType<typeof clearControl> = new Map();
+  /** The controls still belong to the previous fields. */
+  private hasPreviousFields = false;
   private emitBuildEvent = false;
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -167,9 +168,7 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes.fields) {
-      if (this.form) {
-        clearControl(this.form, this.clearedControls);
-      }
+      this.hasPreviousFields = true;
       this.builder.loader.reset();
     }
     this.emitBuildEvent ||= !!(changes.fields || changes.form);
@@ -269,11 +268,21 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
       return;
     }
 
+    const disabled = this.builder.loader.isDisabledDuringLoad(this.form);
+    // The application can use the previous controls until the new fields are built.
+    const cleared = this.hasPreviousFields && this.form ? clearControl(this.form) : undefined;
+    this.hasPreviousFields = false;
     this.builder.build(this.field);
     this.valueChangesUnsubscribe = this.valueChanges();
-    if (this.clearedControls.size) {
-      refreshRemovedControls(this.form.root, this.clearedControls);
-      this.clearedControls = new Map();
+    if (cleared?.size) {
+      refreshRemovedControls(this.form.root, cleared);
+    }
+    if (disabled) {
+      this.builder.loader.disableForm(this.form);
+    }
+    const change = this.builder.loader.takeLastChange();
+    if (change) {
+      this.options.fieldChanges.next(change);
     }
   }
 

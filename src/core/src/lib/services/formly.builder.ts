@@ -61,6 +61,7 @@ export class FormlyFormBuilder implements OnDestroy {
       throw new Error('NgxFormly: missing `forRoot()` call. use `forRoot()` when registering the `FormlyModule`.');
     }
 
+    this.loader.markDisabledFields();
     if (!field.parent) {
       this._setOptions(field);
     }
@@ -90,7 +91,7 @@ export class FormlyFormBuilder implements OnDestroy {
           if (field.parent && isHiddenField(field)) {
             // when hide is used in expression set defaul value will not be set until detect hide changes
             // which causes default value not set on new item is added
-            options._hiddenFieldsForCheck?.push({ field, default: false });
+            options._hiddenFieldsForCheck?.push({ field, default: this.loader.isRebuildHidden(field) });
           }
 
           options.checkExpressions?.(field, true);

@@ -10,6 +10,7 @@ import {
 } from '@angular/forms';
 import { getFieldValue, defineHiddenProp, hasKey, getKeyPath } from '../../utils';
 import {
+  createdControls,
   registerControl,
   findControl,
   updateValidity,
@@ -75,12 +76,14 @@ export class FieldFormExtension implements FormlyExtension {
         control = new UntypedFormGroup({}, controlOptions);
       } else if (field.options._createSignalControl && hasKey(field)) {
         control = field.options._createSignalControl(field);
+        createdControls.add(control);
       } else {
         const value = hasKey(field) ? getFieldValue(field) : field.defaultValue;
         control = new UntypedFormControl(
           { value, disabled: !!field.props.disabled },
           { ...controlOptions, initialValueIsDefault: true },
         );
+        createdControls.add(control);
       }
     } else if (isLeafControl(control)) {
       if (isFormlySignalControl(control)) {
