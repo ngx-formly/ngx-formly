@@ -268,7 +268,7 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
       return;
     }
 
-    const disabled = this.builder.loader.isDisabledDuringLoad(this.form);
+    const disabled = this.builder.loader.formState.isDisabledDuringLoad(this.form);
     // The application can use the previous controls until the new fields are built.
     const cleared = this.hasPreviousFields && this.form ? clearControl(this.form) : undefined;
     this.hasPreviousFields = false;
@@ -278,9 +278,9 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
       refreshRemovedControls(this.form.root, cleared);
     }
     if (disabled) {
-      this.builder.loader.disableForm(this.form);
+      this.builder.loader.formState.disableForm(this.form);
     }
-    const change = this.builder.loader.takeLastChange();
+    const change = this.builder.loader.formState.takeLastChange();
     if (change) {
       this.options.fieldChanges.next(change);
     }

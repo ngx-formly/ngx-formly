@@ -11,6 +11,7 @@ import {
 import { UntypedFormGroup, UntypedFormArray, FormGroupDirective } from '@angular/forms';
 import { FieldLoader } from './field-loader';
 import { FormlyConfig } from './formly.config';
+import { removePlaceholder } from './pending-controls';
 import { FormlyFieldConfig, FormlyFormOptions, FormlyFieldConfigCache, ConfigOption } from '../models';
 import {
   defineHiddenProp,
@@ -144,7 +145,7 @@ export class FormlyFormBuilder implements OnDestroy {
       return;
     }
 
-    this.loader.removePlaceholder(field);
+    removePlaceholder(field);
     const extensions = Object.values(this.config.extensions);
     extensions.forEach((extension) => extension.prePopulate?.(field));
     if (this.loader.waitToBuild(field)) {
