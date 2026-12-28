@@ -187,6 +187,8 @@ describe('Formly JSON configuration validation', () => {
     ["['templateOptions']['maxlength']", 'props.maxLength'],
     ["templateOptions['custom.key']", "props['custom.key']"],
     ['parent.templateOptions.label', 'parent.props.label'],
+    ['root.templateOptions.label', 'root.props.label'],
+    ['root.fieldGroup[1].props.maxlength', 'root.fieldGroup[1].props.maxLength'],
     ['fieldGroup[0].templateOptions.label', 'fieldGroup[0].props.label'],
     ['parent.fieldGroup[1]["props"].maxlength', 'parent.fieldGroup[1].props.maxLength'],
     ['fieldArray.hideExpression', 'fieldArray.hide'],
@@ -199,6 +201,15 @@ describe('Formly JSON configuration validation', () => {
       }),
     ]);
     expect(check([{ expressions: { [replacement]: 'model.value' } }]).diagnostics).toEqual([]);
+  });
+
+  it('recognizes root as a field property', () => {
+    expect(check([{ Root: {} }]).diagnostics).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        message: 'Did you mean "root"? "Root" may be a custom property.',
+      }),
+    ]);
   });
 
   it('preserves custom model paths, native attributes, and custom message keys in expressions', () => {
