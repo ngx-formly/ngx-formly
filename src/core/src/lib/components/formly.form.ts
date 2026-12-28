@@ -159,6 +159,9 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
     if (this.config.extras.checkExpressionOn === 'changeDetectionCheck') {
       this.checkExpressionChange();
     }
+    if (this.builder.loader.visibilityChanged) {
+      this.builder.loader.updateFormLater();
+    }
     this.checkWebMcp();
   }
 

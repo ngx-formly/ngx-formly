@@ -139,6 +139,6 @@ The types inside a `fieldArray` object are loaded with the form. A `fieldArray` 
 
 ### When a component fails to load
 
-Formly logs the error and displays the other fields. The form stays invalid, because it is incomplete. The next form that uses the type calls its loader again.
+Formly logs the error and displays the other fields. The form stays invalid while the field is visible, because it is incomplete. The next form that uses the type calls its loader again.
 
 Trying again does not always help. Some browsers remember a failed `import()`, and a file can be gone after a new version of the application is deployed. Offer to reload the page in these cases.

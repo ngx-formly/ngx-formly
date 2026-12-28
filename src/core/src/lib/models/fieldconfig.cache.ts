@@ -35,6 +35,8 @@ export interface FormlyFieldConfigCache extends FormlyFieldConfig {
   _pending?: boolean;
   /** `formControl` only stands in for the control that is created once the component is loaded. */
   _placeholder?: boolean;
+  /** The array row that is not built yet, whose control this field shares through a fixed path. */
+  _waitingRow?: FormlyFieldConfigCache;
   _validators?: ValidatorFn[];
   _asyncValidators?: AsyncValidatorFn[];
   _componentRefs?: (ComponentRef<FieldType> | EmbeddedViewRef<FieldType>)[];

@@ -21,6 +21,7 @@ import {
   isSignalRequired,
 } from '../utils';
 import { FORMLY_CONFIG } from '../core.config';
+import type { FieldFormExtension } from '../extensions/field-form/field-form';
 import { FORMLY_SIGNAL_FORMS } from '../signal-forms';
 
 const buildOwners = new WeakMap<FormlyFormOptions['build'], { field: FormlyFieldConfig }>();
@@ -77,6 +78,9 @@ export class FormlyFormBuilder implements OnDestroy {
     const controlsForCheck = options._formControlsForCheck;
     options._formControlsForCheck = controlsForCheck || new Set();
 
+    const fieldForm = this.config.extensions['field-form'] as FieldFormExtension | undefined;
+    const buildRoot = fieldForm?.root;
+
     try {
       disableTreeValidityCall(field.form, () => {
         this._build(field);
@@ -102,6 +106,10 @@ export class FormlyFormBuilder implements OnDestroy {
         controls.forEach((f) => (f._controlActive = !f._hide && f.form.get(getKeyPath(f)) === f.formControl));
       }
     } catch (error) {
+      if (fieldForm) {
+        // The extension is shared, so a field that failed must not stay the root of the next builds.
+        fieldForm.root = buildRoot;
+      }
       if (firstBuild) {
         this.initializedForms.delete(field.form);
       }
@@ -118,6 +126,8 @@ export class FormlyFormBuilder implements OnDestroy {
     if (firstBuild && lastEmittedStatus !== field.form.status) {
       (field.form.statusChanges as EventEmitter<string>).emit(field.form.status);
     }
+
+    this.loader.connectFields();
 
     if (!controlsForCheck) {
       options._afterBuild?.forEach((afterBuild) => afterBuild());

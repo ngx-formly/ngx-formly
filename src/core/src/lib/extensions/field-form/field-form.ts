@@ -21,7 +21,8 @@ import {
 import { of } from 'rxjs';
 
 export class FieldFormExtension implements FormlyExtension {
-  private root: FormlyFieldConfigCache;
+  /** @internal The field whose build is in progress. */
+  root: FormlyFieldConfigCache;
   prePopulate(field: FormlyFieldConfigCache) {
     if (field.parent) {
       Object.defineProperty(field, 'form', {

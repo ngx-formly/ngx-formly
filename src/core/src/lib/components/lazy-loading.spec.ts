@@ -11,8 +11,9 @@ import {
   Type,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormArray, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BehaviorSubject } from 'rxjs';
 import {
   ConfigOption,
   FieldArrayType,
@@ -102,6 +103,13 @@ class PreviewType extends FieldType {
     this.preview.set(this.options.build(field));
   }
 }
+
+@Component({
+  selector: 'formly-test-group',
+  imports: [FormlyField],
+  template: '@for (f of field.fieldGroup; track f) { <formly-field [field]="f" /> }',
+})
+class GroupType extends FieldType {}
 
 @Component({ selector: 'formly-test-legacy', template: '', standalone: false })
 class LegacyType extends FieldType {}
@@ -857,6 +865,344 @@ describe('loadComponent', () => {
       await late.resolve();
 
       expect(fixture.componentInstance.modelChange.mock.calls.map(([model]) => model)).toEqual(expected);
+    });
+
+    it('keeps validating other fields and forms after a late field throws', async () => {
+      const late = lazy('late', InputType);
+      setup({ types: [late.option] });
+      const row = () => ({ type: 'late', props: { required: true } });
+      const fixture = await render([list(row, 'a'), list(row, 'b')]);
+      const [a, b] = fixture.componentInstance.fields();
+      TestBed.inject(FormlyConfig).extensions.failing = {
+        onPopulate: (field) => {
+          if (field.parent === a) {
+            throw new Error('Failed to build');
+          }
+        },
+      };
+      arrayOf(fixture, 0).add();
+      arrayOf(fixture, 1).add();
+      await flush();
+      await late.resolve();
+
+      expect(handleError).toHaveBeenCalledTimes(1);
+      handleError.mockClear();
+      expect(b.fieldGroup[0].formControl.valid).toBe(false);
+      const other = await render([{ key: 'text', type: 'input', props: { required: true } }]);
+      expect(other.componentInstance.form.valid).toBe(false);
+    });
+
+    describe.each(['array first', 'fixed field first'])('a field with a fixed path (%s)', (order) => {
+      const setupFixed = async (fixed: FormlyFieldConfig, row: FormlyFieldConfig, model: object) => {
+        const late = lazy('late', InputType);
+        const lateGroup = lazy('late-group', GroupType);
+        setup({ types: [late.option, lateGroup.option, { name: 'group', component: GroupType }] });
+        let rows = 0;
+        const array = list(() => ({
+          ...row,
+          type: rows++ < 2 ? row.type : row.type === 'group' ? 'late-group' : 'late',
+        }));
+        const fixture = TestBed.createComponent(host);
+        fixture.componentInstance.form = new FormGroup({ list: new FormArray([]) });
+        fixture.componentInstance.fields.set(order === 'array first' ? [array, fixed] : [fixed, array]);
+        fixture.componentInstance.model.set(model);
+        fixture.autoDetectChanges();
+        await flush();
+
+        return {
+          fixture,
+          late,
+          lateGroup,
+          array: array as FormlyFieldConfigCache,
+          fixed: fixed as FormlyFieldConfigCache,
+        };
+      };
+
+      it('shares the control of the row', async () => {
+        const { fixture, array, fixed } = await setupFixed(
+          { key: 'list.0', type: 'input' },
+          { type: 'input' },
+          { list: ['x', 'y'] },
+        );
+
+        expect(fixed.formControl).toBe(array.fieldGroup[0].formControl);
+        fixed.formControl.setValue('typed');
+        expect(fixture.componentInstance.form.value).toEqual({ list: ['typed', 'y'] });
+      });
+
+      it('connects to a late row once it is loaded', async () => {
+        const { fixture, array, fixed, late } = await setupFixed(
+          { key: 'list.0', type: 'input' },
+          { type: 'input' },
+          { list: ['x', 'y'] },
+        );
+        instanceOf<RepeatType>(array).add(0, 'new');
+        await flush();
+        expect(fixture.componentInstance.form.value).toEqual({ list: ['x', 'y'] });
+        // Rebuilds do not connect it to the next row either.
+        fixture.componentInstance.options.build();
+        await flush();
+        expect(fixture.componentInstance.form.value).toEqual({ list: ['x', 'y'] });
+        await late.resolve();
+
+        expect(fixed.formControl).toBe(array.fieldGroup[0].formControl);
+        const input: HTMLInputElement =
+          fixture.nativeElement.querySelectorAll('input')[order === 'array first' ? 3 : 0];
+        typeInto(input, 'typed');
+        expect(fixture.componentInstance.form.value).toEqual({ list: ['typed', 'x', 'y'] });
+        expect(fixture.componentInstance.form.valid).toBe(true);
+      });
+
+      it('connects to a field of a late row once it is loaded', async () => {
+        const { fixture, array, fixed, lateGroup } = await setupFixed(
+          { key: 'list.0.name', type: 'input' },
+          { type: 'group', fieldGroup: [{ key: 'name', type: 'input' }] },
+          { list: [{ name: 'x' }, { name: 'y' }] },
+        );
+        instanceOf<RepeatType>(array).add(0, { name: 'new' });
+        await flush();
+        await lateGroup.resolve();
+
+        expect(fixed.formControl).toBe(array.fieldGroup[0].fieldGroup[0].formControl);
+        expect(fixture.componentInstance.form.value).toEqual({ list: [{ name: 'new' }, { name: 'x' }, { name: 'y' }] });
+        expect(fixture.componentInstance.form.valid).toBe(true);
+      });
+
+      it('connects to the next row when the late row is removed', async () => {
+        const { fixture, array, fixed, late } = await setupFixed(
+          { key: 'list.0', type: 'input' },
+          { type: 'input' },
+          { list: ['x', 'y'] },
+        );
+        instanceOf<RepeatType>(array).add(0, 'new');
+        await flush();
+        instanceOf<RepeatType>(array).remove(0);
+        await flush();
+        await late.resolve();
+
+        expect(fixed.formControl).toBe(array.fieldGroup[0].formControl);
+        expect(fixture.componentInstance.form.value).toEqual({ list: ['x', 'y'] });
+        expect(fixture.componentInstance.form.valid).toBe(true);
+      });
+    });
+
+    describe.each(['eager', 'late'])('a row with an %s type behaves the same', (kind) => {
+      /** The first row uses `type`, the next ones a type that is only known once they are added. */
+      const setupRows = async (
+        type: 'input' | 'group',
+        getFields: (array: FormlyFieldConfig) => FormlyFieldConfig[],
+      ) => {
+        const component = type === 'input' ? InputType : GroupType;
+        const late = lazy('late', component);
+        setup({
+          types: [{ name: 'group', component: GroupType }, kind === 'late' ? late.option : { name: 'late', component }],
+        });
+        const fieldGroup = [{ key: 'name', type: 'input' }];
+        const array: FormlyFieldConfigCache = list(({ fieldGroup: rows }) => ({
+          type: rows.length ? 'late' : type,
+          ...(type === 'group' ? { fieldGroup } : {}),
+        }));
+
+        return { array, late, fields: getFields(array) };
+      };
+      const setupFixed = async (fixed: FormlyFieldConfigCache) => {
+        const late = lazy('late', InputType);
+        setup({ types: [kind === 'late' ? late.option : { name: 'late', component: InputType }] });
+        let rows = 0;
+        const array: FormlyFieldConfigCache = list(() => ({ type: rows++ < 2 ? 'input' : 'late' }));
+        const fixture = await render([array, fixed], { list: ['x', 'y'] });
+        instanceOf<RepeatType>(array).add(0, 'new');
+
+        return { array, late, fixture };
+      };
+
+      it.each(['displayed again', 'given the same fields'])('when the form is %s during the load', async (action) => {
+        const fixed: FormlyFieldConfigCache = { key: 'list.0', type: 'input' };
+        const { array, late, fixture } = await setupFixed(fixed);
+        const { visible, fields, form } = fixture.componentInstance;
+        if (action === 'displayed again') {
+          visible.set(false);
+          await flush();
+          visible.set(true);
+        } else {
+          fields.set([array, fixed]);
+        }
+        await flush();
+        await late.resolve();
+
+        expect(fixed.formControl).toBe(array.fieldGroup[0].formControl);
+        fixed.formControl.setValue('typed');
+        expect(form.value).toEqual({ list: ['typed', 'x', 'y'] });
+        expect(form.valid).toBe(true);
+      });
+
+      it('when the form without a fixed field is displayed again during the load', async () => {
+        const { array, late, fields } = await setupRows('input', (array) => [array]);
+        const fixture = await render(fields, { list: ['x'] });
+        instanceOf<RepeatType>(array).add(0, 'new');
+        fixture.componentInstance.visible.set(false);
+        await flush();
+        fixture.componentInstance.visible.set(true);
+        await flush();
+        await late.resolve();
+
+        expect(fixture.componentInstance.form.value).toEqual({ list: ['new', 'x'] });
+        expect(fixture.componentInstance.form.valid).toBe(true);
+      });
+
+      it('when a hide expression of a fixed field is checked during the load', async () => {
+        const fixed: FormlyFieldConfigCache = { key: 'list.0', type: 'input', expressions: { hide: () => false } };
+        const { array, late, fixture } = await setupFixed(fixed);
+        fixture.componentInstance.options.build();
+        await flush();
+        await late.resolve();
+
+        expect(fixed.formControl).toBe(array.fieldGroup[0].formControl);
+        expect(fixture.componentInstance.form.value).toEqual({ list: ['new', 'x', 'y'] });
+        expect(fixture.componentInstance.form.valid).toBe(true);
+      });
+
+      it.each([true, false])('when a fixed field is hidden during the load (displayed again: %s)', async (show) => {
+        const fixed: FormlyFieldConfigCache = { key: 'list.0', type: 'input' };
+        const { array, late, fixture } = await setupFixed(fixed);
+        const { form, options } = fixture.componentInstance;
+        fixed.hide = true;
+        options.detectChanges(fixed);
+        if (show) {
+          fixed.hide = false;
+          options.detectChanges(fixed);
+        }
+        await flush();
+        await late.resolve();
+
+        expect(fixed.formControl).toBe(array.fieldGroup[0].formControl);
+        expect(form.value).toEqual({ list: ['new', 'x', 'y'] });
+        expect(form.valid).toBe(true);
+      });
+
+      it('when its group is disabled during the load and enabled later', async () => {
+        const group: FormlyFieldConfig = { key: 'g', props: {} };
+        const { array, late, fields } = await setupRows('group', (array) => [{ ...group, fieldGroup: [array] }]);
+        const fixture = await render(fields, { g: { list: [{ name: 'x' }] } });
+        instanceOf<RepeatType>(array).add(undefined, { name: 'new' });
+        await flush();
+        fields[0].props.disabled = true;
+        await flush();
+        await late.resolve();
+        const controls = () => array.fieldGroup.map(({ fieldGroup: [{ formControl }] }) => formControl.disabled);
+        expect(controls()).toEqual([true, true]);
+
+        fields[0].props.disabled = false;
+        fixture.componentInstance.options.build();
+        await flush();
+        expect(controls()).toEqual([false, false]);
+        expect(fixture.componentInstance.form.value).toEqual({ g: { list: [{ name: 'x' }, { name: 'new' }] } });
+      });
+
+      it.each<[string, FormlyFieldConfig]>([
+        ['a value', { props: { disabled: true } }],
+        ['an expression', { expressions: { 'props.disabled': () => true } }],
+      ])('in a group without a key that is disabled with %s', async (_, group) => {
+        const { array, late, fields } = await setupRows('input', (array) => [{ ...group, fieldGroup: [array] }]);
+        await render(fields, { list: ['x'] });
+        instanceOf<RepeatType>(array).add(undefined, 'new');
+        await flush();
+        await late.resolve();
+
+        expect(array.fieldGroup.map(({ formControl }) => formControl.disabled)).toEqual([false, false]);
+      });
+    });
+
+    it('disables a late row when its group was disabled while it was loading', async () => {
+      const late = lazy('late', InputType);
+      setup({ types: [late.option] });
+      const array: FormlyFieldConfigCache = list(({ fieldGroup }) => ({ type: fieldGroup.length ? 'late' : 'input' }));
+      const group: FormlyFieldConfig = { key: 'group', props: {}, fieldGroup: [array] };
+      const fixture = await render([group], { group: { list: ['x'] } });
+      instanceOf<RepeatType>(array).add();
+      await flush();
+      group.props.disabled = true;
+      await flush();
+      await late.resolve();
+
+      expect(array.fieldGroup.map(({ formControl }) => formControl.disabled)).toEqual([true, true]);
+      group.props.disabled = false;
+      await flush();
+      expect(array.fieldGroup.map(({ formControl }) => formControl.disabled)).toEqual([false, false]);
+      expect(fixture.componentInstance.form.valid).toBe(true);
+    });
+
+    describe('a hidden field that failed to load', () => {
+      const failed = async (fields: FormlyFieldConfig[]) => {
+        const late = lazy('late', InputType);
+        setup({ types: [late.option] });
+        const fixture = await render([{ key: 'text', type: 'input' }, ...fields]);
+        await late.reject();
+
+        return fixture;
+      };
+
+      it.each<[string, FormlyFieldConfig]>([
+        ['hide', { key: 'a', type: 'late', hide: true }],
+        ['a function', { key: 'a', type: 'late', expressions: { hide: () => true } }],
+        ['a string', { key: 'a', type: 'late', expressions: { hide: 'true' } }],
+        ['a hidden parent', { hide: true, fieldGroup: [{ key: 'a', type: 'late' }] }],
+        ['a parent with an expression', { expressions: { hide: 'true' }, fieldGroup: [{ key: 'a', type: 'late' }] }],
+      ])('does not make the form invalid (%s)', async (_, field) => {
+        expect((await failed([field])).componentInstance.form.valid).toBe(true);
+      });
+
+      it.each<[string, FormlyFieldConfig]>([
+        ['its own expression', { key: 'a', type: 'late', expressions: { hide: 'model.text !== "show"' } }],
+        [
+          'the expression of its parent',
+          { expressions: { hide: 'model.text !== "show"' }, fieldGroup: [{ key: 'a', type: 'late' }] },
+        ],
+      ])('makes the form invalid while it is visible (%s)', async (_, field) => {
+        const fixture = await failed([field]);
+        const { form } = fixture.componentInstance;
+        const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+        expect(form.valid).toBe(true);
+        typeInto(input, 'show');
+        await flush();
+        expect(form.errors).toEqual({ formlyLoading: true });
+        typeInto(input, 'hide');
+        await flush();
+        expect(form.valid).toBe(true);
+      });
+
+      it.each(['Observable', 'signal', 'function that reads a signal'])(
+        'follows an expression that is a %s',
+        async (kind) => {
+          const subject = new BehaviorSubject(true);
+          const hide = signal(true);
+          const field: FormlyFieldConfig = {
+            key: 'a',
+            type: 'late',
+            expressions: { hide: kind === 'Observable' ? subject : hide },
+          };
+          const fixture = await failed([field]);
+          const { form } = fixture.componentInstance;
+          for (const hidden of [true, false, true]) {
+            subject.next(hidden);
+            hide.set(hidden);
+            await flush();
+            expect(form.valid).toBe(hidden);
+          }
+
+          fixture.destroy();
+          expect(subject.observed).toBe(false);
+        },
+      );
+
+      it('follows `hide` when the application changes it', async () => {
+        const field: FormlyFieldConfig = { key: 'a', type: 'late', hide: true };
+        const fixture = await failed([field]);
+        field.hide = false;
+        fixture.componentInstance.options.detectChanges(field.parent);
+        await flush();
+        expect(fixture.componentInstance.form.errors).toEqual({ formlyLoading: true });
+      });
     });
 
     it('builds the other fields when one of them throws', async () => {

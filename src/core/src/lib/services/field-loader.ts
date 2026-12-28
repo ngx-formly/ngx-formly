@@ -1,10 +1,29 @@
-import { ApplicationRef, ErrorHandler, Injector, PendingTasks, signal } from '@angular/core';
+import {
+  ApplicationRef,
+  effect,
+  ErrorHandler,
+  Injector,
+  isSignal,
+  PendingTasks,
+  signal,
+  untracked,
+} from '@angular/core';
 import { AbstractControl, FormControl } from '@angular/forms';
+import { isObservable } from 'rxjs';
 import { FormlyComponentLoader, FormlyFieldConfig, FormlyFieldConfigCache } from '../models';
+import type { FieldExpressionExtension } from '../extensions/field-expression-legacy/field-expression';
+import { registerControl } from '../extensions/field-form/utils';
 import { clone, defineHiddenProp, getFieldValue, hasKey, isEqualValue } from '../utils';
 import type { FormlyConfig } from './formly.config';
 
 type LoadFn = FormlyComponentLoader<unknown>;
+
+interface HideWatcher {
+  hide: unknown;
+  /** The last value of an Observable. */
+  hidden?: boolean;
+  stop: () => void;
+}
 
 interface PendingField {
   loadFns: LoadFn[];
@@ -40,6 +59,35 @@ function addPlaceholder(field: FormlyFieldConfigCache) {
   }
 }
 
+/** A group without a key does not disable its children. */
+function hasDisabledParent({ parent }: FormlyFieldConfigCache): boolean {
+  if (!parent || parent.cascadeDisabled === false) {
+    return false;
+  }
+
+  return (hasKey(parent) && !!parent.props?.disabled) || hasDisabledParent(parent);
+}
+
+function disable(field: FormlyFieldConfigCache) {
+  if (field.fieldGroup) {
+    // Angular would not reset the property of the group when a parent is enabled.
+    if (field.cascadeDisabled !== false) {
+      field.fieldGroup.forEach((f) => f && disable(f));
+    }
+  } else if (hasKey(field)) {
+    field.props.disabled = true;
+  }
+}
+
+/** Shares the control of an array row with a field outside of the array, once the row is built. */
+export function shareControlWhenBuilt(
+  field: FormlyFieldConfigCache,
+  row: FormlyFieldConfigCache,
+  getTarget: () => FormlyFieldConfigCache,
+) {
+  fieldLoaders.get(getRoot(field))?.waitForRow(field, row, getTarget);
+}
+
 /** Loads the components that a field needs to be rendered. Returns false if there are none. */
 export function loadRenderedField(field: FormlyFieldConfigCache): boolean {
   return !!fieldLoaders.get(getRoot(field))?.waitToRender(field);
@@ -72,6 +120,10 @@ export class FieldLoader {
 
   /** Includes the fields whose component failed to load. */
   private readonly pendingFields = new Map<FormlyFieldConfigCache, PendingField>();
+  /** Fields outside of an array that wait for one of its rows, with a function that finds the field to share with. */
+  private readonly waitingForRow = new Map<FormlyFieldConfigCache, () => FormlyFieldConfigCache>();
+  /** Follows the `hide` expression of fields that failed to load, which are never built. */
+  private readonly hideWatchers = new Map<FormlyFieldConfigCache, HideWatcher>();
   private readonly loading = new Set<LoadFn>();
   private readonly failed = new Set<LoadFn>();
 
@@ -98,6 +150,8 @@ export class FieldLoader {
   reset() {
     this.initialized = false;
     this.pendingFields.clear();
+    this.clearWaitingForRow();
+    this.stopHideWatchers();
     this.failed.clear();
   }
 
@@ -105,6 +159,8 @@ export class FieldLoader {
     this.destroyed = true;
     this.loadId++;
     this.pendingFields.clear();
+    this.clearWaitingForRow();
+    this.stopHideWatchers();
     this.setFormPending(false);
   }
 
@@ -140,17 +196,27 @@ export class FieldLoader {
     }
 
     this.removeDetachedFields();
-    const fields = this.getFormFields();
+    const fields = this.getFormFields().map((field) => this.pendingFields.get(field));
     if (!this.initialized) {
       // The first build can reveal more types: display the form once these are loaded too.
       this.initialized = !fields.some(({ loadFns }) => loadFns.some((loadFn) => this.loading.has(loadFn)));
       this._initializing.set(!this.initialized);
     }
-    this.setFormPending(fields.length > 0);
+    this.watchHideExpressions();
+    this.setFormPending(this.hasVisiblePendingField());
+  }
+
+  /** Whether `updateForm()` has to run because a pending field was hidden or displayed. */
+  get visibilityChanged() {
+    return !this._waitingToBuild && !!this.root && !!this.invalidForm !== this.hasVisiblePendingField();
   }
 
   /** Returns true if the field cannot be built yet, because its type is not loaded. */
   waitToBuild(field: FormlyFieldConfigCache): boolean {
+    if (field._waitingRow) {
+      return true;
+    }
+
     const pending = this.waitFor(field, this.getTypeLoadFns(field));
     if (pending) {
       addPlaceholder(field);
@@ -165,6 +231,46 @@ export class FieldLoader {
       delete field._placeholder;
       delete (field as { formControl?: unknown }).formControl;
     }
+  }
+
+  waitForRow(field: FormlyFieldConfigCache, row: FormlyFieldConfigCache, getTarget: () => FormlyFieldConfigCache) {
+    defineHiddenProp(field, '_waitingRow', row);
+    field.formControl = getTarget()?.formControl ?? new FormControl(getFieldValue(field), pendingValidator);
+    this.waitingForRow.set(field, getTarget);
+  }
+
+  /** Lets the next build of these fields, possibly by another form component, find their control again. */
+  private clearWaitingForRow() {
+    this.waitingForRow.forEach((_, field) => {
+      delete field._waitingRow;
+      field.formControl = null;
+    });
+    this.waitingForRow.clear();
+  }
+
+  /** Connects the fields that waited for an array row which is built or removed now. */
+  connectFields() {
+    this.waitingForRow.forEach((getTarget, field) => {
+      const row = field._waitingRow;
+      if (row?._placeholder && isAttached(row) && isAttached(field)) {
+        return;
+      }
+
+      this.waitingForRow.delete(field);
+      if (!row || !isAttached(field)) {
+        // The array has already connected the field to another row.
+        return;
+      }
+
+      delete field._waitingRow;
+      field.formControl = null;
+      const control = getTarget()?.formControl;
+      if (control) {
+        registerControl(field, control);
+      }
+      this.build(field);
+      field.options.detectChanges(field);
+    });
   }
 
   /** Finds the types and wrappers that were set during the build, for example by an expression. */
@@ -184,8 +290,8 @@ export class FieldLoader {
   waitToRender(field: FormlyFieldConfigCache): boolean {
     const pending = this.waitFor(field, this.config.getPendingLoaders(field));
     if (pending) {
-      // The field is being rendered, so update the form afterwards.
-      void Promise.resolve().then(() => !this.destroyed && this.onLoad?.());
+      // The field is being rendered.
+      this.updateFormLater();
     }
 
     return pending;
@@ -271,6 +377,9 @@ export class FieldLoader {
         return;
       }
 
+      // The parents were possibly disabled while the fields were loading.
+      fields.filter(hasDisabledParent).forEach(disable);
+
       const value = getFieldValue(target);
       // Default values of the first build are not reported either.
       if (initialized && target.parent && !fields.includes(target) && !isEqualValue(previousValue, value)) {
@@ -327,9 +436,76 @@ export class FieldLoader {
 
   /** The pending fields of the form, without those that a component builds on its own. */
   private getFormFields() {
-    return [...this.pendingFields]
-      .filter(([field]) => isAttached(field) && getRoot(field) === this.root)
-      .map(([, pendingField]) => pendingField);
+    return [...this.pendingFields.keys()].filter((field) => isAttached(field) && getRoot(field) === this.root);
+  }
+
+  /** Hidden fields are not part of the form, so it can be valid without them. */
+  private hasVisiblePendingField() {
+    return this.getFormFields().some((field) => !this.isHidden(field));
+  }
+
+  /** Observables and signals can change without a check of the form. The other expressions are evaluated by `isHidden()`. */
+  private watchHideExpressions() {
+    const fields = this.getFormFields().filter(
+      (field) => !field._expressions && this.pendingFields.get(field).loadFns.some((loadFn) => this.failed.has(loadFn)),
+    );
+    this.stopHideWatchers((field, { hide }) => !fields.includes(field) || field.expressions?.hide !== hide);
+    fields
+      .filter((field) => !this.hideWatchers.has(field))
+      .forEach((field) => untracked(() => this.watchHideExpression(field)));
+  }
+
+  private watchHideExpression(field: FormlyFieldConfigCache) {
+    const hide: unknown = field.expressions?.hide;
+    if (isSignal(hide)) {
+      const ref = effect(
+        () => {
+          hide();
+          this.updateFormLater();
+        },
+        { injector: this.injector },
+      );
+      this.hideWatchers.set(field, { hide, stop: () => ref.destroy() });
+    } else if (isObservable(hide)) {
+      const watcher: HideWatcher = { hide, hidden: false, stop: () => subscription.unsubscribe() };
+      this.hideWatchers.set(field, watcher);
+      const subscription = hide.subscribe((hidden) => {
+        watcher.hidden = !!hidden;
+        this.updateFormLater();
+      });
+    }
+  }
+
+  private stopHideWatchers(filter?: (field: FormlyFieldConfigCache, watcher: HideWatcher) => boolean) {
+    this.hideWatchers.forEach((watcher, field) => {
+      if (!filter || filter(field, watcher)) {
+        watcher.stop();
+        this.hideWatchers.delete(field);
+      }
+    });
+  }
+
+  /** For changes during a change detection, in which the form can already be checked. */
+  updateFormLater() {
+    void Promise.resolve().then(() => !this.destroyed && this.onLoad?.());
+  }
+
+  private isHidden(field: FormlyFieldConfigCache): boolean {
+    if (field.hide || (field.parent && this.isHidden(field.parent))) {
+      return true;
+    }
+    if (field._expressions) {
+      return false;
+    }
+
+    // The expressions of a field that is not built are not evaluated yet.
+    const extension = this.config.extensions['field-expression'] as FieldExpressionExtension | undefined;
+    try {
+      return this.hideWatchers.get(field)?.hidden ?? !!extension?.isHidden?.(field);
+    } catch {
+      // The build of the field reports the error.
+      return false;
+    }
   }
 
   private setFormPending(pending: boolean) {

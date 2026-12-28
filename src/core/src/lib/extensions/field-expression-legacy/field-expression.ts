@@ -133,6 +133,18 @@ export class FieldExpressionExtension implements FormlyExtension {
     expressionBindings.set(field, { extension: this, observers });
   }
 
+  /** @internal Evaluates the `hide` expression of a field that is not built, unless it is an Observable. */
+  isHidden(field: FormlyFieldConfigCache): boolean {
+    const hide: unknown = field.expressions?.hide;
+    if (typeof hide === 'string') {
+      const evaluate = this._evalStringExpression(hide || 'false', ['model', 'formState', 'field']);
+
+      return !!evaluate?.(field.model, field.options.formState, field);
+    }
+
+    return isFunction(hide) && !!hide(field);
+  }
+
   postPopulate(field: FormlyFieldConfigCache) {
     if (field.parent) {
       return;
@@ -358,7 +370,9 @@ export class FieldExpressionExtension implements FormlyExtension {
         updateValidity(c);
       }
 
-      if (hide === true && (!c._fields || c._fields.every((f) => !!f._hide))) {
+      if (field._waitingRow) {
+        // Its temporary control is not part of the form.
+      } else if (hide === true && (!c._fields || c._fields.every((f) => !!f._hide))) {
         unregisterControl(field, true);
         if ((resetOnHide || restoredDefaults?.has(c)) && field.resetOnHide) {
           assignFieldValue(field, undefined);

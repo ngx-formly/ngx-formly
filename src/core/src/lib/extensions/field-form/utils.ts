@@ -135,16 +135,20 @@ export function findControl(field: FormlyFieldConfigCache): AbstractControl {
   // Hidden fields retain controls even when they are absent from the registered form tree.
   const path = getKeyPath(field);
   const control: FormlyFieldConfigCache['formControl'] = findArrayControl(field.form, path) || field.form?.get(path);
-  if (
-    field.form instanceof UntypedFormArray &&
-    control?._fields?.length &&
-    !control._fields.some((f) => `${getKeyPath(f)}` === `${path}`)
-  ) {
-    // Rows without a control, such as those that wait for a component, shift the controls of the next rows.
-    return null;
+  // Rows without a control, such as those that wait for a component, shift the controls of the next rows.
+  return field.form instanceof UntypedFormArray && isControlOfOtherRow(field, control) ? null : control;
+}
+
+function isControlOfOtherRow(field: FormlyFieldConfigCache, control: AbstractControl) {
+  let row = field;
+  while (row.parent && !row.parent.fieldArray) {
+    row = row.parent;
   }
 
-  return control;
+  return (
+    !!control &&
+    !!row.parent?.fieldGroup.some((f, i) => f !== row && (hasKey(f) ? f : getField(f, `${i}`))?.formControl === control)
+  );
 }
 
 function findArrayControl(form: FormlyFieldConfigCache['formControl'], path: string[]) {
