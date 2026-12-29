@@ -27,6 +27,8 @@ export interface ExampleType {
   component: Type<{ model?: unknown; fields?: FormlyFieldConfig[] }>;
   deps?: string[];
   debug: boolean;
+  /** Set to `false` to hide the StackBlitz button. */
+  stackblitz?: boolean;
   files: { file: string; filecontent: string }[];
 }
 

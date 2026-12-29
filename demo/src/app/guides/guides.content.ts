@@ -9,6 +9,7 @@ import formlyFieldPresetsMd from '../../../../docs/formly-field-presets.md?raw' 
 import jsonSchemaMd from '../../../../docs/json-schema.md?raw' with { loader: 'text' };
 import externalLibrariesMd from '../../../../docs/external-libraries.md?raw' with { loader: 'text' };
 import faqMd from '../../../../docs/faq.md?raw' with { loader: 'text' };
+import skillsMd from '../../../../docs/skills.md?raw' with { loader: 'text' };
 import mcpMd from '../../../../docs/mcp.md?raw' with { loader: 'text' };
 import webMcpMd from '../../../../docs/web-mcp.md?raw' with { loader: 'text' };
 import migrationV12Md from '../../../../UPGRADE-12.0.md?raw' with { loader: 'text' };
@@ -33,6 +34,7 @@ export const GUIDE_CONTENTS: Record<string, string> = {
   'json-schema': jsonSchemaMd,
   'external-libraries': externalLibrariesMd,
   faq: faqMd,
+  skills: skillsMd,
   mcp: mcpMd,
   'web-mcp': webMcpMd,
   v12: migrationV12Md,
