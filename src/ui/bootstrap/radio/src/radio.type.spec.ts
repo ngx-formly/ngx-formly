@@ -167,4 +167,32 @@ describe('ui-bootstrap: Radio Type', () => {
     detectChanges();
     expect(disabledRadio().nativeElement.checked).toBe(false);
   });
+
+  it.each(['submit', 'blur'] as const)('should restore a disabled choice on reset with updateOn "%s"', (updateOn) => {
+    const { field, queryAll, detectChanges } = renderComponent({
+      key: 'name',
+      type: 'radio',
+      defaultValue: 1,
+      modelOptions: { updateOn },
+      props: {
+        options: [
+          { value: 1, label: 'label 1', disabled: true },
+          { value: 2, label: 'label 2' },
+          { value: 3, label: 'label 3' },
+        ],
+      },
+    });
+    const checked = () => queryAll('input[type="radio"]').map(({ nativeElement }) => nativeElement.checked);
+    expect(checked()).toEqual([true, false, false]);
+
+    queryAll('input[type="radio"]')[2].nativeElement.click();
+    detectChanges();
+    expect(field.formControl.value).toBe(1);
+    expect(checked()).toEqual([false, false, true]);
+
+    field.options.resetModel();
+    detectChanges();
+    expect(field.formControl.value).toBe(1);
+    expect(checked()).toEqual([true, false, false]);
+  });
 });

@@ -5,11 +5,11 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { FormlySelectModule } from '@ngx-formly/core/select';
 import { RadioButtonModule } from '@openng/optimus-ui/radiobutton';
 import { FormlyFormFieldModule } from '@ngx-formly/optimus-ui/form-field';
-import { FormlyFieldRadio } from './radio.type';
+import { FormlyFieldRadio, RadioValueRefresh } from './radio.type';
 import { withFormlyFieldRadio } from './radio.config';
 
 @NgModule({
-  declarations: [FormlyFieldRadio],
+  declarations: [FormlyFieldRadio, RadioValueRefresh],
   imports: [
     CommonModule,
     ReactiveFormsModule,

@@ -84,4 +84,27 @@ describe('ui-primeng: Radio Type', () => {
     detectChanges();
     expect(disabledRadio().nativeElement.checked).toBe(false);
   });
+
+  it.each([true, false])('should update the checked option when values change in place (disabled: %s)', (disabled) => {
+    const options = [
+      { value: 1, label: 'label 1', disabled },
+      { value: 2, label: 'label 2', disabled },
+    ];
+    const { field, queryAll, detectChanges } = renderComponent({
+      key: 'name',
+      type: 'radio',
+      defaultValue: 1,
+      props: { options, mapProp: (option) => option },
+    });
+    const inputs = () => queryAll('input[type="radio"]').map(({ nativeElement }) => nativeElement);
+    const initial = inputs();
+    expect(initial.map(({ checked }) => checked)).toEqual([true, false]);
+
+    options[0].value = 2;
+    options[1].value = 1;
+    field.options.build();
+    detectChanges();
+    expect(inputs()[0]).toBe(initial[0]);
+    expect(inputs().map(({ checked }) => checked)).toEqual([false, true]);
+  });
 });
