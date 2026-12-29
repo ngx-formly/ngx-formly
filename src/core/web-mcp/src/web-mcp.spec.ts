@@ -485,6 +485,18 @@ describe('WebMCP', () => {
     expect(host.model.date).toBeInstanceOf(Date);
   });
 
+  it('does not limit a custom field to null when its value is null', async () => {
+    render(
+      [field('start', { type: 'custom' })],
+      { extras: { webMcp: true }, types: [{ name: 'custom', extends: 'input' }] },
+      { start: null },
+    );
+    const [start] = (await fill()).fields;
+    expect(start.unsupported).toBe(true);
+    expect((await tool()).inputSchema.properties).not.toHaveProperty('start');
+    expect((await fill({ start: '2027-01-05' })).status).toBe('rejected');
+  });
+
   it('uses the navigator compatibility fallback', async () => {
     const saved = Object.getOwnPropertyDescriptor(navigator, 'modelContext');
     delete (document as Document & { modelContext?: unknown }).modelContext;

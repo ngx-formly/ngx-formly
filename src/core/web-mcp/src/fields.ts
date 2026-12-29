@@ -53,11 +53,11 @@ export function objectSchema(): FormlyWebMcpInputSchema {
 }
 
 function inferSchema(value: unknown): FormlyWebMcpInputSchema | undefined {
-  if (!isJson(value)) return undefined;
-  if (value === null) return { type: 'null' };
+  // A null value says nothing about the field's type, so no schema can be inferred from it.
+  if (!isJson(value) || value === null) return undefined;
   if (Array.isArray(value)) {
     const items = value.map(inferSchema);
-    return items.length ? { type: 'array', items: { anyOf: items } } : undefined;
+    return items.length && items.every((item) => item) ? { type: 'array', items: { anyOf: items } } : undefined;
   }
   if (typeof value === 'object') {
     const schema = objectSchema();
