@@ -317,6 +317,22 @@ describe.each(modes)('Formly spartan layout (%s)', (_mode, extraProviders) => {
       expect(states()).toEqual([true, true, false]);
     });
 
+    it('follows an entry that an observable disables', async () => {
+      const [account, address] = entries();
+      const disabled = new BehaviorSubject(false);
+      address.expressions = { 'props.disabled': disabled };
+      const { host, settle } = await render([{ type: name, fieldGroup: [account, address] }]);
+      const city = address.fieldGroup![0];
+      expect(city.formControl!.disabled).toBe(false);
+      disabled.next(true);
+      await settle();
+      expect(city.formControl!.disabled).toBe(true);
+      expect(host.form.valid).toBe(true);
+      disabled.next(false);
+      await settle();
+      expect(city.formControl!.disabled).toBe(false);
+    });
+
     it('leaves the fields of a disabled entry with cascadeDisabled: false enabled', async () => {
       const [account, address] = entries();
       Object.assign(address, { cascadeDisabled: false, props: { label: 'Address', disabled: true } });

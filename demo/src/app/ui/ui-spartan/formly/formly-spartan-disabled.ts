@@ -1,4 +1,4 @@
-import { FormlyExtension, FormlyFieldConfig } from '@ngx-formly/core';
+import { FormlyExtension, FormlyFieldConfig, FormlyFormOptions } from '@ngx-formly/core';
 
 const hasKey = ({ key }: FormlyFieldConfig) => key != null && key !== '';
 
@@ -18,6 +18,9 @@ function isInSection(field: FormlyFieldConfig): boolean {
 function isParentDisabled({ parent }: FormlyFieldConfig): boolean {
   return !!parent && parent.cascadeDisabled !== false && (!!parent.props?.disabled || isParentDisabled(parent));
 }
+
+/** The forms whose changes are followed already. */
+const followed = new WeakSet<FormlyFormOptions>();
 
 /**
  * Disables buttons, and the fields of a section, with the groups around them. Formly itself passes `props.disabled`
@@ -42,5 +45,17 @@ export const inheritDisabled: FormlyExtension = {
       // Checked after `props.disabled`, which therefore still sees the previous state.
       'props.parentDisabled': isParentDisabled,
     };
+  },
+  postPopulate({ parent, options }) {
+    if (parent || !options?.fieldChanges || followed.has(options)) {
+      return;
+    }
+    followed.add(options);
+    // An observable can disable a group at any time. Formly then checks only the group, not the fields in it.
+    options.fieldChanges.subscribe(({ field, type, property }) => {
+      if (type === 'expressionChanges' && property === 'props.disabled' && field.fieldGroup) {
+        options.checkExpressions?.(field);
+      }
+    });
   },
 };

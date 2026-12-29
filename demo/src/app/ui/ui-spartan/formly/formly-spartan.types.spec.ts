@@ -415,6 +415,101 @@ describe.each(modes)('Formly spartan demo types (%s)', (_mode, extraProviders) =
       },
     );
 
+    it('opens no list and clears nothing in a read-only combobox', async () => {
+      const click = vi.fn();
+      const props = { readonly: true, showClear: true, options: [one], click };
+      const { f, el, host, settle } = await render({ type: 'combobox', props }, { value: 1 });
+      const input = el.querySelector('input')!;
+      const press = async (key: string, keyCode: number) => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }));
+        await settle();
+      };
+      await press('ArrowDown', 40);
+      await press('Enter', 13);
+      await press('Escape', 27);
+      input.click();
+      el.querySelector('button')!.click();
+      await settle();
+      expect(document.querySelectorAll('[role=option]').length).toBe(0);
+      expect(click).toHaveBeenCalledTimes(2);
+      expect(el.querySelector('[data-slot=combobox-clear]')).toBeNull();
+      expect(host.model['value']).toBe(1);
+      f.props!.readonly = false;
+      f.options!.detectChanges!(f);
+      await settle();
+      await press('Escape', 27);
+      expect(host.model['value']).toBeNull();
+    });
+
+    it.each(['Enter', 'a click on an option', 'the clear button'])(
+      'ignores %s once a combobox with an open list is read-only',
+      async (action) => {
+        const change = vi.fn();
+        const props = { options: [one, { label: 'Two', value: 2 }], change, showClear: true };
+        const { f, el, host, settle } = await render({ type: 'combobox', props }, { value: 1 });
+        const input = el.querySelector('input')!;
+        const press = (key: string, keyCode: number) =>
+          input.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }));
+        input.click();
+        await settle();
+        press('End', 35);
+        await settle();
+        const item = document.querySelectorAll<HTMLElement>('[role=option]')[1];
+        const clear = el.querySelector<HTMLElement>('[data-slot=combobox-clear]')!;
+        expect(item.hasAttribute('data-highlighted')).toBe(true);
+
+        // Before the next render.
+        f.props!.readonly = true;
+        if (action === 'Enter') {
+          press('Enter', 13);
+        } else {
+          (action === 'the clear button' ? clear : item).click();
+        }
+        expect(f.formControl!.value).toBe(1);
+        await settle();
+        expect(host.model['value']).toBe(1);
+        expect(input.value).toBe('One');
+        expect(input.getAttribute('aria-expanded')).toBe('false');
+        expect(change).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['the search hides it', 'it left the options'])(
+      'picks nothing with Enter in a combobox when an option is highlighted and %s',
+      async (how) => {
+        const two = { label: 'Two', value: 2 };
+        const source = new BehaviorSubject([one, two]);
+        const { f, el, settle } = await render({ type: 'combobox', props: { options: source } });
+        const input = el.querySelector('input')!;
+        const press = async (key: string, keyCode: number) => {
+          input.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }));
+          await settle();
+        };
+        input.click();
+        await settle();
+        await press('End', 35);
+        expect(document.querySelector('[role=option][data-highlighted]')!.textContent!.trim()).toBe('Two');
+        if (how === 'it left the options') {
+          source.next([one]);
+        } else {
+          input.value = 'One';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        await settle();
+        await press('Enter', 13);
+        expect(f.formControl!.value).toBeUndefined();
+      },
+    );
+
+    it.each([true, false])('takes a pasted code in an input-otp unless it is read-only (%s)', async (readonly) => {
+      const { f, el, settle } = await render({ type: 'input-otp', props: { readonly } }, { value: '12' });
+      const paste = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(paste, 'clipboardData', { value: { getData: () => '345678' } });
+      el.querySelector('input')!.dispatchEvent(paste);
+      await settle();
+      expect(f.formControl!.value).toBe(readonly ? '12' : '345678');
+    });
+
     describe('autocomplete list', () => {
       const countries = [
         { label: 'Germany', value: 'de' },

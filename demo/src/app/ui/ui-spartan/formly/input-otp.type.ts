@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldTypeConfig, FormlyAttributes } from '@ngx-formly/core';
 import { HlmInputOtpImports } from '@spartan-ng/helm/input-otp';
@@ -65,6 +65,16 @@ export interface FormlySpartanInputOtpProps extends FormlySpartanFieldProps {
   `,
 })
 export class FormlySpartanInputOtp extends FormlySpartanFieldType<FieldTypeConfig<FormlySpartanInputOtpProps>> {
+  constructor() {
+    super();
+    // spartan handles a paste itself, also when the input is read-only. Capture, so this runs first.
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
+      'paste',
+      (event) => this.props.readonly && event.stopPropagation(),
+      true,
+    );
+  }
+
   protected get length(): number {
     return this.props.length ?? 6;
   }

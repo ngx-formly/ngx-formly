@@ -94,6 +94,7 @@ A field with its own `props.disabled` expression does follow all the groups arou
 - Add it to every `button`, and to each field with a key that has only groups without a key between it and its entry. Formly takes care of the fields further down. Leave fields that already have the expression alone.
 - The expression returns the field's own state. Formly also applies it on every check, so a constant would undo a later change by the app. Remember the field's `props.disabled` as long as no parent is disabled, and return that when the parent is enabled again.
 - Formly doesn't call the expression while a parent is disabled. To know that one was, add a second expression after it that stores whether a parent is disabled.
+- An observable can disable a group at any time, and Formly then checks only the group itself. In the extension's `postPopulate`, once per form, subscribe to `options.fieldChanges` and call `options.checkExpressions(group)` when the group's `props.disabled` changed.
 
 ## Separator
 

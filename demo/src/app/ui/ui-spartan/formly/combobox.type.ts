@@ -1,13 +1,15 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, viewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldTypeConfig, FormlyAttributes } from '@ngx-formly/core';
 import { FormlySelectOption, FormlySelectOptionsPipe } from '@ngx-formly/core/select';
+import { BrnCombobox } from '@spartan-ng/brain/combobox';
 import { HlmComboboxImports } from '@spartan-ng/helm/combobox';
 import { FormlySpartanAttributes } from './formly-spartan-attributes';
 import { provideFormlySpartanErrorState } from './formly-spartan-error-state';
 import { FormlySpartanFocus } from './formly-spartan-focus';
-import { FormlySpartanOptionProps, FormlySpartanOptionsFieldType } from './formly-spartan-options';
+import { guardList } from './formly-spartan-list';
+import { FormlySpartanOptionProps, FormlySpartanOptionsFieldType, OptionList } from './formly-spartan-options';
 import { FormlySpartanValue } from './formly-spartan-value';
 
 export interface FormlySpartanComboboxProps extends FormlySpartanOptionProps {
@@ -50,14 +52,14 @@ export interface FormlySpartanComboboxProps extends FormlySpartanOptionProps {
         [disabled]="control.disabled()"
         [itemToString]="labelOf"
         [isItemEqualToValue]="isSameOption"
-        (valueChange)="pickOption(control, list, $event)"
+        (valueChange)="pickItem(control, list, $event)"
         (change)="$event.stopPropagation()"
       >
         <hlm-combobox-input
           class="w-full"
           [inputId]="id"
           [placeholder]="props.placeholder ?? ''"
-          [showClear]="!!props.showClear"
+          [showClear]="!!props.showClear && !props.readonly"
         />
         <hlm-combobox-content *hlmComboboxPortal>
           <hlm-combobox-empty>{{ emptyText }}</hlm-combobox-empty>
@@ -68,7 +70,7 @@ export interface FormlySpartanComboboxProps extends FormlySpartanOptionProps {
                   <div hlmComboboxLabel>{{ group.label }}</div>
                 }
                 @for (option of group.options; track option) {
-                  <hlm-combobox-item [value]="option" [disabled]="!!option.disabled">{{
+                  <hlm-combobox-item [value]="option" [disabled]="!!option.disabled || !!props.readonly">{{
                     option.label
                   }}</hlm-combobox-item>
                 }
@@ -81,8 +83,35 @@ export interface FormlySpartanComboboxProps extends FormlySpartanOptionProps {
   `,
 })
 export class FormlySpartanCombobox extends FormlySpartanOptionsFieldType<FieldTypeConfig<FormlySpartanComboboxProps>> {
+  private readonly combobox = viewChild.required(BrnCombobox);
+
   /** An app can set another comparator in spartan's config, for its own values. */
   protected readonly isSameOption = (a: FormlySelectOption, b: FormlySelectOption | null): boolean => a === b;
+
+  constructor() {
+    super();
+    guardList(this.combobox, () => !!this.props.readonly);
+    // A click opens the list, also when the field is read-only. Capture, so this runs before spartan's listener.
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
+      'click',
+      (event) => {
+        if (this.props.readonly) {
+          event.stopPropagation();
+          this.props.click?.(this.field, event);
+        }
+      },
+      true,
+    );
+  }
+
+  protected pickItem(control: FormlySpartanValue, list: OptionList, option: FormlySelectOption | null): void {
+    if (this.props.readonly) {
+      // An option can still be clicked until the next render after the field became read-only.
+      this.combobox().value.set(this.findOption(list, control.value()) ?? null);
+    } else {
+      this.pickOption(control, list, option);
+    }
+  }
 
   protected get emptyText(): string {
     return this.props.emptyText ?? 'No results found.';

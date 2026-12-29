@@ -168,7 +168,7 @@ spartan adds form controls over time, and projects write their own. This skill d
 - If the user can also type something that isn't an option, store that text as typed. Text that equals an option's label counts as that option, also when the options load after the user typed it. Don't change the value then if the field has become read-only or disabled.
 - An `autocomplete` takes free text, while a `combobox` accepts only its options. If helm leaves filtering to you, filter only by what the user typed since the list opened, or a filled field lists only its own value.
 - Two options can have the same label. When the user picks one from the list, store the value of that option, so don't look it up by its label. Prefer a helm variant that reports the picked item over one that reports only its text.
-- If typing filters the list, filter by the text the field shows, also after the app replaced it. An option that is no longer listed must not stay highlighted: spartan's autocomplete would still pick it with Enter.
+- If typing filters the list, filter by the text the field shows, also after the app replaced it. An option that is no longer listed must not stay highlighted: spartan's autocomplete and combobox would still pick it with Enter. The combobox keeps the options its search hides in `items`, so check `visible()` too.
 - Keep showing the text as the user typed it. With an option `{ label: 'English', value: 'en' }`, typing `en` must not turn into `English`.
 - Show typed text only while the value it was typed for is still there. After that, a value shows the label of its option.
 - A value that has no option can be shown as text only when it is a string or a number. Show nothing for an object.

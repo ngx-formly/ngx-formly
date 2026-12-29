@@ -1,13 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import {
-  afterEveryRender,
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { afterEveryRender, ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldTypeConfig, FormlyAttributes } from '@ngx-formly/core';
 import { FormlySelectOption, FormlySelectOptionsPipe } from '@ngx-formly/core/select';
@@ -16,6 +8,7 @@ import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { FormlySpartanAttributes } from './formly-spartan-attributes';
 import { provideFormlySpartanErrorState } from './formly-spartan-error-state';
 import { FormlySpartanFocus } from './formly-spartan-focus';
+import { guardList } from './formly-spartan-list';
 import {
   FormlySpartanOptionProps,
   FormlySpartanOptionsFieldType,
@@ -133,33 +126,11 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
 
   constructor() {
     super();
+    guardList(this.autocomplete, () => !!this.props.readonly);
     afterEveryRender(() => {
       this.matchLateOptions();
       this.updateSearch();
-      this.dropRemovedHighlight();
-      // The field can become read-only while its list is open.
-      if (this.props.readonly) {
-        this.autocomplete().close();
-      }
     });
-    // spartan opens the list and clears the value from the keyboard, also when the input is read-only.
-    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
-      'keydown',
-      (event) => {
-        if (!this.props.readonly) {
-          return;
-        }
-        const isOpen = (event.target as Element).getAttribute('aria-expanded') === 'true';
-        if (event.key === 'Enter' && isOpen) {
-          // The list closes with the next render. Until then, Enter picks nothing and doesn't submit the form.
-          event.preventDefault();
-          event.stopPropagation();
-        } else if (['ArrowDown', 'ArrowUp', 'Escape'].includes(event.key)) {
-          event.stopPropagation();
-        }
-      },
-      true,
-    );
   }
 
   protected textForValue(list: OptionList, value: unknown): string {
@@ -203,7 +174,7 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
     }
   }
 
-  /** The list and the clear button still work until the next render after the field became read-only. */
+  /** An option can still be clicked until the next render after the field became read-only. */
   private restoreShown(list: OptionList): void {
     const value = this.control().value();
     const text = this.textForValue(list, value);
@@ -219,14 +190,6 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
       if (!this.typed) {
         this.search.set(this.findOption(this.list, value) ? '' : text);
       }
-    }
-  }
-
-  /** spartan keeps an option highlighted after it left the list, and Enter would still pick it. */
-  private dropRemovedHighlight(): void {
-    const { keyManager, items } = this.autocomplete();
-    if (keyManager.activeItem && !items().includes(keyManager.activeItem)) {
-      keyManager.setActiveItem(-1);
     }
   }
 
