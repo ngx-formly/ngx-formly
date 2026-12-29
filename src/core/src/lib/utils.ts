@@ -1,6 +1,6 @@
 import { FormlyFieldConfig } from './models';
 import { isObservable } from 'rxjs';
-import { AbstractControl } from '@angular/forms';
+import { AbstractControl, UntypedFormControl } from '@angular/forms';
 import { FormlyFieldConfigCache } from './models';
 import { ChangeDetectorRef, ComponentRef, NgZone, TemplateRef, Type, VERSION, ɵNoopNgZone } from '@angular/core';
 
@@ -414,6 +414,19 @@ export function markFieldForCheck(field: FormlyFieldConfigCache) {
       ref.markForCheck();
     }
   });
+}
+
+export function createDisabledControl(source: () => AbstractControl): () => UntypedFormControl {
+  const control = new UntypedFormControl({ value: null, disabled: true });
+
+  return () => {
+    const { value } = source();
+    if (!Object.is(control.value, value)) {
+      control.setValue(value, { emitEvent: false });
+    }
+
+    return control;
+  };
 }
 
 export function isNoopNgZone(ngZone: NgZone) {

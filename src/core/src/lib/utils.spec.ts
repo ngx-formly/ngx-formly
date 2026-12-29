@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
+import { FormControl } from '@angular/forms';
 import { FormlyField } from './core';
 import { FormlyFieldConfig } from './models';
 import {
   assignFieldValue,
   assignModelValue,
   clone,
+  createDisabledControl,
   defineHiddenProp,
   disableTreeValidityCall,
   getField,
@@ -19,6 +21,24 @@ import {
 } from './utils';
 
 describe('FormlyUtils service', () => {
+  it('should mirror the current source control in a single disabled control', () => {
+    let source = new FormControl(1);
+    const disabledControl = createDisabledControl(() => source);
+    const control = disabledControl();
+    expect(control.value).toBe(1);
+    expect(control.disabled).toBe(true);
+
+    const setValue = vi.spyOn(control, 'setValue');
+    expect(disabledControl()).toBe(control);
+    expect(setValue).not.toHaveBeenCalled();
+
+    source = new FormControl(2);
+    expect(disabledControl()).toBe(control);
+    expect(control.value).toBe(2);
+    expect(control.disabled).toBe(true);
+    expect(source.enabled).toBe(true);
+  });
+
   it('should restore tree validation when the callback throws', () => {
     const updateTreeValidity = vi.fn();
     const form = { _updateTreeValidity: updateTreeValidity };

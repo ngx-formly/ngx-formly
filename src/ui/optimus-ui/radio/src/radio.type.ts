@@ -1,6 +1,11 @@
 import { Component, ChangeDetectionStrategy, Type } from '@angular/core';
 import { UntypedFormControl } from '@angular/forms';
-import { FieldType, FieldTypeConfig, FormlyFieldConfig } from '@ngx-formly/core';
+import {
+  FieldType,
+  FieldTypeConfig,
+  FormlyFieldConfig,
+  ɵcreateDisabledControl as createDisabledControl,
+} from '@ngx-formly/core';
 import { FormlyFieldProps } from '@ngx-formly/optimus-ui/form-field';
 
 type RadioProps = FormlyFieldProps;
@@ -35,7 +40,9 @@ export interface FormlyRadioFieldConfig extends FormlyFieldConfig<RadioProps> {
   standalone: false,
 })
 export class FormlyFieldRadio extends FieldType<FieldTypeConfig<RadioProps>> {
-  get disabledControl() {
-    return new UntypedFormControl({ value: this.formControl.value, disabled: true });
+  private readonly _disabledControl = createDisabledControl(() => this.formControl);
+
+  get disabledControl(): UntypedFormControl {
+    return this._disabledControl();
   }
 }
