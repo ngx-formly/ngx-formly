@@ -391,9 +391,10 @@ export class FieldExpressionExtension implements FormlyExtension {
         throw error;
       }
 
-      if (['templateOptions.disabled', 'props.disabled'].includes(prop) && hasKey(field)) {
+      if (['templateOptions.disabled', 'props.disabled'].includes(prop) && (hasKey(field) || field.fieldGroup)) {
         // Angular enables descendants without updating a group's disabled property.
-        if (value && field.cascadeDisabled !== false && field.formControl?.enabled) {
+        // A group without a key shares its parent form, so only its children are toggled.
+        if (value && hasKey(field) && field.cascadeDisabled !== false && field.formControl?.enabled) {
           field.formControl.disable();
         }
         this.changeDisabledState(field, value);

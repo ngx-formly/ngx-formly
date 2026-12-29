@@ -1048,6 +1048,27 @@ describe('FieldExpressionExtension', () => {
         expect(field.fieldGroup[1].formControl.enabled).toBe(true);
       });
 
+      it('should cascade disabled state to children of a fieldGroup without key', () => {
+        let groupDisabled = true;
+        const field = buildField({
+          expressions: { 'props.disabled': () => groupDisabled },
+          fieldGroup: [{ key: 'city' }, { key: 'street' }],
+        });
+
+        field.options.checkExpressions(field.parent);
+        expect(field.props.disabled).toBe(true);
+        expect(field.fieldGroup[0].props.disabled).toBe(true);
+        expect(field.fieldGroup[0].formControl.disabled).toBe(true);
+        expect(field.fieldGroup[1].formControl.disabled).toBe(true);
+
+        groupDisabled = false;
+        field.options.checkExpressions(field.parent);
+        expect(field.props.disabled).toBe(false);
+        expect(field.fieldGroup[0].props.disabled).toBe(false);
+        expect(field.fieldGroup[0].formControl.enabled).toBe(true);
+        expect(field.fieldGroup[1].formControl.enabled).toBe(true);
+      });
+
       it('should stop disabled lookup when an intermediate group has cascadeDisabled set to false', () => {
         let outerDisabled = true;
         const field = buildField({
