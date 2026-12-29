@@ -71,7 +71,7 @@ Never give the first radio the plain `id`. The field label's `for` would point a
 The directive does this:
 
 - On `focusin` and `focusout`, set `field.focus` and call `props.focus` / `props.blur`. Ignore moves between elements of the same field, for example from one radio to the next (`event.relatedTarget` is inside the host).
-- When the whole window loses focus, the control stays `document.activeElement`. Keep `field.focus` true then; setting it to false would blur the control for good.
+- When the whole window loses focus, the control stays `document.activeElement`. Do nothing then: keep `field.focus` true, and don't call `props.blur` or mark the control as touched. Setting `field.focus` to false would blur the control for good.
 - Point the host's `focus()` and `blur()` at the inner control, because `formlyAttributes` calls those. Prefer the checked radio, otherwise the first enabled control.
 - If `focus()` is called before any option exists, remember it. Focus the first option once it renders, if `field.focus` is still true.
 
@@ -116,20 +116,23 @@ When options are involved, giving helm the option objects as values, or their in
 
 Watch for these:
 
-- An app can replace the picked value in `valueChanges`. Render the picked value first, before you update the form control, or helm sees no change and keeps showing it.
+- An app can replace the picked value in `valueChanges`. Render the picked value first (`detectChanges()` on the adapter's `ChangeDetectorRef`; setting a signal isn't enough), before you update the form control, or helm sees no change and keeps showing it.
 - In a radio group, a select, also a native one, or an autocomplete, an option with the value `null` can be picked while the field is still `undefined`. That is a change by the user.
 - The group's `role`, id, label and `formlyAttributes` stay on helm's radio group. Only the adapter and `[formControl]` go on the element around it.
 - Pass helm the same list or object until its content changes.
+- helm's outputs can emit `undefined` as well as `null`.
+- A control that can't look empty, such as a slider, shows a value while the field has none. helm sees no change when the user picks exactly that value, so nothing is stored. Store it yourself on a click on the control, or on a key that the control handled (`event.defaultPrevented`). Do that only if helm reported nothing during that click or key press: otherwise the app rejected the value. Tabbing through the field must not store anything.
+- A native `select` shows its first option when nothing is selected, also when the options arrive late. Give it an empty option of its own.
 - Some controls show one input and store another, for example a search text next to a value. Both need the initial value.
 
 ## Attributes on composite controls
 
-`formlyAttributes` writes `props.attributes`, `props.tabindex`, `props.readonly` and `props.required` to its host. Move them to where they take effect, and off the host:
+Put `formlyAttributes` on the element around the helm control, except on a group of options, where it goes on the group itself. It writes `props.attributes`, `props.tabindex`, `props.readonly` and `props.required` to its host. Move them to where they take effect, and off the host:
 
-- The tabindex goes to the elements that take focus. In a radio group or multicheckbox that means every option, never the group. When the user's tabindex is removed, also while the control is disabled, put back the one helm gave the element: a `span` such as a slider thumb can't be reached with the keyboard without it.
+- The tabindex goes to the elements that take focus. In a radio group or multicheckbox that means every option, never the group. When the user's tabindex is removed, also while the control is disabled, put back the one helm gave the element: a `span` such as a slider thumb can't be reached with the keyboard without it. Skip a disabled element that isn't a form element, such as that thumb: helm keeps it out of the tab order with `-1`.
 - On the checkbox and select, `aria-*` attributes go to the inner button, except `aria-describedby`, which spartan manages. On a radio group or multicheckbox they stay on the group.
 - `props.readonly`, and attributes for a text box such as `maxlength` or `inputmode`, go to the inner `input` of a control the user can type in, such as the autocomplete. Its list, clear button and keys must not change a read-only value either. The field can also become read-only while its list is open: disable the options and close the list. The user can still act before the next render, so also check `props.readonly` when helm reports a change, and give helm back the value and text it showed. Values the app sets must still show, and the user must be able to pick again once the field is editable.
-- `props.required` has to reach assistive technology, because the `*` in the label is hidden from it. Set `aria-required` on the radio group itself and on an inner element with the role `combobox`, such as the select's trigger or the autocomplete's input. A native `select` gets the `required` attribute. helm's checkbox and switch have a `required` input. ARIA has no required state for a slider, a plain button or the multicheckbox's `role="group"`, so leave it off there. Follow the flag when it changes.
+- `props.required` has to reach assistive technology, because the `*` in the label is hidden from it. Set `aria-required` on the radio group itself and on an inner element with the role `combobox`, such as the select's trigger or the autocomplete's input. A native `select`, or a plain `input` inside the helm control such as the one in `hlm-input-otp`, gets the `required` attribute. helm's checkbox and switch have a `required` input. ARIA has no required state for a slider, a plain button or the multicheckbox's `role="group"`, so leave it off there. Follow the flag when it changes.
 
 Repeat this after each render, for example with `afterEveryRender`, because options and attributes can change. `ngAfterViewChecked` misses the times when only helm's own view updates. Take the values from `props`, not from the host: `formlyAttributes` writes each value only once, and helm can remove it again.
 

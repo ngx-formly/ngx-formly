@@ -4,7 +4,7 @@
   "helmImportAlias": "@my-app/ui",
   "selectorPrefix": "app-formly",
   "classPrefix": "AppFormly",
-  "types": ["input", "checkbox", "select"],
+  "types": ["input", "checkbox", "select", "card", "tabs"],
   "registerIn": "src/app/app.config.ts",
   "rules": ["Put each component template in its own .html file", "Files use the .component.ts suffix"]
 }

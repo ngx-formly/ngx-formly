@@ -5,7 +5,7 @@ Formly has two [agent skills](https://agentskills.io/). A skill gives a coding a
 | Skill | Use it to |
 | --- | --- |
 | [`ngx-formly`](#ngx-formly) | Set up Formly, and build or fix forms with any UI library |
-| [`ngx-formly-spartan`](#ngx-formly-spartan) | Create Formly field types from your own spartan/ui components |
+| [`ngx-formly-spartan`](#ngx-formly-spartan) | Create Formly field types and layout from your own spartan/ui components |
 
 Run the install commands below in your project. They use the [skills CLI](https://github.com/vercel-labs/skills), which asks which agent you use and copies the skill to that agent's folder. Add `-g` to install a skill for all your projects.
 
@@ -36,10 +36,18 @@ npx skills add ngx-formly/ngx-formly --skill ngx-formly-spartan
 - **The types are tested.** The agent adds specs to your project and runs them.
 - **Your choices are saved.** `formly-spartan.json` holds the types you picked and any overrides, such as another output folder. The agent reads it the next time.
 
-It covers form controls, not layout components such as cards or tabs.
+It covers form controls, and these layout components:
+
+| Name | In a field config |
+| --- | --- |
+| `fieldset`, `card`, `collapsible` | A wrapper around a `fieldGroup`, with the title in `props.label` |
+| `tabs`, `accordion` | A type that shows each `fieldGroup` entry as a tab or section, and marks the ones with an error |
+| `separator` | A type that shows a line |
+| `button` | A type that runs `props.onClick`, with its text in `props.text` |
+| `input-group` | `props.addonLeft` and `props.addonRight` on the `input` type |
 
 Set up spartan in your project first. [spartan's own skill](https://spartan.ng/documentation/skills) can help with that. Example request:
 
-> Use the ngx-formly-spartan skill to set up Formly with the input, select and date picker types.
+> Use the ngx-formly-spartan skill to set up Formly with the input, select and date picker types, and the card and tabs layout.
 
 See the [Spartan demo](https://formly.dev/ui/spartan) for types made this way.
