@@ -16,6 +16,7 @@ import {
   isHiddenField,
   isSignalRequired,
 } from '../../utils';
+import { getResetValue } from '../field-form/utils';
 import { Subject } from 'rxjs';
 
 export class CoreExtension implements FormlyExtension {
@@ -109,7 +110,7 @@ export class CoreExtension implements FormlyExtension {
         observe(options, ['parentForm', 'submitted']).setValue(false, false);
       }
       options.build(field);
-      field.form.reset(field.model);
+      field.form.reset(getResetValue(field.form, field.model));
     };
 
     options.updateInitialValue = (model) => (options._initialModel = clone(model ?? field.model));
@@ -151,6 +152,7 @@ export class CoreExtension implements FormlyExtension {
     if (
       hasKey(field) &&
       !isUndefined(field.defaultValue) &&
+      !field._keepEmpty &&
       isUndefined(getFieldValue(field)) &&
       !isHiddenField(field)
     ) {

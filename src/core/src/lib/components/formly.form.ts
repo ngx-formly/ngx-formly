@@ -1,6 +1,7 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   DoCheck,
   OnChanges,
   Input,
@@ -17,6 +18,7 @@ import {
   Injector,
   WritableSignal,
   EffectRef,
+  Signal,
   untracked,
   effect,
   isWritableSignal,
@@ -40,7 +42,7 @@ import { FORMLY_WEB_MCP } from '../web-mcp-loader';
  */
 @Component({
   selector: 'formly-form',
-  template: '<formly-field [field]="field"></formly-field>',
+  template: '@if (!initializing()) {<formly-field [field]="field"></formly-field>}',
   providers: [FormlyFormBuilder, FormlyFieldTemplates],
   standalone: true,
   imports: [FormlyField],
@@ -109,6 +111,15 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
   }
 
   field: FormlyFieldConfigCache = { type: 'formly-group' };
+  /**
+   * Whether the form waits for the components of its fields before it is first displayed.
+   * It stays `false` when no field uses a type or wrapper that still has to be loaded.
+   */
+  readonly initializing: Signal<boolean>;
+  /** The controls still belong to the previous fields. */
+  private hasPreviousFields = false;
+  private emitBuildEvent = false;
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly injector = inject(Injector);
@@ -125,6 +136,7 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
     if (this.modelSignal) {
       this.syncModelSignal(this.modelSignal);
     }
+    this.updateLoading();
     this.checkWebMcp();
   };
 
@@ -133,17 +145,33 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
     private config: FormlyConfig,
     private ngZone: NgZone,
     protected fieldTemplates: FormlyFieldTemplates,
-  ) {}
+  ) {
+    this.initializing = this.builder.loader.initializing;
+    this.builder.loader.onLoad = () => {
+      this.updateLoading();
+      this.changeDetectorRef.markForCheck();
+    };
+  }
 
   ngDoCheck() {
+    if (this.initializing()) {
+      return;
+    }
     if (this.config.extras.checkExpressionOn === 'changeDetectionCheck') {
       this.checkExpressionChange();
+    }
+    if (this.builder.loader.visibilityChanged) {
+      this.builder.loader.updateFormLater();
     }
     this.checkWebMcp();
   }
 
   ngOnChanges(changes: SimpleChanges) {
-    const cleared = changes.fields && this.form ? clearControl(this.form) : null;
+    if (changes.fields) {
+      this.hasPreviousFields = true;
+      this.builder.loader.reset();
+    }
+    this.emitBuildEvent ||= !!(changes.fields || changes.form);
 
     if (
       changes.fields ||
@@ -152,19 +180,8 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
       (changes.model && this._modelChangeValue !== changes.model.currentValue)
     ) {
       this.build();
-      if (cleared?.size) {
-        refreshRemovedControls(this.form.root, cleared);
-      }
     }
-
-    if (changes.fields || changes.form) {
-      this.pendingTasks.run(async () => {
-        await Promise.resolve();
-        if (!this.destroyRef.destroyed) {
-          this.fieldChange.emit({ field: this.field, type: 'build', value: this.form });
-        }
-      });
-    }
+    this.notifyBuild();
   }
 
   ngOnDestroy() {
@@ -243,12 +260,65 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
       defineHiddenProp(options, '_afterBuild', new Set());
     }
     options._afterBuild.add(this.afterBuild);
+
+    if (this.builder.loader.loadForm(this.field, () => this.buildLoadedForm())) {
+      // The tools describe the fields of the previous build.
+      this.webMcp?.destroy();
+      this.webMcp = undefined;
+      return;
+    }
+
+    const disabled = this.builder.loader.formState.isDisabledDuringLoad(this.form);
+    // The application can use the previous controls until the new fields are built.
+    const cleared = this.hasPreviousFields && this.form ? clearControl(this.form) : undefined;
+    this.hasPreviousFields = false;
     this.builder.build(this.field);
     this.valueChangesUnsubscribe = this.valueChanges();
+    if (cleared?.size) {
+      refreshRemovedControls(this.form.root, cleared);
+    }
+    if (disabled) {
+      this.builder.loader.formState.disableForm(this.form);
+    }
+    const change = this.builder.loader.formState.takeLastChange();
+    if (change) {
+      this.options.fieldChanges.next(change);
+    }
+  }
+
+  private buildLoadedForm() {
+    this.build();
+    this.notifyBuild();
+    this.changeDetectorRef.markForCheck();
+  }
+
+  private updateLoading() {
+    this.builder.loader.updateForm();
+    this.notifyBuild();
+  }
+
+  private notifyBuild() {
+    if (!this.emitBuildEvent || this.initializing()) {
+      return;
+    }
+
+    this.emitBuildEvent = false;
+    this.pendingTasks.run(async () => {
+      await Promise.resolve();
+      if (!this.destroyRef.destroyed) {
+        this.fieldChange.emit({ field: this.field, type: 'build', value: this.form });
+      }
+    });
   }
 
   private checkWebMcp() {
-    if (!this.webMcpLoader || this.destroyRef.destroyed || !this.options?.fieldChanges) return;
+    if (
+      !this.webMcpLoader ||
+      this.builder.loader.waitingToBuild ||
+      this.destroyRef.destroyed ||
+      !this.options?.fieldChanges
+    )
+      return;
     if (this.webMcp) {
       this.webMcp.refresh();
       return;
@@ -260,7 +330,11 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
         .load()
         .then(({ createWebMcp }) => {
           this.webMcpLoading = false;
-          if (!this.destroyRef.destroyed && this.webMcpLoader.canLoad(this.field, !!this.config.extras.webMcp)) {
+          if (
+            !this.builder.loader.waitingToBuild &&
+            !this.destroyRef.destroyed &&
+            this.webMcpLoader.canLoad(this.field, !!this.config.extras.webMcp)
+          ) {
             this.webMcp = createWebMcp(() => this.field, this.config, this.ngZone);
           }
         })
@@ -310,7 +384,7 @@ export class FormlyForm implements DoCheck, OnChanges, OnDestroy {
 
 @Component({
   selector: 'formly-form',
-  template: '<formly-field [field]="field"></formly-field>',
+  template: '@if (!initializing()) {<formly-field [field]="field"></formly-field>}',
   providers: [FormlyFormBuilder, FormlyFieldTemplates],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,

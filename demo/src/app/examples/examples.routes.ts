@@ -158,6 +158,10 @@ export const examplesRoutes: Routes = [
             loadChildren: () => import('./advanced/json-schema/app.routes').then((m) => m.appRoutes),
           },
           {
+            path: 'lazy-types',
+            loadChildren: () => import('./advanced/lazy-types/app.routes').then((m) => m.appRoutes),
+          },
+          {
             path: 'repeating-section',
             loadChildren: () => import('./advanced/repeating-section/app.routes').then((m) => m.appRoutes),
           },

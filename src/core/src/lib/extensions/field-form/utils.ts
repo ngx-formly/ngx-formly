@@ -1,6 +1,6 @@
 import { DestroyRef, EventEmitter } from '@angular/core';
 import { UntypedFormArray, UntypedFormGroup, AbstractControl, FormControl } from '@angular/forms';
-import { getKeyPath, getField, getFieldValue, isNil, defineHiddenProp, observe, hasKey } from '../../utils';
+import { getKeyPath, getField, getFieldValue, isNil, isObject, defineHiddenProp, observe, hasKey } from '../../utils';
 import { FormlyFieldConfigCache } from '../../models';
 import type { FormlySignalControl, ParentInternals } from '../../signal-forms';
 
@@ -68,6 +68,9 @@ function syncParentOnStatusChange(control: AbstractControl): void {
   });
 }
 
+/** Controls that were created for a field, instead of provided by the application. */
+export const createdControls = new WeakSet<AbstractControl>();
+
 export function unregisterControl(field: FormlyFieldConfigCache, emitEvent = false) {
   if (!hasKey(field) && field.fieldGroup) {
     field.fieldGroup.forEach((f) => unregisterControl(f, emitEvent));
@@ -77,6 +80,10 @@ export function unregisterControl(field: FormlyFieldConfigCache, emitEvent = fal
     field._controlActive = false;
   }
   const control = field.formControl;
+  if (!control) {
+    // The field is still waiting for its component.
+    return;
+  }
   const fieldIndex = control._fields ? control._fields.indexOf(field) : -1;
   if (fieldIndex !== -1) {
     control._fields.splice(fieldIndex, 1);
@@ -129,13 +136,33 @@ export function findControl(field: FormlyFieldConfigCache): AbstractControl {
   }
 
   // Hidden fields retain controls even when they are absent from the registered form tree.
-  return findArrayControl(field.form, getKeyPath(field)) || field.form?.get(getKeyPath(field));
+  const path = getKeyPath(field);
+  const control: FormlyFieldConfigCache['formControl'] = findArrayControl(field.form, path) || field.form?.get(path);
+  // Rows without a control, such as those that wait for a component, shift the controls of the next rows.
+  return field.form instanceof UntypedFormArray && isControlOfOtherRow(field, control) ? null : control;
+}
+
+function isControlOfOtherRow(field: FormlyFieldConfigCache, control: AbstractControl) {
+  let row = field;
+  while (row.parent && !row.parent.fieldArray) {
+    row = row.parent;
+  }
+
+  return (
+    !!control &&
+    !!row.parent?.fieldGroup.some((f, i) => f !== row && (hasKey(f) ? f : getField(f, `${i}`))?.formControl === control)
+  );
 }
 
 function findArrayControl(form: FormlyFieldConfigCache['formControl'], path: string[]) {
   for (const owner of form?._fields || []) {
     const target: FormlyFieldConfigCache = owner.fieldArray && getField(owner, path);
-    if (target?.formControl && !target._controlOwner?.destroyed && target.shareFormControl !== false) {
+    if (
+      target?.formControl &&
+      !target._placeholder &&
+      !target._controlOwner?.destroyed &&
+      target.shareFormControl !== false
+    ) {
       return target.formControl;
     }
   }
@@ -161,6 +188,28 @@ function setControl(
   } else if (form.get([key]) !== control) {
     (form as UntypedFormGroup).setControl(key, control, { emitEvent });
   }
+}
+
+/** Lines the values up with the controls, because rows without a control are missing in the FormArray. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- The model has a consumer-defined shape.
+export function getResetValue(control: FormlyFieldConfigCache['formControl'], value: any): any {
+  if (!isObject(value)) {
+    return value;
+  }
+
+  const array = control._fields?.find((f) => f.fieldArray);
+  if (control instanceof UntypedFormArray) {
+    const rows: FormlyFieldConfigCache[] = array?.fieldGroup ?? [];
+    const rowControls = rows.map((row, i) => (row && (hasKey(row) ? row : getField(row, `${i}`)))?.formControl);
+    return control.controls.map((c, i) => {
+      const index = rowControls.indexOf(c);
+      return getResetValue(c, value[index === -1 ? i : index]);
+    });
+  }
+
+  return control instanceof UntypedFormGroup
+    ? Object.fromEntries(Object.entries(control.controls).map(([key, c]) => [key, getResetValue(c, value[key])]))
+    : value;
 }
 
 export function registerControl(

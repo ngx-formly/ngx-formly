@@ -3,6 +3,8 @@ import { UntypedFormArray, UntypedFormGroup } from '@angular/forms';
 import { FieldType } from './field.type';
 import { clone, assignFieldValue, getFieldValue, getField, getKeyPath, hasKey } from '../utils';
 import { FormlyFieldConfig, FormlyExtension, FormlyFieldConfigCache } from '../models';
+import { shareControlWhenBuilt } from '../services/field-loader';
+import { shareControl } from '../services/pending-controls';
 import { registerControl, unregisterControl, findControl, clearFormlyValidators } from '../extensions/field-form/utils';
 
 export interface FieldArrayTypeConfig<T = FormlyFieldConfig['props']> extends FormlyFieldConfig<T> {
@@ -112,9 +114,16 @@ export abstract class FieldArrayType<F extends FormlyFieldConfig = FieldArrayTyp
     fixedFields.forEach((field) => {
       const path = getPath(field).slice(getPath(this.field).length);
       const array = fields.find((f) => getField(f, path)) || this.field;
-      const target = path.length ? getField(array, path) : array;
+      const target: FormlyFieldConfigCache = path.length ? getField(array, path) : array;
+      const row = target?.formControl
+        ? target
+        : array.fieldGroup.find((f) => hasKey(f) && `${getKeyPath(f)}` === path[0]);
+      if ((row as FormlyFieldConfigCache)?._placeholder) {
+        shareControlWhenBuilt(field, row, () => getField(array, path));
+        return;
+      }
       if (target?.formControl) {
-        registerControl(field, target.formControl);
+        shareControl(field, target.formControl);
       }
     });
     fixedFields.forEach((field) => {
@@ -151,7 +160,7 @@ export abstract class FieldArrayType<F extends FormlyFieldConfig = FieldArrayTyp
       if (arrays.includes(field) || field.shareFormControl === false) {
         return;
       }
-      if (hasKey(field) && visited.has(field.formControl)) {
+      if (hasKey(field) && (visited.has(field.formControl) || arrays.includes(field._waitingRow?.parent))) {
         fixedFields.add(field);
       }
       field.fieldGroup?.forEach(visitFixedFields);
@@ -169,6 +178,7 @@ export abstract class FieldArrayType<F extends FormlyFieldConfig = FieldArrayTyp
       }
       clearFormlyValidators(control);
       field.formControl = null;
+      delete field._waitingRow;
     });
 
     return [...fixedFields];

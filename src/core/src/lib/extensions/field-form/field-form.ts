@@ -10,6 +10,7 @@ import {
 } from '@angular/forms';
 import { getFieldValue, defineHiddenProp, hasKey, getKeyPath } from '../../utils';
 import {
+  createdControls,
   registerControl,
   findControl,
   updateValidity,
@@ -21,12 +22,9 @@ import {
 import { of } from 'rxjs';
 
 export class FieldFormExtension implements FormlyExtension {
-  private root: FormlyFieldConfigCache;
+  /** @internal The field whose build is in progress. */
+  root: FormlyFieldConfigCache;
   prePopulate(field: FormlyFieldConfigCache) {
-    if (!this.root) {
-      this.root = field;
-    }
-
     if (field.parent) {
       Object.defineProperty(field, 'form', {
         get: () => field.parent!.formControl,
@@ -36,6 +34,10 @@ export class FieldFormExtension implements FormlyExtension {
   }
 
   onPopulate(field: FormlyFieldConfigCache) {
+    if (!this.root) {
+      this.root = field;
+    }
+
     if (field.hasOwnProperty('fieldGroup') && !hasKey(field)) {
       defineHiddenProp(field, 'formControl', field.form);
     } else {
@@ -74,12 +76,14 @@ export class FieldFormExtension implements FormlyExtension {
         control = new UntypedFormGroup({}, controlOptions);
       } else if (field.options._createSignalControl && hasKey(field)) {
         control = field.options._createSignalControl(field);
+        createdControls.add(control);
       } else {
         const value = hasKey(field) ? getFieldValue(field) : field.defaultValue;
         control = new UntypedFormControl(
           { value, disabled: !!field.props.disabled },
           { ...controlOptions, initialValueIsDefault: true },
         );
+        createdControls.add(control);
       }
     } else if (isLeafControl(control)) {
       if (isFormlySignalControl(control)) {
@@ -186,7 +190,7 @@ export class FieldFormExtension implements FormlyExtension {
     const c = field.formControl;
     if (c?._fields?.length > 1 && c._fields.some((f) => f[type].length > 0)) {
       return true;
-    } else if (field[type].length > 0) {
+    } else if (field[type]?.length > 0) {
       return true;
     }
 

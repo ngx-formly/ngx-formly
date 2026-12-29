@@ -1,6 +1,17 @@
-import { DestroyRef, EventEmitter, Inject, Injectable, Injector, Optional, ViewContainerRef } from '@angular/core';
+import {
+  DestroyRef,
+  EventEmitter,
+  Inject,
+  Injectable,
+  Injector,
+  OnDestroy,
+  Optional,
+  ViewContainerRef,
+} from '@angular/core';
 import { UntypedFormGroup, UntypedFormArray, FormGroupDirective } from '@angular/forms';
+import { FieldLoader } from './field-loader';
 import { FormlyConfig } from './formly.config';
+import { removePlaceholder } from './pending-controls';
 import { FormlyFieldConfig, FormlyFormOptions, FormlyFieldConfigCache, ConfigOption } from '../models';
 import {
   defineHiddenProp,
@@ -11,13 +22,16 @@ import {
   isSignalRequired,
 } from '../utils';
 import { FORMLY_CONFIG } from '../core.config';
+import type { FieldFormExtension } from '../extensions/field-form/field-form';
 import { FORMLY_SIGNAL_FORMS } from '../signal-forms';
 
 const buildOwners = new WeakMap<FormlyFormOptions['build'], { field: FormlyFieldConfig }>();
 const rootBuilders = new WeakMap<FormlyFieldConfig, FormlyFormBuilder>();
 
 @Injectable({ providedIn: 'root' })
-export class FormlyFormBuilder {
+export class FormlyFormBuilder implements OnDestroy {
+  /** @ignore @internal */
+  readonly loader: FieldLoader;
   private readonly initializedForms = new WeakSet<UntypedFormGroup | UntypedFormArray>();
 
   constructor(
@@ -27,6 +41,7 @@ export class FormlyFormBuilder {
     @Optional() private parentForm: FormGroupDirective,
     @Optional() @Inject(FORMLY_CONFIG) configs: ConfigOption[] = [],
   ) {
+    this.loader = new FieldLoader(config, injector, (field) => this.build(field));
     if (configs) {
       configs.forEach((c) => config.addConfig(c));
     }
@@ -47,6 +62,7 @@ export class FormlyFormBuilder {
       throw new Error('NgxFormly: missing `forRoot()` call. use `forRoot()` when registering the `FormlyModule`.');
     }
 
+    this.loader.markDisabledFields();
     if (!field.parent) {
       this._setOptions(field);
     }
@@ -64,6 +80,9 @@ export class FormlyFormBuilder {
     const controlsForCheck = options._formControlsForCheck;
     options._formControlsForCheck = controlsForCheck || new Set();
 
+    const fieldForm = this.config.extensions['field-form'] as FieldFormExtension | undefined;
+    const buildRoot = fieldForm?.root;
+
     try {
       disableTreeValidityCall(field.form, () => {
         this._build(field);
@@ -73,12 +92,13 @@ export class FormlyFormBuilder {
           if (field.parent && isHiddenField(field)) {
             // when hide is used in expression set defaul value will not be set until detect hide changes
             // which causes default value not set on new item is added
-            options._hiddenFieldsForCheck?.push({ field, default: false });
+            options._hiddenFieldsForCheck?.push({ field, default: this.loader.isRebuildHidden(field) });
           }
 
           options.checkExpressions?.(field, true);
           options._detectChanges?.(field);
         }
+        this.loader.waitForComponents(field);
       });
 
       if (!controlsForCheck) {
@@ -88,6 +108,10 @@ export class FormlyFormBuilder {
         controls.forEach((f) => (f._controlActive = !f._hide && f.form.get(getKeyPath(f)) === f.formControl));
       }
     } catch (error) {
+      if (fieldForm) {
+        // The extension is shared, so a field that failed must not stay the root of the next builds.
+        fieldForm.root = buildRoot;
+      }
       if (firstBuild) {
         this.initializedForms.delete(field.form);
       }
@@ -105,9 +129,15 @@ export class FormlyFormBuilder {
       (field.form.statusChanges as EventEmitter<string>).emit(field.form.status);
     }
 
+    this.loader.connectFields();
+
     if (!controlsForCheck) {
       options._afterBuild?.forEach((afterBuild) => afterBuild());
     }
+  }
+
+  ngOnDestroy() {
+    this.loader.destroy();
   }
 
   private _build(field: FormlyFieldConfigCache) {
@@ -115,8 +145,12 @@ export class FormlyFormBuilder {
       return;
     }
 
+    removePlaceholder(field);
     const extensions = Object.values(this.config.extensions);
     extensions.forEach((extension) => extension.prePopulate?.(field));
+    if (this.loader.waitToBuild(field)) {
+      return;
+    }
     extensions.forEach((extension) => extension.onPopulate?.(field));
     field.fieldGroup?.forEach((f) => this._build(f));
     extensions.forEach((extension) => extension.postPopulate?.(field));
@@ -158,6 +192,7 @@ export class FormlyFormBuilder {
     }
 
     rootBuilders.set(field, this);
+    this.loader.register(field);
     if (!options.build) {
       const owner = { field };
       options.build = (f: FormlyFieldConfig = owner.field) => {

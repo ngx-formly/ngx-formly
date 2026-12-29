@@ -31,6 +31,16 @@ export interface FormlyFieldConfigCache extends FormlyFieldConfig {
     };
   };
   _hide?: boolean;
+  /** The field cannot be rendered yet because its type or a wrapper is not loaded. */
+  _pending?: boolean;
+  /** `formControl` only stands in for the control that is created once the component is loaded. */
+  _placeholder?: boolean;
+  /** The array row that is not built yet, whose control this field shares through a fixed path. */
+  _waitingRow?: FormlyFieldConfigCache;
+  /** Called when the component of a pending field is loaded, to display the field. */
+  _onLoaded?: () => void;
+  /** The field was cleared by the user, so a build after a load must not apply the default value again. */
+  _keepEmpty?: boolean;
   _validators?: ValidatorFn[];
   _asyncValidators?: AsyncValidatorFn[];
   _componentRefs?: (ComponentRef<FieldType> | EmbeddedViewRef<FieldType>)[];

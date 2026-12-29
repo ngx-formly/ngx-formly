@@ -14,9 +14,17 @@ export interface FormlyExtension<F extends FormlyFieldConfig = FormlyFieldConfig
   postPopulate?(field: F): void;
 }
 
+/** Loads a component, or a module with the component as its default export, usually with a dynamic `import()`. */
+export type FormlyComponentLoader<T> = () => Promise<Type<T> | { default: Type<T> }>;
+
 export interface TypeOption {
   name: string;
   component?: Type<FieldType>;
+  /**
+   * Loads a standalone component the first time a form uses this type. Cannot be combined with `component`.
+   * The form is built and displayed once the types and wrappers of its fields are loaded.
+   */
+  loadComponent?: FormlyComponentLoader<FieldType>;
   wrappers?: string[];
   extends?: string;
   defaultOptions?: FormlyFieldConfig;
@@ -24,7 +32,11 @@ export interface TypeOption {
 
 export interface WrapperOption {
   name: string;
-  component: Type<FieldWrapper>;
+  component?: Type<FieldWrapper>;
+  /**
+   * Loads a standalone component the first time a form uses this wrapper. Cannot be combined with `component`.
+   */
+  loadComponent?: FormlyComponentLoader<FieldWrapper>;
   types?: string[];
 }
 

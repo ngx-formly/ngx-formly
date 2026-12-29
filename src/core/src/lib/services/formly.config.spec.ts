@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { FormControl, Validators } from '@angular/forms';
 import { FormlyFieldInput } from '@ngx-formly/core/testing';
-import { FieldType, FieldWrapper } from '../core';
+import { FieldType, FieldWrapper, FormlyFieldConfig } from '../core';
 import { FormlyConfig } from './formly.config';
 
 @Component({
@@ -196,6 +196,46 @@ describe('FormlyConfig service', () => {
       expect(() => config.getValidator('custom_validator')).toThrow(
         '[Formly Error] The validator "custom_validator" could not be found. Please make sure that is registered through the FormlyModule declaration.',
       );
+    });
+  });
+
+  describe('loadComponent', () => {
+    const loadComponent = async () => FieldTypeComponent;
+
+    it('throws when a type or wrapper also has a component', () => {
+      expect(() => config.setType({ name: 'lazy', component: FieldTypeComponent, loadComponent })).toThrow(
+        '[Formly Error] The type "lazy" cannot use both `component` and `loadComponent`.',
+      );
+      expect(() =>
+        config.setWrapper({
+          name: 'lazy',
+          component: FieldWrapperComponent,
+          loadComponent: async () => FieldWrapperComponent,
+        }),
+      ).toThrow('[Formly Error] The wrapper "lazy" cannot use both `component` and `loadComponent`.');
+    });
+
+    it('uses the last registration of a type', () => {
+      config.setType({ name: 'lazy', component: FieldTypeComponent });
+      config.setType({ name: 'lazy', loadComponent });
+      expect(config.getType('lazy').component).toBeUndefined();
+      expect(config.getPendingLoaders({ type: 'lazy' })).toEqual([loadComponent]);
+
+      config.setType({ name: 'lazy', component: FieldTypeComponent });
+      expect(config.getType('lazy').loadComponent).toBeUndefined();
+      expect(config.getPendingLoaders({ type: 'lazy' })).toEqual([]);
+    });
+
+    it('finds nested types once, including recursive ones', () => {
+      const fieldArray: FormlyFieldConfig = { type: 'tree', fieldGroup: [{ type: 'lazy' }] };
+      fieldArray.fieldArray = fieldArray;
+      config.setType([
+        { name: 'lazy', loadComponent },
+        { name: 'tree', component: FieldTypeComponent, defaultOptions: { fieldGroup: [{ type: 'tree' }] } },
+      ]);
+
+      expect(config.getPendingLoaders({ fieldGroup: [null, { fieldArray }] }, true)).toEqual([loadComponent]);
+      expect(config.getPendingLoaders({ fieldGroup: [{ type: 'lazy' }] })).toEqual([]);
     });
   });
 

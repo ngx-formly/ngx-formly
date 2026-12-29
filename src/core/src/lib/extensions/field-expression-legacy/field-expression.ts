@@ -24,6 +24,7 @@ import {
   shouldDisable,
   acceptsImperativeApi,
 } from '../field-form/utils';
+import { isUsedByPendingField } from '../../services/field-loader';
 import { AbstractControl, UntypedFormArray } from '@angular/forms';
 
 const UNREADABLE = Symbol('unreadable');
@@ -131,6 +132,18 @@ export class FieldExpressionExtension implements FormlyExtension {
       observe(field, ['expressions', key], ({ currentValue }) => evalExpr(key, currentValue)),
     );
     expressionBindings.set(field, { extension: this, observers });
+  }
+
+  /** @internal Evaluates the `hide` expression of a field that is not built, unless it is an Observable. */
+  isHidden(field: FormlyFieldConfigCache): boolean {
+    const hide: unknown = field.expressions?.hide;
+    if (typeof hide === 'string') {
+      const evaluate = this._evalStringExpression(hide || 'false', ['model', 'formState', 'field']);
+
+      return !!evaluate?.(field.model, field.options.formState, field);
+    }
+
+    return isFunction(hide) && !!hide(field);
   }
 
   postPopulate(field: FormlyFieldConfigCache) {
@@ -328,7 +341,7 @@ export class FieldExpressionExtension implements FormlyExtension {
   private changeDisabledState(field: FormlyFieldConfigCache, value: boolean) {
     if (field.fieldGroup && field.cascadeDisabled !== false) {
       field.fieldGroup
-        .filter((f: FormlyFieldConfigCache) => !f._expressions.hasOwnProperty('props.disabled'))
+        .filter((f: FormlyFieldConfigCache) => f?._expressions && !f._expressions.hasOwnProperty('props.disabled'))
         .forEach((f) => this.changeDisabledState(f, value));
     }
 
@@ -347,7 +360,7 @@ export class FieldExpressionExtension implements FormlyExtension {
     hide = field.hide || hide;
     if (field.fieldGroup) {
       field.fieldGroup
-        .filter((f: FormlyFieldConfigCache) => f && !f._expressions.hide)
+        .filter((f: FormlyFieldConfigCache) => f?._expressions && !f._expressions.hide)
         .forEach((f) => this.changeHideState(f, hide, resetOnHide, emitEvent, restoredDefaults));
     }
 
@@ -358,9 +371,11 @@ export class FieldExpressionExtension implements FormlyExtension {
         updateValidity(c);
       }
 
-      if (hide === true && (!c._fields || c._fields.every((f) => !!f._hide))) {
+      if (field._waitingRow || field._placeholder) {
+        // Its temporary control is not part of the form.
+      } else if (hide === true && (!c._fields || c._fields.every((f) => !!f._hide))) {
         unregisterControl(field, true);
-        if ((resetOnHide || restoredDefaults?.has(c)) && field.resetOnHide) {
+        if ((resetOnHide || restoredDefaults?.has(c)) && field.resetOnHide && !isUsedByPendingField(field)) {
           assignFieldValue(field, undefined);
           restoredDefaults?.delete(c);
           if (acceptsImperativeApi(c)) {
@@ -376,7 +391,12 @@ export class FieldExpressionExtension implements FormlyExtension {
           }
         }
       } else if (hide === false) {
-        if (field.resetOnHide && !isUndefined(field.defaultValue) && isUndefined(getFieldValue(field))) {
+        if (
+          field.resetOnHide &&
+          !field._keepEmpty &&
+          !isUndefined(field.defaultValue) &&
+          isUndefined(getFieldValue(field))
+        ) {
           assignFieldValue(field, field.defaultValue);
           restoredDefaults?.add(c);
         }
