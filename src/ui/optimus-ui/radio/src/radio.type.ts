@@ -1,8 +1,18 @@
-import { Component, ChangeDetectionStrategy, Type } from '@angular/core';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  Directive,
+  inject,
+  Input,
+  OnChanges,
+  SimpleChanges,
+  Type,
+} from '@angular/core';
 import { UntypedFormControl } from '@angular/forms';
 import { FieldType, FieldTypeConfig, FormlyFieldConfig } from '@ngx-formly/core';
 import { FormlySelectOptionsPipe } from '@ngx-formly/core/select';
 import { FormlyFieldProps } from '@ngx-formly/optimus-ui/form-field';
+import { RadioButton } from '@openng/optimus-ui/radiobutton';
 
 type RadioProps = FormlyFieldProps;
 
@@ -42,5 +52,28 @@ export class FormlyFieldRadio extends FieldType<FieldTypeConfig<RadioProps>> {
 
   get disabledControl() {
     return new UntypedFormControl({ value: this.formControl.value, disabled: true });
+  }
+}
+
+@Directive({
+  selector: 'p-radiobutton[formlyAttributes]',
+  standalone: false,
+})
+export class FormlyRadioOption implements OnChanges {
+  @Input() formControl: UntypedFormControl;
+  @Input() value: unknown;
+
+  private readonly radio = inject(RadioButton);
+
+  ngOnChanges({ formControl, value }: SimpleChanges) {
+    // Optimus computes checked on a control write. Angular skips the write if the control is unchanged.
+    if (value && !formControl) {
+      this.radio.writeValue(this.formControl.value);
+    }
+
+    // Legacy forms skip setDisabledState(false) when attaching an enabled control.
+    if (formControl?.previousValue?.disabled && this.formControl.enabled) {
+      this.radio.setDisabledState(false);
+    }
   }
 }
