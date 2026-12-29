@@ -73,6 +73,12 @@ export class FormlySpartanAttributes {
         );
       this.write(this.host, name, undefined);
     }
+    if (!names.includes('tabindex')) {
+      // A control that was disabled when the tabindex was removed gets its own back once it is enabled.
+      controls
+        .filter((control) => !control.matches(DISABLED_CONTROL))
+        .forEach((control) => this.writeTabindex(control, undefined));
+    }
     if (!this.optionGroup()) {
       this.write(this.host, 'aria-describedby', undefined);
     }

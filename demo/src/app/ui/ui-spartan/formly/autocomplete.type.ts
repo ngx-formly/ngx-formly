@@ -135,6 +135,8 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
     super();
     afterEveryRender(() => {
       this.matchLateOptions();
+      this.updateSearch();
+      this.dropRemovedHighlight();
       // The field can become read-only while its list is open.
       if (this.props.readonly) {
         this.autocomplete().close();
@@ -144,7 +146,15 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
       'keydown',
       (event) => {
-        if (this.props.readonly && ['ArrowDown', 'ArrowUp', 'Escape'].includes(event.key)) {
+        if (!this.props.readonly) {
+          return;
+        }
+        const isOpen = (event.target as Element).getAttribute('aria-expanded') === 'true';
+        if (event.key === 'Enter' && isOpen) {
+          // The list closes with the next render. Until then, Enter picks nothing and doesn't submit the form.
+          event.preventDefault();
+          event.stopPropagation();
+        } else if (['ArrowDown', 'ArrowUp', 'Escape'].includes(event.key)) {
           event.stopPropagation();
         }
       },
@@ -174,12 +184,18 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
   }
 
   protected enterText(list: OptionList, text: string): void {
+    if (this.props.readonly) {
+      this.restoreShown(list);
+      return;
+    }
     this.search.set(text);
     this.storeText(list, text);
   }
 
   protected enterItem(list: OptionList, item: unknown): void {
-    if (item) {
+    if (this.props.readonly) {
+      this.restoreShown(list);
+    } else if (item) {
       const option = item as FormlySelectOption;
       this.store(list, this.labelOf(option), option);
     } else {
@@ -187,9 +203,39 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
     }
   }
 
-  /** Options can load after the user typed the label of one. */
+  /** The list and the clear button still work until the next render after the field became read-only. */
+  private restoreShown(list: OptionList): void {
+    const value = this.control().value();
+    const text = this.textForValue(list, value);
+    this.autocomplete().value.set(this.shownItem(list, value, text));
+    this.autocomplete().search.set(text);
+  }
+
+  /** The app can replace the text while the list is open. The list must not stay filtered by the old text. */
+  private updateSearch(): void {
+    if (this.search() && this.list) {
+      const value = this.control().value();
+      const text = this.textForValue(this.list, value);
+      if (!this.typed) {
+        this.search.set(this.findOption(this.list, value) ? '' : text);
+      }
+    }
+  }
+
+  /** spartan keeps an option highlighted after it left the list, and Enter would still pick it. */
+  private dropRemovedHighlight(): void {
+    const { keyManager, items } = this.autocomplete();
+    if (keyManager.activeItem && !items().includes(keyManager.activeItem)) {
+      keyManager.setActiveItem(-1);
+    }
+  }
+
+  /** Options can load after the user typed the label of one. A field that is locked by then keeps its value. */
   private matchLateOptions(): void {
     const { typed, list } = this;
+    if (this.props.readonly || this.control().disabled()) {
+      return;
+    }
     if (typed?.text && !typed.isOption && list && typed.list !== list) {
       this.storeText(list, typed.text);
     }

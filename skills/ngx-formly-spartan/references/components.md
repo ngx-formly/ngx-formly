@@ -163,8 +163,9 @@ spartan adds form controls over time, and projects write their own. This skill d
 - One value is a plain value (a number, a string, a `Date`), not a list with one item. Use a list only when the user can pick several.
 - Options store their `value`, never their label, and keep its type. A saved value shows its label.
 - A label can be a number, for example from a numeric `enum` in a JSON Schema. Turn it into text before you search in it or compare it with what the user typed.
-- If the user can also type something that isn't an option, store that text as typed. Text that equals an option's label counts as that option, also when the options load after the user typed it.
+- If the user can also type something that isn't an option, store that text as typed. Text that equals an option's label counts as that option, also when the options load after the user typed it. Don't change the value then if the field has become read-only or disabled.
 - Two options can have the same label. When the user picks one from the list, store the value of that option, so don't look it up by its label. Prefer a helm variant that reports the picked item over one that reports only its text.
+- If typing filters the list, filter by the text the field shows, also after the app replaced it. An option that is no longer listed must not stay highlighted: spartan's autocomplete would still pick it with Enter.
 - Show typed text only while the value it was typed for is still there. After that, a value shows the label of its option.
 - A value that has no option can be shown as text only when it is a string or a number. Show nothing for an object.
 - Clearing a field writes `null`. If an option has the value `null`, that option must not appear in the field the user just emptied: write `undefined` instead. This includes the empty option of a native `select`.

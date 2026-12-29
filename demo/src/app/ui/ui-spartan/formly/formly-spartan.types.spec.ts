@@ -361,48 +361,146 @@ describe.each(modes)('Formly spartan demo types (%s)', (_mode, extraProviders) =
       expect(host.model['value']).toBeNull();
     });
 
-    it('lets nobody change an autocomplete that becomes read-only while its list is open', async () => {
-      const two = { label: 'Two', value: 2 };
-      const change = vi.fn();
-      const props = { options: [one, two], change };
-      const { f, el, host, settle } = await render({ type: 'autocomplete', props }, { value: 1 });
-      const input = el.querySelector('input')!;
-      const press = (key: string, keyCode: number) =>
-        input.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }));
-      const setReadonly = (readonly: boolean) => {
-        f.props!.readonly = readonly;
-        f.options!.detectChanges!(f);
+    it.each(['Enter', 'a click on an option', 'the clear button'])(
+      'ignores %s once an autocomplete with an open list is read-only',
+      async (action) => {
+        const two = { label: 'Two', value: 2 };
+        const change = vi.fn();
+        const props = { options: [one, two], change, showClear: true };
+        const { f, el, host, settle } = await render({ type: 'autocomplete', props }, { value: 1 });
+        const input = el.querySelector('input')!;
+        const press = (key: string, keyCode: number) => {
+          const event = new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true });
+          input.dispatchEvent(event);
+          return event;
+        };
+        await open(el, settle);
+        press('End', 35);
+        await settle();
+        const item = document.querySelectorAll<HTMLElement>('[role=option]')[1];
+        const clear = el.querySelector<HTMLElement>('[data-slot=autocomplete-clear]')!;
+        expect(item.hasAttribute('data-highlighted')).toBe(true);
+        const act = () => {
+          if (action === 'Enter') {
+            // Otherwise it would submit the form.
+            expect(press('Enter', 13).defaultPrevented).toBe(true);
+          } else {
+            (action === 'the clear button' ? clear : item).click();
+          }
+        };
+
+        // Before the next render, and after it.
+        f.props!.readonly = true;
+        act();
+        expect(f.formControl!.value).toBe(1);
+        await settle();
+        act();
+        await settle();
+        expect(host.model['value']).toBe(1);
+        expect(input.value).toBe('One');
+        expect(input.getAttribute('aria-expanded')).toBe('false');
+
+        f.formControl!.setValue(2, { emitEvent: false });
+        await settle();
+        expect(input.value).toBe('Two');
+        expect(change).not.toHaveBeenCalled();
+
+        f.props!.readonly = false;
+        await settle();
+        await open(el, settle);
+        await pickItem(0, settle);
+        expect(f.formControl!.value).toBe(1);
+        expect(input.value).toBe('One');
+        expect(change).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    describe('autocomplete list', () => {
+      const countries = [
+        { label: 'Germany', value: 'de' },
+        { label: 'France', value: 'fr' },
+      ];
+      const labels = () => Array.from(document.querySelectorAll('[role=option]'), (item) => item.textContent!.trim());
+      const highlighted = () => document.querySelector('[role=option][data-highlighted]')?.textContent?.trim();
+      const press = async (el: HTMLElement, key: string, keyCode: number, settle: () => Promise<void>) => {
+        const event = new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true });
+        el.querySelector('input')!.dispatchEvent(event);
+        await settle();
       };
-      await open(el, settle);
-      press('End', 35);
-      await settle();
-      const item = document.querySelectorAll<HTMLElement>('[role=option]')[1];
-      expect(item.hasAttribute('data-highlighted')).toBe(true);
 
-      // Before the list had time to close, and after it.
-      setReadonly(true);
-      press('Enter', 13);
-      item.click();
-      await settle();
-      press('Enter', 13);
-      item.click();
-      await settle();
-      expect(host.model['value']).toBe(1);
-      expect(input.value).toBe('One');
-      expect(input.getAttribute('aria-expanded')).toBe('false');
+      it.each([
+        ['Fr', 'France', 'fr'],
+        ['Ger', undefined, 'Ger'],
+      ])('picks a highlighted option with Enter only while it is listed (%s)', async (text, highlight, value) => {
+        const { el, host, settle } = await render({ type: 'autocomplete', props: { options: countries } });
+        await typeText(el, 'F', settle);
+        await press(el, 'ArrowDown', 40, settle);
+        expect(highlighted()).toBe('France');
+        await typeText(el, text, settle);
+        expect(highlighted()).toBe(highlight);
+        await press(el, 'Enter', 13, settle);
+        expect(host.model['value']).toBe(value);
+      });
 
-      f.formControl!.setValue(2, { emitEvent: false });
-      await settle();
-      expect(input.value).toBe('Two');
-      expect(change).not.toHaveBeenCalled();
+      it('does not pick a highlighted option that new options removed', async () => {
+        const options = new BehaviorSubject(countries);
+        const { el, host, settle } = await render({ type: 'autocomplete', props: { options } });
+        await open(el, settle);
+        await press(el, 'End', 35, settle);
+        expect(highlighted()).toBe('France');
+        options.next(countries.slice(0, 1));
+        await settle();
+        await press(el, 'Enter', 13, settle);
+        expect(host.model['value']).toBeUndefined();
+      });
 
-      setReadonly(false);
-      await settle();
-      await open(el, settle);
-      await pickItem(0, settle);
-      expect(f.formControl!.value).toBe(1);
-      expect(change).toHaveBeenCalledTimes(1);
+      it.each([
+        ['nothing', null, '', ['Germany', 'France']],
+        ['an option', 'de', 'Germany', ['Germany', 'France']],
+        ['other text', 'GER', 'GER', ['Germany']],
+      ])('is filtered by the text shown after the app replaced it with %s', async (_name, value, text, listed) => {
+        const { f, el, settle } = await render({ type: 'autocomplete', props: { options: countries } });
+        f.formControl!.valueChanges.subscribe(() => f.formControl!.setValue(value, { emitEvent: false }));
+        await typeText(el, 'Fra', settle);
+        expect(el.querySelector('input')!.value).toBe(text);
+        expect(labels()).toEqual(listed);
+      });
+
+      it.each(['readonly', 'disabled'])('leaves the typed text of a %s field when options load', async (state) => {
+        const options = new BehaviorSubject<typeof countries>([]);
+        const change = vi.fn();
+        const { f, el, settle } = await render({ type: 'autocomplete', props: { options, change } });
+        await typeText(el, 'Germany', settle);
+        change.mockClear();
+        f.props![state] = true;
+        f.options!.detectChanges!(f);
+        await settle();
+        options.next(countries);
+        await settle();
+        expect(f.formControl!.value).toBe('Germany');
+        expect(change).not.toHaveBeenCalled();
+      });
     });
+
+    it.each(['select', 'native-select', 'autocomplete', 'radio', 'slider'])(
+      'drops a tabindex that is removed while a %s is disabled',
+      async (type) => {
+        const { f, el, settle } = await render({ type, props: { options: [one] } });
+        const control = el.querySelector('[role=slider], select, input, button')!;
+        const own = control.getAttribute('tabindex');
+        const update = async (change: () => void) => {
+          change();
+          f.options!.detectChanges!(f);
+          await settle();
+        };
+        await update(() => (f.props!.tabindex = 3));
+        expect(control.getAttribute('tabindex')).toBe('3');
+        await update(() => f.formControl!.disable());
+        await update(() => (f.props!.tabindex = undefined));
+        await update(() => f.formControl!.enable());
+        expect(control.getAttribute('tabindex')).toBe(own);
+      },
+    );
 
     describe.each([
       [false, 0],
