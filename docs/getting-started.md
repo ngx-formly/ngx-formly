@@ -36,6 +36,14 @@ Follow these steps to get started with Ngx Formly. Also check out our [demos](ht
     - To try Formly v12, follow the [prerelease instructions](https://github.com/ngx-formly/ngx-formly/blob/release/v12/UPGRADE-12.0.md#try-the-v12-prerelease) to pin core and the adapter to the same version.
     - Replace `bootstrap` with your UI theme from the list above. For Optimus UI, follow the [installation and provider setup](https://github.com/ngx-formly/ngx-formly/blob/main/src/ui/optimus-ui/README.md#installation).
 
+  > **Using spartan/ui?** It has no theme package, because its components live in your own project. Add the [ngx-formly-spartan skill](https://formly.dev/guide/skills#ngx-formly-spartan) instead:
+  >
+  > ```bash
+  > npx skills add ngx-formly/ngx-formly --skill ngx-formly-spartan
+  > ```
+  >
+  > Then ask your coding agent for the field types you need. It installs Formly, creates the types around your components and registers them. See the [Spartan demo](https://formly.dev/ui/spartan).
+
   If you installed the packages with npm, add the following provider to the existing `providers` array in `app.config.ts`. Skip this step if `ng add` already registered Formly.
 
 ```ts

@@ -19,6 +19,7 @@
     "paths": {
       "@ngx-formly/mcp": ["./dist/@ngx-formly/mcp/index"],
       "@ngx-formly/*": ["./src/*/src/private_api", "./src/*/src/public_api", "./src/ui/*/src/public_api"],
+      "@spartan-ng/helm/*": ["./demo/src/app/ui/ui-spartan/helm/*/src/index"],
       "@assets/*": ["./demo/src/assets/*"],
       "demo/*": ["./demo/*"],
       "src/*": ["./src/*"],

@@ -1,0 +1,10 @@
+{
+  "generatedWith": "ngx-formly-spartan; @spartan-ng/brain 1.11.3; @ngx-formly/core 12.0.0",
+  "outputPath": "src/app/shared/forms/formly",
+  "helmImportAlias": "@my-app/ui",
+  "selectorPrefix": "app-formly",
+  "classPrefix": "AppFormly",
+  "types": ["input", "checkbox", "select"],
+  "registerIn": "src/app/app.config.ts",
+  "rules": ["Put each component template in its own .html file", "Files use the .component.ts suffix"]
+}
