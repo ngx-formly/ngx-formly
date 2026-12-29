@@ -36,6 +36,14 @@ export class FormlySpartanValue implements ControlValueAccessor {
     if (!always && Object.is(value ?? null, this.current() ?? null)) {
       return;
     }
+    if (this.isDisabled()) {
+      // A popup can still be open. Render the picked value first, or helm sees no change and keeps showing it.
+      const current = this.current();
+      this.current.set(value);
+      this.changeDetector.detectChanges();
+      this.current.set(current);
+      return;
+    }
     this.current.set(value);
     // The app can replace the value while the form control updates. helm sees that only if it had the picked one.
     this.changeDetector.detectChanges();

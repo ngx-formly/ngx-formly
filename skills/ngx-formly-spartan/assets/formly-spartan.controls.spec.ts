@@ -54,6 +54,11 @@ interface Case {
   nativeChange?: boolean;
   /** Only for a type without a value accessor, such as multicheckbox: `updateOn` has no effect there. */
   noValueAccessor?: boolean;
+  /**
+   * Only when an empty field already shows a value, such as a slider at its lowest value: how the user picks exactly
+   * that value, and what the model should be then.
+   */
+  pickShown?: { value: unknown; pick: (field: HTMLElement, settle: Settle) => Promise<void> };
 }
 
 interface ModelValue {
@@ -70,6 +75,24 @@ const options = [
 
 const cases: Case[] = [
   // Examples. Remove the ones the project doesn't have.
+  {
+    // Give `number` its own entry, with a `name`, `props: { type: 'number' }` and numbers in `values`.
+    type: 'input',
+    values: [
+      { value: 'Ada', shown: 'Ada' },
+      { value: 'Grace', shown: 'Grace' },
+    ],
+    control: (field) => field.querySelector('input')!,
+    shows: (field) => field.querySelector('input')!.value,
+    pick: async (field, shown, settle) => {
+      const input = field.querySelector('input')!;
+      input.value = `${shown}`;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+    },
+    nativeChange: true,
+  },
   {
     type: 'checkbox',
     values: [
@@ -403,6 +426,17 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
       const named = control.closest('[aria-label="Custom"]');
       expect(named === control || !!named?.matches('[role=group], [role=radiogroup]')).toBe(true);
     });
+
+    const { pickShown } = c;
+    if (pickShown) {
+      it('stores the value an empty field already shows when the user picks it', async () => {
+        const change = vi.fn();
+        const { f, host, field, settle } = await render({}, { change });
+        await pickShown.pick(field, settle);
+        expect(host.model['value']).toEqual(pickShown.value);
+        expect(change).toHaveBeenCalledExactlyOnceWith(f, pickShown.value);
+      });
+    }
 
     if (c.options) {
       it('shows a saved value once its options arrive', async () => {

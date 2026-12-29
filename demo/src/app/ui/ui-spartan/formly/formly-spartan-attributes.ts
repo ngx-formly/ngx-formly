@@ -91,7 +91,7 @@ export class FormlySpartanAttributes {
     const { attributes, required } = this.field().props ?? {};
     this.write(this.host, 'required', undefined);
     for (const element of this.optionGroup() ? [this.host] : controls) {
-      if (element.matches('select')) {
+      if (element.matches('input:not([role]), select, textarea')) {
         this.write(element, 'required', required ? '' : undefined);
       } else if (element.matches(ARIA_REQUIRED) && attributes?.['aria-required'] == null) {
         this.write(element, 'aria-required', required ? 'true' : undefined);

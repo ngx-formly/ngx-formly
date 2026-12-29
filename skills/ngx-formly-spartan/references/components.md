@@ -2,6 +2,8 @@
 
 Write these files yourself, from the helm components in the user's project. This file says what each one must do. [integration.md](integration.md) says how Formly and spartan fit together. The specs check the result.
 
+This file is about form controls. The rules for tabs, cards, buttons and other layout are in [layout.md](layout.md).
+
 Create the group, the wrapper and the types the user picked, and nothing else.
 
 Keep each component as thin as the user's helm allows: Formly provides the state, helm provides the look, and the component only connects them. Don't copy helm markup or classes into it.
@@ -15,7 +17,7 @@ Use these names, so runs stay comparable and the behaviour spec finds the regist
 | `form-field.wrapper.ts` | The `form-field` wrapper, and the shared props interface (`hideLabel`, `hideRequiredMarker`, `descriptionFirst`, `labelClass` on top of `FormlyFieldProps`) |
 | `<name>.type.ts` | One field type each, for example `input.type.ts` |
 | `group.type.ts` | The `formly-group` type, which lays out the fields |
-| `formly-spartan-*.ts` | Code that several types share: error state, focus, attributes. Create one only when at least two types need it. |
+| `formly-spartan-*.ts` | Code that several types share: error state, focus, attributes. Create one only when at least two types need it. Until then, keep the code in the file of the type that uses it. |
 | `formly-spartan.config.ts` | `withFormlySpartan(): ConfigOption[]`, which registers everything |
 
 Names combine the configured prefixes with the type: the selector `formly-spartan-input` and the class `FormlySpartanInput`.
@@ -27,9 +29,9 @@ A form control is a helm component or directive that a form can bind to. Search 
 - `NG_VALUE_ACCESSOR`. helm often gets it from a brain directive through `hostDirectives`.
 - directives for native `input`, `textarea` and `select` elements, such as `hlmInput`. Angular supplies the value accessor for those.
 
-Leave out brain controls that no helm component in the project uses, and controls that only restyle one you already have, such as the input inside `input-group`.
+Leave out brain controls that no helm component in the project uses, and controls that only restyle one you already have, such as the input inside `input-group`, which is an [add-on](layout.md#input-group) to the `input` type.
 
-One control can give more than one type: helm's checkbox makes both `checkbox` (yes or no) and `multicheckbox` (several options). The other way round, a separate helm version for picking several options (such as `hlm-select-multiple` or `hlm-date-picker-multi`) is the same type with `props.multiple`. A version whose model has another shape, such as a date range, is its own type. If the user doesn't say which version they want, create the simplest one, for example a single date opened by a button, and name the others in your report.
+One control can give more than one type: helm's checkbox makes both `checkbox` (yes or no) and `multicheckbox` (several options). The other way round, a separate helm version for picking several options (such as `hlm-select-multiple` or `hlm-date-picker-multi`) is the same type with `props.multiple`. A separate helm component whose model has another shape, such as a date range picker, is its own type. When the same helm component does both, it's a prop: a slider with two thumbs is `slider` with `props.range`, the model `[low, high]`, and both limits shown while the field is empty. If the user doesn't say which version they want, create the simplest one, for example a single date opened by a button, and name the others in your report.
 
 Use the name Formly's other adapters have for the control: `radio` for a radio group, `toggle` for a switch, `datepicker` for a date picker, and `native-select`, `slider` and `autocomplete`. Name any other type after its helm folder. When a folder has several types, the others are named after their component (`date-range-picker`).
 
@@ -164,8 +166,10 @@ spartan adds form controls over time, and projects write their own. This skill d
 - Options store their `value`, never their label, and keep its type. A saved value shows its label.
 - A label can be a number, for example from a numeric `enum` in a JSON Schema. Turn it into text before you search in it or compare it with what the user typed.
 - If the user can also type something that isn't an option, store that text as typed. Text that equals an option's label counts as that option, also when the options load after the user typed it. Don't change the value then if the field has become read-only or disabled.
+- An `autocomplete` takes free text, while a `combobox` accepts only its options. If helm leaves filtering to you, filter only by what the user typed since the list opened, or a filled field lists only its own value.
 - Two options can have the same label. When the user picks one from the list, store the value of that option, so don't look it up by its label. Prefer a helm variant that reports the picked item over one that reports only its text.
-- If typing filters the list, filter by the text the field shows, also after the app replaced it. An option that is no longer listed must not stay highlighted: spartan's autocomplete would still pick it with Enter.
+- If typing filters the list, filter by the text the field shows, also after the app replaced it. An option that is no longer listed must not stay highlighted: spartan's autocomplete and combobox would still pick it with Enter. The combobox keeps the options its search hides in `items`, so check `visible()` too.
+- Keep showing the text as the user typed it. With an option `{ label: 'English', value: 'en' }`, typing `en` must not turn into `English`.
 - Show typed text only while the value it was typed for is still there. After that, a value shows the label of its option.
 - A value that has no option can be shown as text only when it is a string or a number. Show nothing for an object.
 - Clearing a field writes `null`. If an option has the value `null`, that option must not appear in the field the user just emptied: write `undefined` instead. This includes the empty option of a native `select`.

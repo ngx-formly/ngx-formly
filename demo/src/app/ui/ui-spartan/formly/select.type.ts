@@ -1,12 +1,14 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, viewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldTypeConfig, FormlyAttributes } from '@ngx-formly/core';
 import { FormlySelectOption, FormlySelectOptionsPipe } from '@ngx-formly/core/select';
+import { BrnPopover } from '@spartan-ng/brain/popover';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { FormlySpartanAttributes } from './formly-spartan-attributes';
 import { provideFormlySpartanErrorState } from './formly-spartan-error-state';
 import { FormlySpartanFocus } from './formly-spartan-focus';
+import { closeWhile } from './formly-spartan-list';
 import { FormlySpartanOptionProps, FormlySpartanOptionsFieldType } from './formly-spartan-options';
 import { FormlySpartanValue } from './formly-spartan-value';
 
@@ -95,6 +97,13 @@ export interface FormlySpartanSelectProps extends FormlySpartanOptionProps {
   `,
 })
 export class FormlySpartanSelect extends FormlySpartanOptionsFieldType<FieldTypeConfig<FormlySpartanSelectProps>> {
+  private readonly popover = viewChild(BrnPopover);
+
+  constructor() {
+    super();
+    closeWhile(() => this.formControl.disabled, this.popover);
+  }
+
   /** With `multiple`, spartan passes the whole list for the trigger, and a single option for each item. */
   protected readonly labelsOf = (options: FormlySelectOption | FormlySelectOption[]): string =>
     [options].flat().map(this.labelOf).join(', ');

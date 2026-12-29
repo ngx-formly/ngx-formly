@@ -32,6 +32,8 @@
   --radius-md: calc(var(--radius) * 0.8);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
@@ -50,6 +52,8 @@
   [data-bs-theme='dark'] & {
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
     --primary: oklch(0.922 0 0);
@@ -91,6 +95,11 @@
       display: block;
       vertical-align: middle;
     }
+  }
+
+  /* The site underlines its legends. */
+  legend {
+    border-bottom: 0;
   }
 
   /* Important, because the site's Bootstrap has utilities with the same names. */

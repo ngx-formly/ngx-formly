@@ -77,7 +77,7 @@ existing UI library. Keep address values when their section is hidden."
 spartan/ui components live in your own project, so there is no `@ngx-formly` package for them. Instead, the
 [ngx-formly-spartan skill](skills/ngx-formly-spartan/SKILL.md) has your coding agent create Formly field types and a
 form-field wrapper around the spartan components you already have. You pick the types and own the code.
-It covers form controls, not layout components such as cards or tabs.
+It covers form controls, and layout such as cards, tabs, accordions, buttons and input add-ons.
 
 ```bash
 npx skills add ngx-formly/ngx-formly --skill ngx-formly-spartan

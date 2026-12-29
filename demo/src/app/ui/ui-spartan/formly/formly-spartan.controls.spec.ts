@@ -54,6 +54,11 @@ interface Case {
   nativeChange?: boolean;
   /** Only for a type without a value accessor, such as multicheckbox: `updateOn` has no effect there. */
   noValueAccessor?: boolean;
+  /**
+   * Only when an empty field already shows a value, such as a slider at its lowest value: how the user picks exactly
+   * that value, and what the model should be then.
+   */
+  pickShown?: { value: unknown; pick: (field: HTMLElement, settle: Settle) => Promise<void> };
 }
 
 interface ModelValue {
@@ -65,6 +70,8 @@ const textOf = (element: Element | null | undefined) => element?.textContent?.tr
 
 const labelOf = (field: HTMLElement, control: Element | null) =>
   control && textOf(field.querySelector(`label[for="${control.id}"]`));
+
+const pressed = (field: HTMLElement) => Array.from(field.querySelectorAll('button[aria-pressed=true]'));
 
 const press = (element: Element, key: string) =>
   element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -232,6 +239,14 @@ const cases: Case[] = [
       press(field.querySelector('[role=slider]')!, 'ArrowRight');
       await settle();
     },
+    pickShown: {
+      value: 0,
+      pick: async (field, settle) => {
+        press(field.querySelector('[role=slider]')!, 'Tab');
+        press(field.querySelector('[role=slider]')!, 'Home');
+        await settle();
+      },
+    },
   },
   {
     // slider with range
@@ -248,6 +263,13 @@ const cases: Case[] = [
       press(field.querySelectorAll('[role=slider]')[1], 'ArrowRight');
       await settle();
     },
+    pickShown: {
+      value: [0, 100],
+      pick: async (field, settle) => {
+        field.querySelector<HTMLElement>('[role=slider]')!.click();
+        await settle();
+      },
+    },
   },
   // native-select has no entry: Happy DOM handles a changed selection and `closest()` on a select differently from browsers.
   {
@@ -259,6 +281,59 @@ const cases: Case[] = [
     pick: async (field, shown, settle) => {
       await type(field.querySelector('input')!, `${shown}`.slice(0, 3), settle);
       await pickOption(shown, settle);
+    },
+  },
+  {
+    type: 'combobox',
+    options: true,
+    control: (field) => field.querySelector('input')!,
+    shows: (field) => field.querySelector('input')!.value,
+    pick: async (field, shown, settle) => {
+      field.querySelector('input')!.click();
+      await settle();
+      await pickOption(shown, settle);
+    },
+  },
+  {
+    type: 'input-otp',
+    props: { length: 4 },
+    values: [
+      { value: '1234', shown: '1234' },
+      { value: '5678', shown: '5678' },
+    ],
+    control: (field) => field.querySelector('input')!,
+    shows: (field) => Array.from(field.querySelectorAll('[data-slot=input-otp-slot]'), textOf).join(''),
+    pick: async (field, shown, settle) => {
+      const input = field.querySelector('input')!;
+      await type(input, `${shown}`, settle);
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+    },
+  },
+  {
+    type: 'toggle-group',
+    options: true,
+    control: (field) => field.querySelector('button')!,
+    shows: (field) => pressed(field).map(textOf).join(', '),
+    pick: async (field, shown, settle) => {
+      const buttons = Array.from(field.querySelectorAll('button'));
+      buttons.find((button) => textOf(button) === shown)!.click();
+      await settle();
+    },
+  },
+  {
+    type: 'toggle-group',
+    name: 'toggle-group multiple',
+    props: { multiple: true, options },
+    values: [
+      { value: [1], shown: 'First' },
+      { value: [1, 2], shown: 'First, Second' },
+    ],
+    control: (field) => field.querySelector('button')!,
+    shows: (field) => pressed(field).map(textOf).join(', '),
+    pick: async (field, _shown, settle) => {
+      field.querySelectorAll('button')[1].click();
+      await settle();
     },
   },
   {
@@ -582,6 +657,17 @@ describe.each(modes)('Formly spartan controls (%s)', (_mode, extraProviders) => 
       const named = control.closest('[aria-label="Custom"]');
       expect(named === control || !!named?.matches('[role=group], [role=radiogroup]')).toBe(true);
     });
+
+    const { pickShown } = c;
+    if (pickShown) {
+      it('stores the value an empty field already shows when the user picks it', async () => {
+        const change = vi.fn();
+        const { f, host, field, settle } = await render({}, { change });
+        await pickShown.pick(field, settle);
+        expect(host.model['value']).toEqual(pickShown.value);
+        expect(change).toHaveBeenCalledExactlyOnceWith(f, pickShown.value);
+      });
+    }
 
     if (c.options) {
       it('shows a saved value once its options arrive', async () => {
