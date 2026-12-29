@@ -3,8 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormArray, FormGroup } from '@angular/forms';
 import { describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
-import { ConfigOption, FieldType, FormlyConfig, FormlyFieldConfig, TypeOption } from '@ngx-formly/core';
-import { FormlyFieldConfigCache } from '../models';
+import { ConfigOption, FieldType, FormlyConfig, FormlyFieldConfig } from '@ngx-formly/core';
+import { FormlyFieldConfigCache, TypeOption } from '../models';
 import {
   TestWrapper,
   InputType,

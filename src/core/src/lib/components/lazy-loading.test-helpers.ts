@@ -24,11 +24,9 @@ import {
   FormlyFormOptions,
   FormlyModule,
   provideFormlyCore,
-  TypeOption,
-  WrapperOption,
 } from '@ngx-formly/core';
 import { provideFormlySignals } from '@ngx-formly/core/signals';
-import { FormlyFieldConfigCache } from '../models';
+import { FormlyFieldConfigCache, TypeOption, WrapperOption } from '../models';
 
 @Component({ selector: 'formly-test-wrapper', template: '<b class="wrapper"><ng-container #fieldComponent /></b>' })
 export class TestWrapper extends FieldWrapper {}
@@ -137,7 +135,7 @@ export const formTemplate = `
 
 export class FormHost {
   visible = signal(true);
-  form = new FormGroup({});
+  form: FormGroup = new FormGroup({});
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- The tests use models of different shapes.
   model = signal<any>({});
   fields = signal<FormlyFieldConfigCache[]>([]);

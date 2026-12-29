@@ -24,6 +24,7 @@ import {
   shouldDisable,
   acceptsImperativeApi,
 } from '../field-form/utils';
+import { isUsedByPendingField } from '../../services/field-loader';
 import { AbstractControl, UntypedFormArray } from '@angular/forms';
 
 const UNREADABLE = Symbol('unreadable');
@@ -374,7 +375,7 @@ export class FieldExpressionExtension implements FormlyExtension {
         // Its temporary control is not part of the form.
       } else if (hide === true && (!c._fields || c._fields.every((f) => !!f._hide))) {
         unregisterControl(field, true);
-        if ((resetOnHide || restoredDefaults?.has(c)) && field.resetOnHide) {
+        if ((resetOnHide || restoredDefaults?.has(c)) && field.resetOnHide && !isUsedByPendingField(field)) {
           assignFieldValue(field, undefined);
           restoredDefaults?.delete(c);
           if (acceptsImperativeApi(c)) {

@@ -1,10 +1,10 @@
-import { ApplicationRef, ErrorHandler, Injector, PendingTasks, signal } from '@angular/core';
+import { ApplicationRef, ErrorHandler, Injector, isSignal, PendingTasks, signal } from '@angular/core';
 import { FormlyFieldConfig, FormlyFieldConfigCache } from '../models';
 import { createdControls, unregisterControl } from '../extensions/field-form/utils';
 import { clone, defineHiddenProp, getFieldValue, hasKey, isEqualValue } from '../utils';
 import type { FormlyConfig } from './formly.config';
 import { addPlaceholder, disable, disableControl, hasDisabledParent, RowConnections } from './pending-controls';
-import { getRoot, isAttached, LoadFn, PendingField } from './pending-field';
+import { getFullKeyPath, getRoot, isAttached, LoadFn, PendingField } from './pending-field';
 import { PendingFormState } from './pending-form-state';
 import { PendingVisibility } from './pending-visibility';
 
@@ -17,6 +17,11 @@ export function shareControlWhenBuilt(
   getTarget: () => FormlyFieldConfigCache,
 ) {
   fieldLoaders.get(getRoot(field))?.waitForRow(field, row, getTarget);
+}
+
+/** Whether a visible field that waits for its component uses the same value, although it has no control yet. */
+export function isUsedByPendingField(field: FormlyFieldConfigCache): boolean {
+  return !!fieldLoaders.get(getRoot(field))?.hasPendingOwner(field);
 }
 
 /** Loads the components that a field needs to be rendered. Returns false if there are none. */
@@ -133,7 +138,7 @@ export class FieldLoader {
 
     this._initializing.set(true);
     this.formState.setPending(root.form);
-    this.formState.followControls(root.form);
+    this.formState.followControls(root);
     void this.injector.get(PendingTasks).run(async () => {
       await this.load(loadFns);
       if (loadId === this.loadId) {
@@ -152,6 +157,7 @@ export class FieldLoader {
     }
 
     this.removeDetachedFields();
+    this.markDisabledFields();
     this.resetHiddenFields();
     const fields = this.getFormFields().map((field) => this.pendingFields.get(field));
     if (!this.initialized) {
@@ -160,7 +166,11 @@ export class FieldLoader {
       this._initializing.set(!this.initialized);
     }
     this.watchHideExpressions();
-    this.formState.setPending(this.hasVisiblePendingField() ? this.root.form : undefined);
+    const visibleFields = this.getFormFields().filter((field) => !this.visibility.isHidden(field));
+    this.formState.setPending(
+      visibleFields.length ? this.root.form : undefined,
+      visibleFields.every((field) => this.formState.isDisabled(this.pendingFields.get(field))),
+    );
   }
 
   /** Whether `updateForm()` has to run because a pending field was hidden or displayed. */
@@ -412,9 +422,20 @@ export class FieldLoader {
     return this.getFormFields().some((field) => !this.visibility.isHidden(field));
   }
 
+  hasPendingOwner(field: FormlyFieldConfigCache) {
+    const path = getFullKeyPath(field).join('.');
+
+    return this.getFormFields().some(
+      (f) => f !== field && f._placeholder && !this.visibility.isHidden(f) && getFullKeyPath(f).join('.') === path,
+    );
+  }
+
   private watchHideExpressions() {
     const fields = this.getFormFields().filter(
-      (field) => !field._expressions && this.pendingFields.get(field).loadFns.some((loadFn) => this.failed.has(loadFn)),
+      // The others are rendered or built soon, which subscribes to the expression. A signal can have two subscribers.
+      (field) =>
+        isSignal(field.expressions?.hide) ||
+        this.pendingFields.get(field).loadFns.some((loadFn) => this.failed.has(loadFn)),
     );
     this.visibility.watch(fields);
   }

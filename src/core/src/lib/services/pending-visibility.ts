@@ -4,6 +4,7 @@ import type { FieldExpressionExtension } from '../extensions/field-expression-le
 import { FormlyFieldConfig, FormlyFieldConfigCache } from '../models';
 import { getKeyPath, hasKey } from '../utils';
 import type { FormlyConfig } from './formly.config';
+import { getFullKeyPath, getRoot } from './pending-field';
 
 interface HideWatcher {
   hide: unknown;
@@ -24,21 +25,44 @@ export class PendingVisibility {
   ) {}
 
   isHidden(field: FormlyFieldConfigCache): boolean {
-    if (field.hide || (field.parent && this.isHidden(field.parent))) {
-      return true;
+    return (!!field.parent && this.isHidden(field.parent)) || this.isHiddenItself(field);
+  }
+
+  private isHiddenItself(field: FormlyFieldConfigCache): boolean {
+    const hide: unknown = field.expressions?.hide;
+    if (!field._expressions && isObservable(hide)) {
+      return this.watchers.get(field)?.hidden ?? !!field.hide;
     }
-    if (field._expressions) {
-      return false;
+    if (field._expressions || (typeof hide !== 'string' && typeof hide !== 'function')) {
+      return !!field.hide;
     }
 
     // The expressions of a field that is not built are not evaluated yet.
     const extension = this.config.extensions['field-expression'] as FieldExpressionExtension | undefined;
     try {
-      return this.watchers.get(field)?.hidden ?? !!extension?.isHidden?.(field);
+      return extension?.isHidden ? extension.isHidden(field) : !!field.hide;
     } catch {
       // The build of the field reports the error.
       return false;
     }
+  }
+
+  /** Whether a visible field uses the value at this path, or a part of it. */
+  hasVisibleOwner(root: FormlyFieldConfigCache, path: string[]): boolean {
+    const isPrefix = (a: string[], b: string[]) => a.length <= b.length && a.every((key, i) => `${key}` === `${b[i]}`);
+    const isOwner = (field: FormlyFieldConfigCache, parentPath: string[]): boolean => {
+      if (!field || this.isHiddenItself(field)) {
+        return false;
+      }
+
+      const fieldPath = [...parentPath, ...getKeyPath(field)];
+      return (
+        (hasKey(field) && isPrefix(path, fieldPath)) ||
+        (isPrefix(fieldPath, path) && !!field.fieldGroup?.some((f) => isOwner(f, fieldPath)))
+      );
+    };
+
+    return isOwner(root, []);
   }
 
   /** Observables and signals can change without a check of the form. The other expressions are evaluated by `isHidden()`. */
@@ -51,7 +75,18 @@ export class PendingVisibility {
 
   private watchHideExpression(field: FormlyFieldConfigCache) {
     const hide: unknown = field.expressions?.hide;
-    if (isSignal(hide)) {
+    if (field._expressions) {
+      // The field is built but not rendered, which would subscribe to its expression.
+      const { value$ } = field._expressions.hide ?? {};
+      if (value$ && (field._expressions.hide.subscription?.closed ?? true)) {
+        const subscription = value$.subscribe(() => {
+          // Without a rendered field, nothing else checks the form after a new value.
+          field.options.detectChanges(field);
+          this.onChange();
+        });
+        this.watchers.set(field, { hide, stop: () => subscription.unsubscribe() });
+      }
+    } else if (isSignal(hide)) {
       const ref = effect(
         () => {
           hide();
@@ -61,7 +96,7 @@ export class PendingVisibility {
       );
       this.watchers.set(field, { hide, stop: () => ref.destroy() });
     } else if (isObservable(hide)) {
-      const watcher: HideWatcher = { hide, hidden: false, stop: () => subscription.unsubscribe() };
+      const watcher: HideWatcher = { hide, stop: () => subscription.unsubscribe() };
       this.watchers.set(field, watcher);
       const subscription = hide.subscribe((hidden) => {
         watcher.hidden = !!hidden;
@@ -81,22 +116,27 @@ export class PendingVisibility {
 
   /** Clears the model of a field that was hidden, like a field that is built. */
   resetModel(field: FormlyFieldConfigCache) {
-    this.resetField(field, field.parent?.model, field);
+    this.resetField(field, field.parent ? getFullKeyPath(field.parent) : [], field);
   }
 
   // The children of a pending field are not built, so they do not know their model.
-  private resetField(field: FormlyFieldConfig, model: unknown, pendingField: FormlyFieldConfigCache) {
+  private resetField(field: FormlyFieldConfig, parentPath: string[], pendingField: FormlyFieldConfigCache) {
     if (!field || !(field.resetOnHide ?? this.config.extras.resetFieldOnHide)) {
       return;
     }
-    if (!hasKey(field)) {
-      field.fieldGroup?.forEach((f) => this.resetField(f, model, pendingField));
+
+    const path = [...parentPath, ...getKeyPath(field)];
+    const root = getRoot(pendingField);
+    if (!hasKey(field) || this.hasVisibleOwner(root, path)) {
+      field.fieldGroup?.forEach((f) => this.resetField(f, path, pendingField));
       return;
     }
 
-    const path = getKeyPath(field);
     const key = path.pop();
-    const target = path.reduce((value, k) => value?.[k] as Record<string, unknown>, model as Record<string, unknown>);
+    const target = path.reduce(
+      (value, k) => value?.[k] as Record<string, unknown>,
+      root.model as Record<string, unknown>,
+    );
     if (target?.[key] === undefined) {
       return;
     }

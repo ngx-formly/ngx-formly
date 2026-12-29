@@ -1,5 +1,6 @@
 import { AbstractControl } from '@angular/forms';
 import { FormlyComponentLoader, FormlyFieldConfigCache } from '../models';
+import { getKeyPath } from '../utils';
 
 export type LoadFn = FormlyComponentLoader<unknown>;
 
@@ -16,6 +17,11 @@ export interface PendingField {
 
 export function getRoot(field: FormlyFieldConfigCache): FormlyFieldConfigCache {
   return field.parent ? getRoot(field.parent) : field;
+}
+
+/** The path from the root of the form to the value of the field. */
+export function getFullKeyPath(field: FormlyFieldConfigCache): string[] {
+  return [...(field.parent ? getFullKeyPath(field.parent) : []), ...getKeyPath(field)];
 }
 
 export function isAttached(field: FormlyFieldConfigCache): boolean {

@@ -1,18 +1,13 @@
-import { Type } from '@angular/core';
+import { signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup } from '@angular/forms';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { describe, expect, it } from 'vitest';
-import {
-  ConfigOption,
-  FieldType,
-  FormlyConfig,
-  FormlyFieldConfig,
-  FormlyFormBuilder,
-  TypeOption,
-} from '@ngx-formly/core';
+import { ConfigOption, FieldType, FormlyConfig, FormlyFieldConfig, FormlyFormBuilder } from '@ngx-formly/core';
 import {
   InputType,
   RichType,
+  TestWrapper,
   RepeatType,
   SectionType,
   GroupType,
@@ -28,6 +23,7 @@ import {
   instanceOf,
   resetAfterEach,
 } from './lazy-loading.test-helpers';
+import { TypeOption } from '../models';
 
 resetAfterEach();
 
@@ -235,6 +231,73 @@ describe.each(['eager', 'lazy'])('loadComponent gives the same result with an %s
       expect(form.value).toEqual({ top: 'NEW', other: 'other', z: undefined });
       expect(inputs(fixture)).toEqual(['NEW', 'other', '']);
       expect(modelChange.mock.lastCall).toEqual([{ top: 'NEW', other: 'other' }]);
+    });
+
+    it.each<[string, (form: FormGroup) => void]>([
+      ['a control is validated again', (form) => form.get('top').updateValueAndValidity()],
+      ['the form is disabled', (form) => form.disable()],
+    ])('keep a new model when %s', async (_, action) => {
+      const { late, top, fixture, form } = await renderNewFields();
+      fixture.componentInstance.model.set({ top: 'MODEL', z: 'z' });
+      await flush();
+      action(form);
+      await late.resolve();
+
+      expect(top.parent.model).toEqual({ top: 'MODEL', z: 'z' });
+      expect(form.getRawValue()).toEqual({ top: 'MODEL', other: undefined, z: 'z' });
+      expect(inputs(fixture)).toEqual(['MODEL', '', 'z']);
+    });
+
+    it('keep a value that is set after the model is replaced', async () => {
+      const { late, top, fixture, form } = await renderNewFields();
+      fixture.componentInstance.model.set({ top: 'MODEL', z: 'z' });
+      await flush();
+      form.get('top').setValue('new');
+      await late.resolve();
+
+      expect(top.parent.model).toEqual({ top: 'NEW', z: 'z' });
+      expect(inputs(fixture)).toEqual(['NEW', '', 'z']);
+    });
+
+    it('keep a value that is set again after the model is replaced', async () => {
+      const { late, top, fixture, form } = await renderNewFields();
+      form.get('top').setValue('NEW');
+      fixture.componentInstance.model.set({ top: 'MODEL', z: 'z' });
+      await flush();
+      expect(form.get('top').value).toBe('MODEL');
+      form.get('top').setValue('NEW');
+      await late.resolve();
+
+      expect(top.parent.model).toEqual({ top: 'NEW', z: 'z' });
+      expect(inputs(fixture)).toEqual(['NEW', '', 'z']);
+    });
+
+    it('use the parsers of the new fields', async () => {
+      const { late, fixture, form } = await renderNewFields();
+      const top: FormlyFieldConfig = {
+        key: 'top',
+        type: 'input',
+        parsers: [(value) => (value as string)?.toLowerCase()],
+      };
+      fixture.componentInstance.fields.set([top, { key: 'z', type: 'late' }]);
+      await flush();
+      form.get('top').setValue('New');
+      await late.resolve();
+
+      expect(top.parent.model.top).toBe('new');
+      expect(inputs(fixture)).toEqual(['new', '']);
+    });
+
+    it('do not restore the value of a removed field', async () => {
+      const { late, fixture, form } = await renderNewFields();
+      const control = form.get('top');
+      fixture.componentInstance.fields.set([{ key: 'z', type: 'late' }]);
+      fixture.componentInstance.model.set({ z: 'z' });
+      await flush();
+      control.setValue('new');
+      await late.resolve();
+
+      expect(fixture.componentInstance.fields()[0].parent.model).toEqual({ z: 'z' });
     });
 
     it('use a new model instead of the previous values', async () => {
@@ -582,6 +645,254 @@ describe.each(['eager', 'lazy'])('loadComponent gives the same result with an %s
 
       expect(root.model).toEqual({});
       expect(fixture.componentInstance.modelChange.mock.lastCall).toEqual([{}]);
+    });
+
+    describe.each(['first', 'last'])('with the same key as an input (%s)', (position) => {
+      const renderShared = async (late: FormlyFieldConfig, input: FormlyFieldConfig = { key: 'x', type: 'input' }) => {
+        const type = create('late', late.fieldGroup ? GroupType : InputType);
+        setup({ types: [type.option, { name: 'group', component: GroupType }] });
+        const fields = position === 'first' ? [late, input] : [input, late];
+        const fixture = await render(fields, late.fieldGroup ? { g: { x: 'x', y: 'y' } } : { x: 'x' });
+        await type.reject();
+        const elements = fixture.nativeElement.querySelectorAll('input');
+        typeInto(elements[position === 'first' ? elements.length - 1 : 0], 'edited');
+        await flush();
+        return { late, input, root: late.parent, fixture, form: fixture.componentInstance.form };
+      };
+      const hide = async (field: FormlyFieldConfig) => {
+        field.hide = true;
+        await check(field.parent);
+      };
+
+      it('keeps the value until both are hidden', async () => {
+        const { late, input, root, fixture, form } = await renderShared({ key: 'x', type: 'late' });
+        await hide(late);
+        expect(root.model).toEqual({ x: 'edited' });
+        expect(form.value).toEqual({ x: 'edited' });
+        expect(form.valid).toBe(true);
+        expect(fixture.componentInstance.modelChange.mock.lastCall).toEqual([{ x: 'edited' }]);
+
+        await hide(input);
+        expect(root.model).toEqual({});
+      });
+
+      it('keeps the value when the input is hidden first', async () => {
+        const { late, input, root } = await renderShared({ key: 'x', type: 'late' });
+        await hide(input);
+        expect(root.model).toEqual({ x: 'edited' });
+
+        await hide(late);
+        expect(root.model).toEqual({});
+      });
+
+      // With an eager type the shared control gets its first value back.
+      it.runIf(kind === 'lazy')('keeps the value of an input for a key of a hidden group', async () => {
+        const fieldGroup = [
+          { key: 'x', type: 'input' },
+          { key: 'y', type: 'input' },
+        ];
+        const { late, root } = await renderShared(
+          { key: 'g', type: 'late', fieldGroup },
+          { key: 'g.x', type: 'input' },
+        );
+        await hide(late);
+
+        expect(root.model).toEqual({ g: { x: 'edited' } });
+      });
+    });
+
+    describe.each(['type', 'wrapper'])('because of its %s', (part) => {
+      const renderHidden = async (hide: FormlyFieldConfig['expressions'][string], field: FormlyFieldConfig = {}) => {
+        const type = create('late');
+        const wrapper = lazy('box', TestWrapper);
+        setup({
+          types: [type.option],
+          wrappers: [kind === 'lazy' ? wrapper.option : { name: 'box', component: TestWrapper }],
+        });
+        const late = part === 'type' ? { type: 'late' } : { type: 'input', wrappers: ['box'] };
+        const fixture = await render([
+          { key: 'a', type: 'input' },
+          { key: 'x', ...late, props: { required: true }, expressions: { hide }, ...field },
+        ]);
+        await type.reject();
+        await wrapper.reject();
+        return { fixture, form: fixture.componentInstance.form };
+      };
+
+      it.each(['signal', 'subject'])('follows a %s that hides it', async (source) => {
+        const value = signal(true);
+        const subject = new BehaviorSubject(true);
+        const set = async (hide: boolean) => {
+          value.set(hide);
+          subject.next(hide);
+          await flush();
+        };
+        const { form, fixture } = await renderHidden(source === 'signal' ? value : subject);
+        expect(form.valid).toBe(true);
+
+        await set(false);
+        expect(form.valid).toBe(false);
+        await set(true);
+        expect(form.valid).toBe(true);
+
+        fixture.destroy();
+        expect(subject.observed).toBe(false);
+      });
+
+      it.each<[string, FormlyFieldConfig['expressions'][string]]>([
+        ['a string', 'model.a !== "show"'],
+        ['a function', ({ model }) => model.a !== 'show'],
+      ])('uses %s instead of the initial value of hide', async (_, hide) => {
+        const { form, fixture } = await renderHidden(hide, { hide: true });
+        expect(form.valid).toBe(true);
+
+        typeInto(fixture.nativeElement.querySelector('input'), 'show');
+        await flush();
+        expect(form.valid).toBe(false);
+        typeInto(fixture.nativeElement.querySelector('input'), 'hide');
+        await flush();
+        expect(form.valid).toBe(true);
+      });
+
+      it('stays hidden without a value of its Observable', async () => {
+        const { form } = await renderHidden(new Subject<boolean>(), { hide: true });
+
+        expect(form.valid).toBe(true);
+      });
+
+      it('stays hidden in a hidden group', async () => {
+        const { form } = await renderHidden(undefined, {
+          key: undefined,
+          type: undefined,
+          wrappers: [],
+          hide: true,
+          fieldGroup: [
+            {
+              key: 'x',
+              ...(part === 'type' ? { type: 'late' } : { type: 'input', wrappers: ['box'] }),
+              props: { required: true },
+              expressions: { hide: () => false },
+            },
+          ],
+          expressions: {},
+        });
+
+        expect(form.valid).toBe(true);
+      });
+    });
+
+    it.each(['signal', 'subject'])('follows a %s when its type is loaded after the wrapper failed', async (source) => {
+      const type = create('late');
+      const wrapper = lazy('box', TestWrapper);
+      setup({
+        types: [type.option],
+        wrappers: [kind === 'lazy' ? wrapper.option : { name: 'box', component: TestWrapper }],
+      });
+      const value = signal(true);
+      const subject = new BehaviorSubject(true);
+      const list: FormlyFieldConfig = {
+        key: 'list',
+        type: 'repeat',
+        fieldArray: () => ({
+          type: 'late',
+          wrappers: ['box'],
+          props: { required: true },
+          expressions: { hide: source === 'signal' ? value : subject },
+        }),
+      };
+      const fixture = await render([list]);
+      instanceOf<RepeatType>(list).add();
+      await flush();
+      await wrapper.reject();
+      await type.resolve();
+      const { form } = fixture.componentInstance;
+      expect(form.valid).toBe(true);
+
+      value.set(false);
+      subject.next(false);
+      await flush();
+      expect(form.valid).toBe(false);
+      value.set(true);
+      subject.next(true);
+      await flush();
+      expect(form.valid).toBe(true);
+    });
+
+    describe('in a form that is part of another form', () => {
+      const renderNested = async (required = true) => {
+        const late = create('late');
+        setup({ types: [late.option] });
+        const group = new FormGroup({});
+        const outer = new FormGroup({ name: new FormControl('name'), nested: new FormGroup({ group }) });
+        const fixture = TestBed.createComponent(host);
+        const fields: FormlyFieldConfig[] = [
+          { key: 'a', type: 'input', props: { disabled: true } },
+          { key: 'x', type: 'late', props: { required } },
+        ];
+        fixture.componentInstance.form = group;
+        fixture.componentInstance.fields.set(fields);
+        fixture.autoDetectChanges();
+        await flush();
+        await late.reject();
+        return { fixture, fields, group, outer };
+      };
+
+      it('keeps the other form invalid while its only other field is disabled', async () => {
+        const { outer, group, fields } = await renderNested();
+        expect(outer.valid).toBe(false);
+
+        outer.get('name').setValue('other');
+        expect(outer.valid).toBe(false);
+        fields[0].props.disabled = false;
+        await flush();
+        fields[0].props.disabled = true;
+        await flush();
+        expect(outer.valid).toBe(false);
+
+        group.disable();
+        expect(outer.valid).toBe(true);
+        group.enable();
+        expect(outer.valid).toBe(false);
+      });
+
+      it.each<[string, (fixture: ComponentFixture<FormHost>, field: FormlyFieldConfig) => void]>([
+        ['the field is hidden', (_, field) => ((field.hide = true), field.options.detectChanges(field.parent))],
+        ['the fields are replaced', ({ componentInstance: { fields } }) => fields.set([{ key: 'b', type: 'input' }])],
+      ])('makes the other form valid when %s', async (_, action) => {
+        const { outer, fixture, fields } = await renderNested();
+        action(fixture, fields[1]);
+        await flush();
+
+        expect(outer.valid).toBe(true);
+        expect(outer.errors).toBeNull();
+        expect(outer.get('nested').errors).toBeNull();
+      });
+
+      it('leaves the other form valid when the field is displayed again in a disabled form', async () => {
+        const { outer, group, fields } = await renderNested();
+        group.disable();
+        for (const hide of [true, false]) {
+          fields[1].hide = hide;
+          await check(fields[1].parent);
+          expect(outer.valid).toBe(true);
+        }
+
+        group.enable();
+        expect(outer.valid).toBe(false);
+      });
+
+      it('leaves nothing behind when it is destroyed', async () => {
+        const { outer, fixture } = await renderNested(false);
+        fixture.destroy();
+
+        expect(outer.valid).toBe(true);
+        outer.get('name').setValue('other');
+        expect(outer.valid).toBe(true);
+        expect([outer, outer.get('nested')].map((form) => [form.errors, form.validator])).toEqual([
+          [null, null],
+          [null, null],
+        ]);
+      });
     });
 
     it('keeps its value while it is visible', async () => {

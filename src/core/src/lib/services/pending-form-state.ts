@@ -1,9 +1,9 @@
-import { AbstractControl, UntypedFormArray, UntypedFormGroup } from '@angular/forms';
+import { AbstractControl, UntypedFormArray, UntypedFormGroup, ValidatorFn } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { isLeafControl } from '../extensions/field-form/utils';
 import { FormlyFieldConfig, FormlyFieldConfigCache, FormlyValueChangeEvent } from '../models';
-import { assignFieldValue } from '../utils';
-import type { PendingField } from './pending-field';
+import { assignFieldValue, getField, getFieldValue, isNil } from '../utils';
+import { getFullKeyPath, PendingField } from './pending-field';
 
 function getDisabledControls(field: FormlyFieldConfigCache): AbstractControl[] {
   if (field?.fieldGroup) {
@@ -13,6 +13,20 @@ function getDisabledControls(field: FormlyFieldConfigCache): AbstractControl[] {
   return field?.formControl?.disabled ? [field.formControl] : [];
 }
 
+/** Finds the field that replaces a previous one. Returns undefined if there is none, so that its key was removed. */
+function findNewField(root: FormlyFieldConfigCache, previous: FormlyFieldConfigCache): FormlyFieldConfig | undefined {
+  const path = getFullKeyPath(previous);
+  const field = getField(root, path.join('.'));
+  if (field) {
+    return field;
+  }
+
+  // The rows of an array, and the fields that a type brings itself, are only known after the build.
+  const hasParent = path.some((_, i) => i > 0 && !!getField(root, path.slice(0, i).join('.')));
+
+  return hasParent ? previous : undefined;
+}
+
 /** Keeps the form invalid while it is incomplete, and remembers what the application does with it meanwhile. */
 export class PendingFormState {
   /** Follows the controls of the previous fields, which are not displayed while the form waits for the new ones. */
@@ -20,26 +34,63 @@ export class PendingFormState {
   private lastChange?: FormlyValueChangeEvent;
   private fieldsMarked = false;
   private invalidForm?: AbstractControl;
-  // Every form component adds its own validator, because several of them can share a form.
+  // Every form component adds its own validators, because several of them can share a form.
   private readonly formValidator = () => ({ formlyLoading: true });
+  /** The forms that contain the invalid form. */
+  private ancestors: AbstractControl[] = [];
+  private readonly ancestorValidator = () => (this.isIgnoredByAncestors() ? { formlyLoading: true } : null);
 
   get isPending() {
     return !!this.invalidForm;
   }
 
-  /** Makes the form invalid, or removes the error if there is no form. */
-  setPending(form: AbstractControl | undefined) {
-    if (this.invalidForm === form) {
-      return;
+  /**
+   * Makes the form invalid, or removes the error if there is no form. A form that the application disabled only gets
+   * the error once it is enabled.
+   */
+  setPending(form: AbstractControl | undefined, disabled = false) {
+    if (this.invalidForm !== form) {
+      if (this.invalidForm) {
+        this.removeFormError(this.invalidForm, this.formValidator);
+      }
+      this.invalidForm = form;
+      if (form && disabled) {
+        form.addValidators(this.formValidator);
+      } else if (form) {
+        this.addFormError(form, this.formValidator);
+      }
+    }
+    this.updateAncestors();
+  }
+
+  /**
+   * Angular disables a form when all its controls are disabled, and ignores the errors of a disabled form. A field that
+   * waits has no control yet, so the forms that contain this one would be valid without it.
+   */
+  private isIgnoredByAncestors() {
+    // The application removes the error when it disables the form itself.
+    return !!this.invalidForm?.disabled && !!this.invalidForm.errors?.formlyLoading;
+  }
+
+  private updateAncestors() {
+    const ancestors: AbstractControl[] = [];
+    for (let form = this.invalidForm?.parent; form; form = form.parent) {
+      ancestors.push(form);
     }
 
-    if (this.invalidForm) {
-      this.removeFormError(this.invalidForm);
-    }
-    this.invalidForm = form;
-    if (form) {
-      this.addFormError(form);
-    }
+    this.ancestors
+      .filter((form) => !ancestors.includes(form))
+      .forEach((form) => this.removeFormError(form, this.ancestorValidator));
+    this.ancestors = ancestors;
+    ancestors.forEach((form) => {
+      if (!form.hasValidator(this.ancestorValidator)) {
+        form.addValidators(this.ancestorValidator);
+      }
+      // The validator runs with the next change of the form, but the form can already be incomplete.
+      if (this.isIgnoredByAncestors() && form.enabled && !form.errors?.formlyLoading) {
+        this.addFormError(form, this.ancestorValidator);
+      }
+    });
   }
 
   /** Remembers the fields that were pending when the application disabled the form. */
@@ -79,10 +130,10 @@ export class PendingFormState {
     return change;
   }
 
-  /** Starts to follow the controls of the previous fields. */
-  followControls(form: AbstractControl) {
+  /** Starts to follow the controls of the previous fields, while the root already has the new ones. */
+  followControls(root: FormlyFieldConfigCache) {
     this.controlChanges = new Subscription();
-    this.followControl(form);
+    this.followControl(root.form, root);
   }
 
   stopFollowing() {
@@ -90,9 +141,9 @@ export class PendingFormState {
   }
 
   /** Writes the values that the application sets on the previous controls to the model, like a displayed field does. */
-  private followControl(control: FormlyFieldConfigCache['formControl']) {
+  private followControl(control: FormlyFieldConfigCache['formControl'], root: FormlyFieldConfigCache) {
     if (control instanceof UntypedFormGroup || control instanceof UntypedFormArray) {
-      Object.values(control.controls).forEach((c) => this.followControl(c));
+      Object.values(control.controls).forEach((c) => this.followControl(c, root));
       return;
     }
 
@@ -101,10 +152,25 @@ export class PendingFormState {
       return;
     }
 
+    // The model can be replaced during the load. Its values are also needed to recognize the next change.
+    const modelValue: unknown = getFieldValue(field);
+    if (findNewField(root, field) && !(isNil(control.value) && isNil(modelValue)) && control.value !== modelValue) {
+      control.setValue(modelValue);
+    }
+
+    let previousValue: unknown = control.value;
     this.controlChanges.add(
       control.valueChanges.subscribe((controlValue: unknown) => {
-        const value = (field.parsers ?? []).reduce(
-          (v: unknown, parse) => (parse as (value: unknown, field: FormlyFieldConfig) => unknown)(v, field),
+        // A control also emits when it is validated or disabled, while the model can have a newer value.
+        const changed = !Object.is(previousValue, controlValue);
+        previousValue = controlValue;
+        const newField = changed && findNewField(root, field);
+        if (!newField) {
+          return;
+        }
+
+        const value = (newField.parsers ?? []).reduce(
+          (v: unknown, parse) => (parse as (value: unknown, field: FormlyFieldConfig) => unknown)(v, newField),
           controlValue,
         );
         assignFieldValue(field, value);
@@ -114,18 +180,18 @@ export class PendingFormState {
   }
 
   // Both set the errors directly, because an update of the validity also emits the value of the form.
-  private addFormError(form: AbstractControl) {
+  private addFormError(form: AbstractControl, validator: ValidatorFn) {
     const { errors } = form;
-    form.addValidators(this.formValidator);
+    form.addValidators(validator);
     if (form.asyncValidator) {
       // Stop a running check, whose result would replace the error.
       form.updateValueAndValidity({ emitEvent: false });
     }
-    form.setErrors({ ...errors, ...form.errors, ...this.formValidator() });
+    form.setErrors({ ...errors, ...form.errors, formlyLoading: true });
   }
 
-  private removeFormError(form: AbstractControl) {
-    form.removeValidators(this.formValidator);
+  private removeFormError(form: AbstractControl, validator: ValidatorFn) {
+    form.removeValidators(validator);
     if (form.asyncValidator) {
       form.updateValueAndValidity();
     } else if (!form.validator?.(form)?.formlyLoading) {
