@@ -98,7 +98,9 @@ describe.each(modes)('Formly spartan field types (%s)', (_mode, extraProviders) 
     await settle();
   };
 
-  /** Going back to the committed value is still a change, even though the control hasn't been updated yet. */
+  // Checks that several types share. When you remove a type's block, keep the ones the other blocks still use.
+
+  /** Checkbox, radio and select: going back to the committed value is a change, even before the control is updated. */
   async function expectRevertReported(type: string, first: unknown, second: unknown, pick: PickOption) {
     const change = vi.fn();
     const props = { label: 'Plan', options: plans, change };
@@ -109,6 +111,7 @@ describe.each(modes)('Formly spartan field types (%s)', (_mode, extraProviders) 
     expect(change.mock.calls.map(([, value]) => value)).toEqual([second, first]);
   }
 
+  /** The checks from here on are for multicheckbox and radio. */
   async function expectGroupLabelled(type: string) {
     const f: FormlyFieldConfig = { key: 'plan', type, props: { label: 'Plan', options: plans } };
     const { el } = await render([f]);
