@@ -506,6 +506,38 @@ describe.each(modes)('Formly spartan demo types (%s)', (_mode, extraProviders) =
       },
     );
 
+    it('can pick from a combobox again after it was disabled during a click', async () => {
+      const { f, el, settle } = await render(
+        { type: 'combobox', props: { options: [one, { label: 'Two', value: 2 }] } },
+        { value: 1 },
+      );
+      const pickLast = async (before?: () => void) => {
+        el.querySelector('input')!.click();
+        await settle();
+        const last = Array.from(document.querySelectorAll<HTMLElement>('[role=option]')).at(-1)!;
+        before?.();
+        last.click();
+        await settle();
+      };
+      await pickLast(() => f.formControl!.disable());
+      expect(f.formControl!.value).toBe(1);
+      f.formControl!.enable();
+      await settle();
+      await pickLast();
+      expect(f.formControl!.value).toBe(2);
+    });
+
+    it.each(['autocomplete', 'combobox'])('calls props.keydown once for Enter in a read-only %s', async (type) => {
+      const keydown = vi.fn();
+      const { f, el } = await render({ type, props: { options: [one], readonly: true, keydown } }, { value: 1 });
+      const event = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true });
+      el.querySelector('input')!.dispatchEvent(event);
+      expect(keydown).toHaveBeenCalledTimes(1);
+      // Enter doesn't submit the form.
+      expect(event.defaultPrevented).toBe(true);
+      expect(f.formControl!.value).toBe(1);
+    });
+
     it.each(['autocomplete', 'combobox'])('lets the page handle Escape in a read-only %s', async (type) => {
       const pageKey = vi.fn();
       const keydown = vi.fn();

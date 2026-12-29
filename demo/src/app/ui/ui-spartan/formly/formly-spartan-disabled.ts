@@ -10,13 +10,12 @@ export const buttons = new WeakSet<FormlyFieldConfig>();
 const isSection = ({ parent, wrappers }: FormlyFieldConfig) =>
   (!!parent && sectionTypes.has(parent)) || !!wrappers?.includes('collapsible');
 
-/** Whether the field is in a section, with only groups without a key in between. */
-function isInSection(field: FormlyFieldConfig): boolean {
-  let group = field.parent;
-  while (group && !hasKey(group) && !isSection(group)) {
-    group = group.parent;
-  }
-  return !!group && !hasKey(group);
+/**
+ * Whether the field is in a section without a key, at any depth. Groups with a key in between don't count: Formly passes
+ * their state on to the fields in them, which would enable a field that is disabled by itself.
+ */
+function isInSection({ parent }: FormlyFieldConfig): boolean {
+  return !!parent && ((isSection(parent) && !hasKey(parent)) || isInSection(parent));
 }
 
 function isParentDisabled({ parent }: FormlyFieldConfig): boolean {

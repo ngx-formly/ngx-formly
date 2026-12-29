@@ -43,10 +43,12 @@ export class FormlySpartanTabs extends FormlySpartanSections<FormlySpartanTabsPr
   protected get activeTab(): string {
     const visible = this.sections.filter((tab) => !tab.hide);
     const usable = visible.filter((tab) => !tab.props?.disabled);
-    if (usable.length && !usable.some((tab) => tab.id === this.openTab)) {
+    // While every tab is disabled, for example during a save, the open one stays.
+    const tabs = usable.length ? usable : visible;
+    if (tabs.length && !tabs.some((tab) => tab.id === this.openTab)) {
       // Remembered, so that the user stays here when another tab is shown or enabled.
-      this.openTab = usable[0].id;
+      this.openTab = tabs[0].id;
     }
-    return (usable.length ? this.openTab : visible[0]?.id) ?? '';
+    return this.openTab ?? '';
   }
 }

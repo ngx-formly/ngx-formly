@@ -328,6 +328,36 @@ describe.each(modes)('Formly spartan layout (%s)', (_mode, extraProviders) => {
       expect(host.form.valid).toBe(true);
     });
 
+    it('disables the fields of an entry when the type is the component itself', async () => {
+      const component = withFormlySpartan()
+        .flatMap(({ types }) => types ?? [])
+        .find((type) => type.name === name)!.component;
+      const [account, address] = entries();
+      address.props!.disabled = true;
+      const { host } = await render([{ type: component, fieldGroup: [account, address] }]);
+      expect(address.fieldGroup![0].formControl!.disabled).toBe(true);
+      expect(host.form.valid).toBe(true);
+    });
+
+    it('keeps the state of each field in a group with a key', async () => {
+      const street = control('street', { required: true, disabled: true });
+      const city = control('city');
+      const lock = control('lock');
+      const entry: FormlyFieldConfig = {
+        props: { label: 'Address' },
+        expressions: { 'props.disabled': (field: FormlyFieldConfig) => field.model?.lock === 'yes' },
+        fieldGroup: [{ key: 'address', fieldGroup: [street, city] }],
+      };
+      const { host, settle } = await render([lock, { type: name, fieldGroup: [entry] }]);
+      const disabled = () => [street, city].map((field) => field.formControl!.disabled);
+      expect(disabled()).toEqual([true, false]);
+      expect(host.form.valid).toBe(true);
+      await type(lock, 'yes', settle);
+      expect(disabled()).toEqual([true, true]);
+      await type(lock, 'no', settle);
+      expect(disabled()).toEqual([true, false]);
+    });
+
     it.each(['hide', 'props.disabled'])('keeps the open entry open when %s changes for another one', async (target) => {
       const [account, address] = entries();
       account.props!['expanded'] = true;
@@ -414,6 +444,19 @@ describe.each(modes)('Formly spartan layout (%s)', (_mode, extraProviders) => {
       expect(isReachable(inputOf(account.fieldGroup![0]))).toBe(true);
     });
 
+    it('stays on the open tab while every tab is disabled', async () => {
+      const [account, address] = entries();
+      const isSaving = (field: FormlyFieldConfig) => field.model?.city === 'saving';
+      account.expressions = { 'props.disabled': isSaving };
+      address.expressions = { 'props.disabled': isSaving };
+      const { el, settle } = await render([{ type: 'tabs', fieldGroup: [account, address] }]);
+      const city = address.fieldGroup![0];
+      await open(el, 'Address', settle);
+      await type(city, 'saving', settle);
+      expect(city.formControl!.disabled).toBe(true);
+      expect(isReachable(inputOf(city))).toBe(true);
+    });
+
     it('stays on a tab the user is in when an earlier one appears', async () => {
       const [account, address] = entries();
       account.expressions = { hide: (field: FormlyFieldConfig) => field.model?.city !== 'Paris' };
@@ -434,6 +477,26 @@ describe.each(modes)('Formly spartan layout (%s)', (_mode, extraProviders) => {
 
   describe('accordion', () => {
     const { trigger, open } = describeSections('accordion', '[data-slot=accordion-trigger]');
+
+    it.each(['hide', 'props.disabled'])(
+      'keeps the section the user is in when %s first allows one with expanded',
+      async (target) => {
+        const [account, address] = entries();
+        account.props!['expanded'] = true;
+        account.expressions = { [target]: (field: FormlyFieldConfig) => !field.model?.city };
+        const name = account.fieldGroup![0];
+        const city = address.fieldGroup![0];
+
+        const { el, settle } = await render([{ type: 'accordion', fieldGroup: [account, address] }]);
+        await open(el, 'Address', settle);
+        await type(city, 'Paris', settle);
+        expect(isReachable(inputOf(city))).toBe(true);
+        expect(isReachable(inputOf(name))).toBe(false);
+        // Closing the other section doesn't open it either.
+        await open(el, 'Address', settle);
+        expect(isReachable(inputOf(name))).toBe(false);
+      },
+    );
 
     it('opens one section at a time, or several with multiple', async () => {
       const multiple = { multiple: true };

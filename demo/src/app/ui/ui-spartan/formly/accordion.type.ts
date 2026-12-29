@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, viewChildren } from '@angular/core';
 import { FormlyField, FormlyFieldConfig } from '@ngx-formly/core';
+import { BrnAccordionItem } from '@spartan-ng/brain/accordion';
 import { HlmAccordion, HlmAccordionContent, HlmAccordionItem, HlmAccordionTrigger } from '@spartan-ng/helm/accordion';
 import { FormlySpartanSectionLabel, FormlySpartanSectionProps, FormlySpartanSections } from './formly-spartan-section';
 
@@ -48,19 +49,30 @@ export interface FormlySpartanAccordionProps extends FormlySpartanSectionProps {
   `,
 })
 export class FormlySpartanAccordion extends FormlySpartanSections<FormlySpartanAccordionProps> {
-  private readonly expanded = new WeakSet<FormlyFieldConfig>();
+  private readonly items = viewChildren(BrnAccordionItem);
+  /** Whether `props.expanded` opened each section. `waiting` means that the user couldn't use the section yet. */
+  private readonly expanded = new WeakMap<FormlyFieldConfig, boolean | 'waiting'>();
 
   /**
    * Whether `props.expanded` opens the section. spartan ignores that while the section is disabled, so it waits for the
-   * first time the user can use it. After that it stays the same, or the section would open again and close another one.
+   * first time the user can use it. The result then stays the same, or the section would open again later on. A section
+   * that had to wait doesn't close the one the user is in.
    */
   protected isExpanded(section: FormlyFieldConfig): boolean {
+    const state = this.expanded.get(section);
     if (!section.props?.['expanded']) {
       this.expanded.delete(section);
-    } else if (!section.hide && !section.props.disabled) {
-      this.expanded.add(section);
+    } else if (!isUsable(section)) {
+      this.expanded.set(section, state ?? 'waiting');
+    } else if (typeof state !== 'boolean') {
+      this.expanded.set(section, state !== 'waiting' || !!this.props.multiple || !this.hasOpenSection());
     }
-    return this.expanded.has(section);
+    return this.expanded.get(section) === true;
+  }
+
+  private hasOpenSection(): boolean {
+    const { sections } = this;
+    return this.items().some((item, i) => item.state() === 'open' && !!sections[i] && isUsable(sections[i]));
   }
 
   /** spartan's accordion also handles these keys inside a section, where buttons and checkboxes need them. */
@@ -70,3 +82,5 @@ export class FormlySpartanAccordion extends FormlySpartanSections<FormlySpartanA
     }
   }
 }
+
+const isUsable = ({ hide, props }: FormlyFieldConfig) => !hide && !props?.disabled;

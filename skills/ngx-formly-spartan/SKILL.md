@@ -94,7 +94,7 @@ Don't add a demo form or route unless the user asks for one. Offer one in your r
 ## 7. Verify
 
 1. Copy the specs next to the created components and run the project's formatter on them:
-   - [assets/formly-spartan.controls.spec.ts](assets/formly-spartan.controls.spec.ts) has the checks that are the same for every type. Give each type you create an entry in its `cases`, and remove the example entries you don't need. A type with a second mode, such as `number` for the input or `multiple` for the select, gets an entry for each mode. Other aliases don't need one.
+   - [assets/formly-spartan.controls.spec.ts](assets/formly-spartan.controls.spec.ts) has the checks that are the same for every type that holds a value. Copy it only if the user picked one: with only layout, its `cases` would be empty, and Vitest fails on that. Give each of those types an entry in its `cases`, and remove the example entries you don't need. A type with a second mode, such as `number` for the input or `multiple` for the select, gets an entry for each mode. Other aliases don't need one.
    - [assets/formly-spartan.behaviour.spec.ts](assets/formly-spartan.behaviour.spec.ts) checks the group, and has more checks for the types with their own section in components.md.
    - [assets/formly-spartan.layout.spec.ts](assets/formly-spartan.layout.spec.ts) checks the layout types and wrappers. Copy it only if the user picked one. It brings its own plain control, so it doesn't depend on the other types, except that `input-group` needs `input`.
 2. Adapt only what the project requires:
