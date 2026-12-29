@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FormlyFieldConfig } from '@ngx-formly/core';
-import { createFieldComponent, ɵCustomEvent } from '@ngx-formly/core/testing';
+import { createComponent, createFieldComponent, ɵCustomEvent } from '@ngx-formly/core/testing';
 import { FormlyRadioModule } from '@ngx-formly/optimus-ui/radio';
 
 const renderComponent = (field: FormlyFieldConfig) => {
@@ -10,6 +10,38 @@ const renderComponent = (field: FormlyFieldConfig) => {
 };
 
 describe('ui-optimus-ui: Radio Type', () => {
+  it('keeps focus on the same radio choice across a rebuild and reorder with mapProp', () => {
+    const options = [
+      { value: 1, label: 'label 1' },
+      { value: 1, label: 'label 2' },
+    ];
+    const field: FormlyFieldConfig = {
+      key: 'name',
+      type: 'radio',
+      props: { options, mapProp: (option) => ({ ...option }) },
+    };
+    const { queryAll, detectChanges } = createComponent({
+      template: '<formly-form [fields]="fields"></formly-form>',
+      inputs: { fields: [field] },
+      imports: [FormlyRadioModule],
+    });
+    const inputs = () => queryAll<HTMLInputElement>('input[type="radio"]').map(({ nativeElement }) => nativeElement);
+    const first = inputs()[0];
+    first.focus();
+    expect(document.activeElement).toBe(first);
+
+    field.options.build();
+    detectChanges();
+    expect(inputs()[0]).toBe(first);
+    expect(document.activeElement).toBe(first);
+
+    options.reverse();
+    field.options.build();
+    detectChanges();
+    expect(inputs()[1]).toBe(first);
+    expect(document.activeElement).toBe(first);
+  });
+
   it('should render radio type', () => {
     const { query, queryAll } = renderComponent({
       key: 'name',
