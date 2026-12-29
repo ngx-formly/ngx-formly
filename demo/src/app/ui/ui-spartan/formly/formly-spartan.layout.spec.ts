@@ -89,6 +89,9 @@ describe.each(modes)('Formly spartan layout (%s)', (_mode, extraProviders) => {
             types: [
               { name: 'plain-control', component: PlainControl },
               { name: 'plain-toggle', component: PlainToggle },
+              { name: 'custom-tabs', extends: 'tabs' },
+              { name: 'custom-accordion', extends: 'accordion' },
+              { name: 'custom-button', extends: 'button' },
             ],
           },
         ]),
@@ -317,6 +320,28 @@ describe.each(modes)('Formly spartan layout (%s)', (_mode, extraProviders) => {
       expect(states()).toEqual([true, true, false]);
     });
 
+    it('disables the fields of an entry in a type that extends it', async () => {
+      const [account, address] = entries();
+      address.props!.disabled = true;
+      const { host } = await render([{ type: `custom-${name}`, fieldGroup: [account, address] }]);
+      expect(address.fieldGroup![0].formControl!.disabled).toBe(true);
+      expect(host.form.valid).toBe(true);
+    });
+
+    it.each(['hide', 'props.disabled'])('keeps the open entry open when %s changes for another one', async (target) => {
+      const [account, address] = entries();
+      account.props!['expanded'] = true;
+      const isAway = (field: FormlyFieldConfig) => field.model?.city === 'away';
+      account.expressions = { [target]: isAway };
+      const { el, settle } = await render([{ type: name, fieldGroup: [account, address] }]);
+      const city = address.fieldGroup![0];
+      await open(el, 'Address', settle);
+      for (const value of ['away', 'back']) {
+        await type(city, value, settle);
+        expect(isReachable(inputOf(city))).toBe(true);
+      }
+    });
+
     it('follows an entry that an observable disables', async () => {
       const [account, address] = entries();
       const disabled = new BehaviorSubject(false);
@@ -387,6 +412,16 @@ describe.each(modes)('Formly spartan layout (%s)', (_mode, extraProviders) => {
       await type(lock, 'yes', settle);
       expect(trigger(el, 'Account').getAttribute('aria-selected')).toBe('true');
       expect(isReachable(inputOf(account.fieldGroup![0]))).toBe(true);
+    });
+
+    it('stays on a tab the user is in when an earlier one appears', async () => {
+      const [account, address] = entries();
+      account.expressions = { hide: (field: FormlyFieldConfig) => field.model?.city !== 'Paris' };
+      const { settle } = await render([{ type: 'tabs', fieldGroup: [account, address] }]);
+      const city = address.fieldGroup![0];
+      expect(isReachable(inputOf(city))).toBe(true);
+      await type(city, 'Paris', settle);
+      expect(isReachable(inputOf(city))).toBe(true);
     });
 
     it('opens the first tab the user can use', async () => {
@@ -618,6 +653,12 @@ describe.each(modes)('Formly spartan layout (%s)', (_mode, extraProviders) => {
       button.click();
       expect(onClick).not.toHaveBeenCalled();
       expect(button.disabled).toBe(true);
+    });
+
+    it('is disabled with the group around it in a type that extends it', async () => {
+      const f: FormlyFieldConfig = { type: 'custom-button', props: { text: 'Look up address' } };
+      await render([{ props: { disabled: true }, fieldGroup: [f] }]);
+      expect((document.getElementById(f.id!) as HTMLButtonElement).disabled).toBe(true);
     });
 
     it('follows the group around it, and keeps its own state', async () => {

@@ -474,6 +474,58 @@ describe.each(modes)('Formly spartan demo types (%s)', (_mode, extraProviders) =
       },
     );
 
+    it.each(['autocomplete', 'combobox', 'select', 'datepicker'])(
+      'keeps the value of a %s that is disabled while its popup is open',
+      async (type) => {
+        const change = vi.fn();
+        const value = type === 'datepicker' ? new Date(2024, 4, 10) : 1;
+        const props = { options: [one, { label: 'Two', value: 2 }], change };
+        const { f, el, settle } = await render({ type, props }, { value });
+        const pickLast = () =>
+          Array.from(document.querySelectorAll<HTMLElement>('[role=option], [role=gridcell] button, [role=gridcell]'))
+            .at(-1)
+            ?.click();
+        if (type === 'autocomplete') {
+          await open(el, settle);
+        } else {
+          el.querySelector<HTMLElement>('input, button')!.click();
+          await settle();
+        }
+        expect(document.querySelectorAll('[role=option], [role=gridcell]').length).toBeGreaterThan(0);
+
+        // Before the next render, and after it.
+        f.props!.disabled = true;
+        pickLast();
+        expect(f.formControl!.value).toBe(value);
+        await settle();
+        expect(el.querySelector('[aria-expanded=true]')).toBeNull();
+        pickLast();
+        await settle();
+        expect(f.formControl!.value).toBe(value);
+        expect(change).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['autocomplete', 'combobox'])('lets the page handle Escape in a read-only %s', async (type) => {
+      const pageKey = vi.fn();
+      const keydown = vi.fn();
+      const { f, el, settle } = await render(
+        { type, props: { options: [one], readonly: true, keydown } },
+        { value: 1 },
+      );
+      document.body.addEventListener('keydown', pageKey);
+      el.querySelector('input')!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }),
+      );
+      document.body.removeEventListener('keydown', pageKey);
+      await settle();
+      // A dialog around the form closes on it.
+      expect(pageKey).toHaveBeenCalledTimes(1);
+      expect(pageKey.mock.calls[0][0]).toMatchObject({ key: 'Escape', keyCode: 27, defaultPrevented: false });
+      expect(keydown).toHaveBeenCalledTimes(1);
+      expect(f.formControl!.value).toBe(1);
+    });
+
     it.each(['the search hides it', 'it left the options'])(
       'picks nothing with Enter in a combobox when an option is highlighted and %s',
       async (how) => {

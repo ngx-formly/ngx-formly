@@ -7,9 +7,10 @@ import {
   Renderer2,
   viewChild,
 } from '@angular/core';
-import { FieldType, FormlyAttributes, FormlyFieldConfig } from '@ngx-formly/core';
+import { FieldType, FormlyAttributes, FormlyExtension, FormlyFieldConfig } from '@ngx-formly/core';
 import { ButtonVariants, HlmButton, injectBrnButtonConfig } from '@spartan-ng/helm/button';
 import { FormlySpartanFieldProps } from './form-field.wrapper';
+import { buttons } from './formly-spartan-disabled';
 
 export interface FormlySpartanButtonProps extends FormlySpartanFieldProps {
   /** The text on the button. `label` is shown above it. */
@@ -41,9 +42,17 @@ export interface FormlySpartanButtonProps extends FormlySpartanFieldProps {
     </button>
   `,
 })
-export class FormlySpartanButton extends FieldType<FormlyFieldConfig<FormlySpartanButtonProps>> {
+export class FormlySpartanButton
+  extends FieldType<FormlyFieldConfig<FormlySpartanButtonProps>>
+  implements FormlyExtension
+{
   protected readonly defaults = injectBrnButtonConfig();
   private readonly button = viewChild.required(HlmButton, { read: ElementRef });
+
+  /** Formly calls this before it builds the field, also for a type that extends this one. */
+  prePopulate(field: FormlyFieldConfig): void {
+    buttons.add(field);
+  }
 
   constructor() {
     super();

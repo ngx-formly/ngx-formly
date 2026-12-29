@@ -12,12 +12,7 @@ export interface FormlySpartanTabsProps extends FormlySpartanSectionProps {
   imports: [FormlyField, FormlySpartanSectionLabel, HlmTabs, HlmTabsContent, HlmTabsList, HlmTabsTrigger],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div
-      hlmTabs
-      [tab]="activeTab"
-      [orientation]="props.orientation ?? 'horizontal'"
-      (tabActivated)="pickedTab = $event"
-    >
+    <div hlmTabs [tab]="activeTab" [orientation]="props.orientation ?? 'horizontal'" (tabActivated)="openTab = $event">
       <div hlmTabsList [attr.aria-label]="props.label || null">
         @for (tab of sections; track tab) {
           @if (!tab.hide) {
@@ -42,12 +37,16 @@ export interface FormlySpartanTabsProps extends FormlySpartanSectionProps {
   `,
 })
 export class FormlySpartanTabs extends FormlySpartanSections<FormlySpartanTabsProps> {
-  protected pickedTab?: string;
+  protected openTab?: string;
 
-  /** The tab the user picked, or the first one they can use while that one is hidden or disabled. */
+  /** The open tab, or the first one the user can use when that one is hidden or disabled. */
   protected get activeTab(): string {
     const visible = this.sections.filter((tab) => !tab.hide);
     const usable = visible.filter((tab) => !tab.props?.disabled);
-    return (usable.find((tab) => tab.id === this.pickedTab) ?? usable[0] ?? visible[0])?.id ?? '';
+    if (usable.length && !usable.some((tab) => tab.id === this.openTab)) {
+      // Remembered, so that the user stays here when another tab is shown or enabled.
+      this.openTab = usable[0].id;
+    }
+    return (usable.length ? this.openTab : visible[0]?.id) ?? '';
   }
 }

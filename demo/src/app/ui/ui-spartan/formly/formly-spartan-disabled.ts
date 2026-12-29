@@ -2,9 +2,13 @@ import { FormlyExtension, FormlyFieldConfig, FormlyFormOptions } from '@ngx-form
 
 const hasKey = ({ key }: FormlyFieldConfig) => key != null && key !== '';
 
+/** The fields whose component shows each entry behind a trigger, and those that are a button. They add themselves. */
+export const sectionTypes = new WeakSet<FormlyFieldConfig>();
+export const buttons = new WeakSet<FormlyFieldConfig>();
+
 /** Whether the field is behind a trigger that `props.disabled` locks: a tab, a section or a collapsible group. */
 const isSection = ({ parent, wrappers }: FormlyFieldConfig) =>
-  parent?.type === 'tabs' || parent?.type === 'accordion' || !!wrappers?.includes('collapsible');
+  (!!parent && sectionTypes.has(parent)) || !!wrappers?.includes('collapsible');
 
 /** Whether the field is in a section, with only groups without a key in between. */
 function isInSection(field: FormlyFieldConfig): boolean {
@@ -28,7 +32,7 @@ const followed = new WeakSet<FormlyFormOptions>();
  */
 export const inheritDisabled: FormlyExtension = {
   prePopulate(field) {
-    if (field.expressions?.['props.disabled'] || !(field.type === 'button' || (hasKey(field) && isInSection(field)))) {
+    if (field.expressions?.['props.disabled'] || !(buttons.has(field) || (hasKey(field) && isInSection(field)))) {
       return;
     }
     // The state the field has by itself, which the app can still change.

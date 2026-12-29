@@ -16,7 +16,14 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DomSanitizer } from '@angular/platform-browser';
-import { FieldGroupTypeConfig, FieldType, FormlyFieldConfig, FormlyFieldProps } from '@ngx-formly/core';
+import {
+  FieldGroupTypeConfig,
+  FieldType,
+  FormlyExtension,
+  FormlyFieldConfig,
+  FormlyFieldProps,
+} from '@ngx-formly/core';
+import { sectionTypes } from './formly-spartan-disabled';
 
 export interface FormlySpartanSectionProps extends FormlyFieldProps {
   /** Read out after the label of a section with an error. */
@@ -69,7 +76,7 @@ export class FormlySpartanSectionLabel {
 @Directive()
 export abstract class FormlySpartanSections<P extends FormlySpartanSectionProps>
   extends FieldType<FieldGroupTypeConfig<P>>
-  implements OnInit
+  implements FormlyExtension, OnInit
 {
   protected readonly hasShownError = hasShownError;
   private readonly destroyRef = inject(DestroyRef);
@@ -79,6 +86,11 @@ export abstract class FormlySpartanSections<P extends FormlySpartanSectionProps>
   protected get sections(): FormlyFieldConfig[] {
     this.changes();
     return this.field.fieldGroup ?? [];
+  }
+
+  /** Formly calls this before it builds the entries, also for a type that extends this one. */
+  prePopulate(field: FormlyFieldConfig): void {
+    sectionTypes.add(field);
   }
 
   ngOnInit(): void {

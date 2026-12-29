@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, viewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldTypeConfig, FormlyAttributes } from '@ngx-formly/core';
 import { HlmDatePicker, HlmDatePickerTrigger, injectHlmDatePickerConfig } from '@spartan-ng/helm/date-picker';
@@ -6,6 +6,7 @@ import { FormlySpartanFieldProps } from './form-field.wrapper';
 import { FormlySpartanAttributes } from './formly-spartan-attributes';
 import { FormlySpartanFieldType, provideFormlySpartanErrorState } from './formly-spartan-error-state';
 import { FormlySpartanFocus } from './formly-spartan-focus';
+import { closeWhile } from './formly-spartan-list';
 import { FormlySpartanValue } from './formly-spartan-value';
 
 /** The model is a `Date`, or the date type of the app's spartan date adapter. */
@@ -65,4 +66,13 @@ export interface FormlySpartanDatePickerProps extends FormlySpartanFieldProps {
 })
 export class FormlySpartanDatePicker extends FormlySpartanFieldType<FieldTypeConfig<FormlySpartanDatePickerProps>> {
   protected readonly config = injectHlmDatePickerConfig<any>();
+  private readonly datePicker = viewChild.required(HlmDatePicker);
+
+  constructor() {
+    super();
+    closeWhile(
+      () => this.formControl.disabled,
+      () => this.datePicker().popover(),
+    );
+  }
 }

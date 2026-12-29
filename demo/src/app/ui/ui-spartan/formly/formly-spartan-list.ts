@@ -1,5 +1,6 @@
 import { ActiveDescendantKeyManager } from '@angular/cdk/a11y';
 import { afterEveryRender, ElementRef, inject } from '@angular/core';
+import { FormlyFieldConfig } from '@ngx-formly/core';
 
 interface ListItem {
   /** Whether the search still shows the item. Only the combobox keeps the others. */
@@ -10,14 +11,25 @@ interface ListItem {
 interface SpartanList {
   readonly keyManager: Pick<ActiveDescendantKeyManager<any>, 'activeItem' | 'setActiveItem'>;
   readonly items: () => readonly object[];
-  close(): void;
 }
 
 /**
- * Keeps the list of a text box in line with the field: closed while the field is read-only, and without a highlight on
- * an option that is no longer listed. Call it in the constructor of the field type.
+ * Closes the popup of a field that became disabled or read-only while it was open. Pass spartan's popover: a disabled
+ * select or combobox ignores its own `close()`. Call it in the constructor of the field type.
  */
-export function guardList(list: () => SpartanList, isReadonly: () => boolean): void {
+export function closeWhile(isLocked: () => boolean, popup: () => { close(): void } | undefined): void {
+  afterEveryRender(() => {
+    if (isLocked()) {
+      popup()?.close();
+    }
+  });
+}
+
+/**
+ * Keeps the list of a text box in line with the field: no highlight on an option that is no longer listed, and no keys
+ * that change a read-only value. Call it in the constructor of the field type.
+ */
+export function guardList(list: () => SpartanList, field: () => FormlyFieldConfig): void {
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   afterEveryRender(() => {
@@ -27,20 +39,32 @@ export function guardList(list: () => SpartanList, isReadonly: () => boolean): v
     if (active && !(items().includes(active) && (active.visible?.() ?? true))) {
       keyManager.setActiveItem(-1);
     }
-    // The field can become read-only while its list is open.
-    if (isReadonly()) {
-      list().close();
-    }
   });
 
   // Capture, so this runs before spartan opens the list or changes the value, which it also does when read-only.
   host.addEventListener(
     'keydown',
     (event) => {
-      if (!isReadonly() || !['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)) {
+      const input = event.target as Element;
+      const { props } = field();
+      if (
+        !props?.readonly ||
+        !input.matches('input') ||
+        !['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)
+      ) {
         return;
       }
       event.stopPropagation();
+      if (event.key === 'Escape') {
+        // Only spartan's input must miss it: a dialog around the form closes on it.
+        const copy = new KeyboardEvent(event.type, event);
+        input.parentElement?.dispatchEvent(copy);
+        if (copy.defaultPrevented) {
+          event.preventDefault();
+        }
+        return;
+      }
+      props.keydown?.(field(), event);
       // As in spartan, Enter doesn't submit the form.
       if (event.key === 'Enter') {
         event.preventDefault();

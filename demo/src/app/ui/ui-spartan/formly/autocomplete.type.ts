@@ -4,11 +4,12 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { FieldTypeConfig, FormlyAttributes } from '@ngx-formly/core';
 import { FormlySelectOption, FormlySelectOptionsPipe } from '@ngx-formly/core/select';
 import { BrnAutocomplete, injectBrnAutocompleteConfig } from '@spartan-ng/brain/autocomplete';
+import { BrnPopover } from '@spartan-ng/brain/popover';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { FormlySpartanAttributes } from './formly-spartan-attributes';
 import { provideFormlySpartanErrorState } from './formly-spartan-error-state';
 import { FormlySpartanFocus } from './formly-spartan-focus';
-import { guardList } from './formly-spartan-list';
+import { closeWhile, guardList } from './formly-spartan-list';
 import {
   FormlySpartanOptionProps,
   FormlySpartanOptionsFieldType,
@@ -104,11 +105,16 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
   private readonly config = injectBrnAutocompleteConfig();
   private readonly control = viewChild.required(FormlySpartanValue);
   private readonly autocomplete = viewChild.required(BrnAutocomplete);
+  private readonly popover = viewChild.required(BrnPopover);
   /** The text the user typed or picked, and the value and options it was for. */
   private typed?: { text: string; value: unknown; list: OptionList; isOption: boolean };
 
   /** Filters the options while the list is open. */
   protected readonly search = signal('');
+
+  private get isLocked(): boolean {
+    return !!this.props.readonly || this.control().disabled();
+  }
 
   protected get autoHighlight(): boolean {
     return this.props.autoHighlight ?? this.config.autoHighlight;
@@ -126,7 +132,8 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
 
   constructor() {
     super();
-    guardList(this.autocomplete, () => !!this.props.readonly);
+    guardList(this.autocomplete, () => this.field);
+    closeWhile(() => this.isLocked, this.popover);
     afterEveryRender(() => {
       this.matchLateOptions();
       this.updateSearch();
@@ -155,7 +162,7 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
   }
 
   protected enterText(list: OptionList, text: string): void {
-    if (this.props.readonly) {
+    if (this.isLocked) {
       this.restoreShown(list);
       return;
     }
@@ -164,7 +171,7 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
   }
 
   protected enterItem(list: OptionList, item: unknown): void {
-    if (this.props.readonly) {
+    if (this.isLocked) {
       this.restoreShown(list);
     } else if (item) {
       const option = item as FormlySelectOption;
@@ -174,7 +181,7 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
     }
   }
 
-  /** An option can still be clicked until the next render after the field became read-only. */
+  /** An option can still be clicked until the next render after the field became read-only or disabled. */
   private restoreShown(list: OptionList): void {
     const value = this.control().value();
     const text = this.textForValue(list, value);
@@ -196,7 +203,7 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
   /** Options can load after the user typed the label of one. A field that is locked by then keeps its value. */
   private matchLateOptions(): void {
     const { typed, list } = this;
-    if (this.props.readonly || this.control().disabled()) {
+    if (this.isLocked) {
       return;
     }
     if (typed?.text && !typed.isOption && list && typed.list !== list) {

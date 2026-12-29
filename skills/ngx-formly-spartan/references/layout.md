@@ -67,7 +67,7 @@ The triggers must be `type="button"`. Stock helm sets that.
 ### Tabs
 
 - Use the entry's Formly `id` as the key of its tab. spartan makes element ids from that key, so an index would give two tab components on a page the same ids.
-- Work out the open tab on each check: the one the user picked, otherwise the first that is neither hidden nor disabled. That also covers a tab that is hidden or disabled while it's open. spartan takes a disabled trigger out of the tab order, so otherwise nobody could reach the tabs by keyboard.
+- Work out the open tab on each check: keep the one that is open, and when it is hidden or disabled, open the first that is neither. Remember that one too, not only a tab the user picked. Otherwise the tab the user is in closes when an earlier one is shown or enabled. spartan takes a disabled trigger out of the tab order, so otherwise nobody could reach the tabs by keyboard.
 - helm leaves little room between the tab list and the content, so give the content some, for example `pt-4`. Do that only in the horizontal orientation: in the vertical one the content is beside the list.
 - `props.label` names the tab list, and `props.orientation` passes through to helm.
 
@@ -76,7 +76,7 @@ The triggers must be `type="button"`. Stock helm sets that.
 - `props.multiple` allows several open sections. `expanded: true` in an entry's `props` opens it at first.
 - **Keys inside a section:** spartan's accordion handles `Enter`, `Space`, `Home`, `End`, `PageUp`, `PageDown` and the up and down arrows for everything inside it except text fields. A checkbox, switch or button in a section then can't be used by keyboard. Stop the `keydown` event of those keys at the content element. Leave others alone, such as `Escape`.
 - **Hidden sections:** spartan orders the arrow keys by when each trigger was created. Removing a trigger and adding it back would move it to the end, so hide the item with `[class]="entry.hide ? 'hidden' : ''"`, which helm merges with its own classes, and disable it. An inline style loses against Tailwind's `important` option.
-- spartan ignores `isOpened` while an item is disabled. Bind it as `expanded`, not hidden and not disabled, so that a section that starts hidden or disabled still opens once the user can use it.
+- spartan ignores `isOpened` while an item is disabled. Bind it as `expanded`, but wait for the first time the section is neither hidden nor disabled, so that one that starts that way still opens. Keep the value after that: each time it turns true again, spartan opens the section and closes the one the user is in.
 - The content hides its overflow and would cut off the focus ring of the controls. Give it room, for example `class="-mx-1 px-1"`.
 
 ### Collapsible
@@ -92,6 +92,7 @@ Formly passes `props.disabled` on only from a group with a key to fields with a 
 A field with its own `props.disabled` expression does follow all the groups around it, and stops at `cascadeDisabled: false`. So add one to those fields, in the `prePopulate` of a Formly extension registered in `withFormlySpartan()`. Put it in `formly-spartan-disabled.ts`.
 
 - Add it to every `button`, and to each field with a key that has only groups without a key between it and its entry. Formly takes care of the fields further down. Leave fields that already have the expression alone.
+- An app can register its own type that extends `tabs`, `accordion` or `button`, so don't compare `field.type` with those names. Let the components add their field to a `WeakSet` in their own `prePopulate(field)`, which Formly calls before it builds the entries, and look it up there. The names of wrappers can be compared.
 - The expression returns the field's own state. Formly also applies it on every check, so a constant would undo a later change by the app. Remember the field's `props.disabled` as long as no parent is disabled, and return that when the parent is enabled again.
 - Formly doesn't call the expression while a parent is disabled. To know that one was, add a second expression after it that stores whether a parent is disabled.
 - An observable can disable a group at any time, and Formly then checks only the group itself. In the extension's `postPopulate`, once per form, subscribe to `options.fieldChanges` and call `options.checkExpressions(group)` when the group's `props.disabled` changed.
