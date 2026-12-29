@@ -91,6 +91,21 @@ const field = { key: 'name', type: '#personName', props: { label: 'Display name'
 
 For nested options such as `props.attributes`, compose each nested object in the same order. The old merge filled null, undefined, and empty-string values from the next default and kept arrays as a unit. A shallow object spread only reproduces the precedence for populated, flat props. See the [field presets guide](https://formly.dev/guide/formly-field-presets) for registration.
 
+## Lazy loaded types and wrappers
+
+Types and wrappers can now use `loadComponent` instead of `component`, so `WrapperOption.component` is optional. With strict TypeScript, code that passes the component of a wrapper to an API such as `createComponent` no longer compiles, even if the wrapper is not lazy loaded. Check the component before you use it.
+
+```ts
+const { component } = config.getWrapper('panel');
+if (!component) {
+  throw new Error('The "panel" wrapper is not loaded.');
+}
+
+const ref = viewContainerRef.createComponent(component);
+```
+
+`FormlyForm` has a new `initializing` signal, which is `true` until the components of a form are loaded. If you extend `FormlyForm` and your class has a member with that name, rename your member.
+
 ## Length validation
 
 Use `props.minLength` and `props.maxLength`. Formly's built-in validators emit `minLength` and `maxLength` errors. Use the same capitalization for per-field `validation.messages`, global `validationMessages` registrations, and code that reads `formControl.errors`.
