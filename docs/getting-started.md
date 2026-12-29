@@ -9,10 +9,15 @@ Follow these steps to get started with Ngx Formly. Also check out our [demos](ht
 
 ### 1. Install Formly packages:
 
-  - Installing with `ng add` (recommended):
+  - Installing with `ng add`:
+
+    For standalone apps on Formly 11 or `12.0.0-next.0`, use the manual installation below. Those versions require an NgModule for `ng add`.
+
     ```bash
     ng add @ngx-formly/schematics --ui-theme=bootstrap
     ```
+
+    With standalone support, `ng add` registers the providers shown below. In an NgModule app, it adds the corresponding module imports.
 
     - `ui-theme`: is an optional flag which allows choosing the UI theme to install along with the core package; choose one of the following themes:
       - `bootstrap`
@@ -28,6 +33,7 @@ Follow these steps to get started with Ngx Formly. Also check out our [demos](ht
     ```bash
     npm install @angular/forms @ngx-formly/core @ngx-formly/bootstrap --save
     ```
+    - To try Formly v12, follow the [prerelease instructions](https://github.com/ngx-formly/ngx-formly/blob/release/v12/UPGRADE-12.0.md#try-the-v12-prerelease) to pin core and the adapter to the same version.
     - Replace `bootstrap` with your UI theme from the list above. For Optimus UI, follow the [installation and provider setup](https://github.com/ngx-formly/ngx-formly/blob/main/src/ui/optimus-ui/README.md#installation).
 
   > **Using spartan/ui?** It has no theme package, because its components live in your own project. Add the [ngx-formly-spartan skill](https://formly.dev/guide/skills#ngx-formly-spartan) instead:
@@ -38,7 +44,7 @@ Follow these steps to get started with Ngx Formly. Also check out our [demos](ht
   >
   > Then ask your coding agent for the field types you need. It installs Formly, creates the types around your components and registers them. See the [Spartan demo](https://formly.dev/ui/spartan).
 
-  Once installed, import the config in the `app.config.ts`:
+  If you installed the packages with npm, add the following provider to the existing `providers` array in `app.config.ts`. Skip this step if `ng add` already registered Formly.
 
 ```ts
 import { ApplicationConfig } from '@angular/core';
