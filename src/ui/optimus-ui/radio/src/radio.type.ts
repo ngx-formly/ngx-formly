@@ -1,6 +1,20 @@
-import { Component, ChangeDetectionStrategy, Type } from '@angular/core';
-import { UntypedFormControl } from '@angular/forms';
-import { FieldType, FieldTypeConfig, FormlyFieldConfig } from '@ngx-formly/core';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  Directive,
+  inject,
+  Input,
+  OnChanges,
+  SimpleChanges,
+  Type,
+} from '@angular/core';
+import { NgControl, UntypedFormControl } from '@angular/forms';
+import {
+  FieldType,
+  FieldTypeConfig,
+  FormlyFieldConfig,
+  ɵcreateDisabledControl as createDisabledControl,
+} from '@ngx-formly/core';
 import { FormlyFieldProps } from '@ngx-formly/optimus-ui/form-field';
 
 type RadioProps = FormlyFieldProps;
@@ -24,6 +38,7 @@ export interface FormlyRadioFieldConfig extends FormlyFieldConfig<RadioProps> {
           [id]="id + index + '-container'"
           [formControl]="option.disabled ? disabledControl : formControl"
           [value]="option.value"
+          [formlyRadioValue]="option.value"
           [inputId]="id + index"
         />
         <label [for]="id + index">{{ option.label }}</label>
@@ -35,7 +50,26 @@ export interface FormlyRadioFieldConfig extends FormlyFieldConfig<RadioProps> {
   standalone: false,
 })
 export class FormlyFieldRadio extends FieldType<FieldTypeConfig<RadioProps>> {
-  get disabledControl() {
-    return new UntypedFormControl({ value: this.formControl.value, disabled: true });
+  private readonly _disabledControl = createDisabledControl(() => this.formControl);
+
+  get disabledControl(): UntypedFormControl {
+    return this._disabledControl();
+  }
+}
+
+// Optimus UI updates the checked state only on control writes, so write again when the option value changes.
+@Directive({
+  selector: '[formlyRadioValue]',
+  standalone: false,
+})
+export class RadioValueRefresh implements OnChanges {
+  @Input() formlyRadioValue: unknown;
+
+  private readonly control = inject(NgControl);
+
+  ngOnChanges({ formlyRadioValue }: SimpleChanges): void {
+    if (!formlyRadioValue.firstChange) {
+      this.control.valueAccessor.writeValue(this.control.value);
+    }
   }
 }

@@ -1,8 +1,18 @@
 import { FormlyFieldConfig } from './models';
-import { isObservable } from 'rxjs';
-import { AbstractControl } from '@angular/forms';
+import { isObservable, Subscription } from 'rxjs';
+import { AbstractControl, UntypedFormControl } from '@angular/forms';
 import { FormlyFieldConfigCache } from './models';
-import { ChangeDetectorRef, ComponentRef, NgZone, TemplateRef, Type, VERSION, ɵNoopNgZone } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  ComponentRef,
+  DestroyRef,
+  inject,
+  NgZone,
+  TemplateRef,
+  Type,
+  VERSION,
+  ɵNoopNgZone,
+} from '@angular/core';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Public model utilities retain arbitrary values and dynamically addressed extension properties.
 export function disableTreeValidityCall(form: any, callback: () => void) {
@@ -414,6 +424,30 @@ export function markFieldForCheck(field: FormlyFieldConfigCache) {
       ref.markForCheck();
     }
   });
+}
+
+export function createDisabledControl(source: () => AbstractControl): () => UntypedFormControl {
+  const control = new UntypedFormControl({ value: null, disabled: true });
+  const sync = () => control.setValue(current.value, { emitEvent: false });
+  let current: AbstractControl;
+  let valueChanges: Subscription;
+  inject(DestroyRef).onDestroy(() => valueChanges?.unsubscribe());
+
+  return () => {
+    const next = source();
+    if (current !== next) {
+      current = next;
+      valueChanges?.unsubscribe();
+      // Also fires for equal values: a reset has to recheck the radio that a pending choice unchecked.
+      valueChanges = current.valueChanges.subscribe(sync);
+    }
+
+    if (!Object.is(control.value, current.value)) {
+      sync();
+    }
+
+    return control;
+  };
 }
 
 export function isNoopNgZone(ngZone: NgZone) {

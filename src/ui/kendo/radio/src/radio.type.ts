@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, ViewEncapsulation, Type } from '@angular/core';
 import { UntypedFormControl } from '@angular/forms';
-import { FieldTypeConfig, FormlyFieldConfig } from '@ngx-formly/core';
+import { FieldTypeConfig, FormlyFieldConfig, ɵcreateDisabledControl as createDisabledControl } from '@ngx-formly/core';
 import { FormlySelectOptionsPipe } from '@ngx-formly/core/select';
 import { FieldType } from '@ngx-formly/kendo/form-field';
 import { FormlyFieldProps } from '@ngx-formly/kendo/form-field';
@@ -40,7 +40,9 @@ export interface FormlyRadioFieldConfig extends FormlyFieldConfig<RadioProps> {
 export class FormlyFieldRadio extends FieldType<FieldTypeConfig<RadioProps>> {
   protected readonly optionSources = FormlySelectOptionsPipe.ɵgetOptionSources;
 
-  get disabledControl() {
-    return new UntypedFormControl({ value: this.formControl.value, disabled: true });
+  private readonly _disabledControl = createDisabledControl(() => this.formControl);
+
+  get disabledControl(): UntypedFormControl {
+    return this._disabledControl();
   }
 }

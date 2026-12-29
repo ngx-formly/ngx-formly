@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, Type } from '@angular/core';
-import { FieldTypeConfig, FormlyFieldConfig } from '@ngx-formly/core';
+import { FieldTypeConfig, FormlyFieldConfig, ɵcreateDisabledControl as createDisabledControl } from '@ngx-formly/core';
 import { FormlySelectOptionsPipe } from '@ngx-formly/core/select';
 import { FieldType, FormlyFieldProps } from '@ngx-formly/bootstrap/form-field';
 import { UntypedFormControl } from '@angular/forms';
@@ -52,7 +52,9 @@ export class FormlyFieldRadio extends FieldType<FieldTypeConfig<RadioProps>> {
     },
   };
 
-  get disabledControl() {
-    return new UntypedFormControl({ value: this.formControl.value, disabled: true });
+  private readonly _disabledControl = createDisabledControl(() => this.formControl);
+
+  get disabledControl(): UntypedFormControl {
+    return this._disabledControl();
   }
 }
