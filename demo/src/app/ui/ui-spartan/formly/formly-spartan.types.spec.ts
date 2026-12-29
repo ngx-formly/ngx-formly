@@ -361,6 +361,92 @@ describe.each(modes)('Formly spartan demo types (%s)', (_mode, extraProviders) =
       expect(host.model['value']).toBeNull();
     });
 
+    it('lets nobody change an autocomplete that becomes read-only while its list is open', async () => {
+      const two = { label: 'Two', value: 2 };
+      const change = vi.fn();
+      const props = { options: [one, two], change };
+      const { f, el, host, settle } = await render({ type: 'autocomplete', props }, { value: 1 });
+      const input = el.querySelector('input')!;
+      const press = (key: string, keyCode: number) =>
+        input.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }));
+      const setReadonly = (readonly: boolean) => {
+        f.props!.readonly = readonly;
+        f.options!.detectChanges!(f);
+      };
+      await open(el, settle);
+      press('End', 35);
+      await settle();
+      const item = document.querySelectorAll<HTMLElement>('[role=option]')[1];
+      expect(item.hasAttribute('data-highlighted')).toBe(true);
+
+      // Before the list had time to close, and after it.
+      setReadonly(true);
+      press('Enter', 13);
+      item.click();
+      await settle();
+      press('Enter', 13);
+      item.click();
+      await settle();
+      expect(host.model['value']).toBe(1);
+      expect(input.value).toBe('One');
+      expect(input.getAttribute('aria-expanded')).toBe('false');
+
+      f.formControl!.setValue(2, { emitEvent: false });
+      await settle();
+      expect(input.value).toBe('Two');
+      expect(change).not.toHaveBeenCalled();
+
+      setReadonly(false);
+      await settle();
+      await open(el, settle);
+      await pickItem(0, settle);
+      expect(f.formControl!.value).toBe(1);
+      expect(change).toHaveBeenCalledTimes(1);
+    });
+
+    describe.each([
+      [false, 0],
+      [true, [0, 100]],
+    ])('empty slider of which the app rejects a value, with range %s', (range, lowest) => {
+      const press = (el: HTMLElement, key: string) =>
+        el
+          .querySelector('[role=slider]')!
+          .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      const clickAt = (el: HTMLElement, clientX: number) => {
+        const track = el.querySelector<HTMLElement>('[data-slot=slider-track]')!;
+        track.getBoundingClientRect = () =>
+          ({ left: 0, right: 100, width: 100, top: 0, bottom: 6, height: 6 }) as DOMRect;
+        track.setPointerCapture = () => undefined;
+        track.hasPointerCapture = () => false;
+        for (const type of ['pointerdown', 'pointerup']) {
+          track.dispatchEvent(new PointerEvent(type, { clientX, bubbles: true, cancelable: true }));
+        }
+        track.click();
+      };
+
+      it.each([
+        ['key', (el: HTMLElement) => press(el, 'ArrowRight'), (el: HTMLElement) => press(el, 'Home')],
+        ['pointer', (el: HTMLElement) => clickAt(el, 20), (el: HTMLElement) => clickAt(el, 0)],
+      ])('stays empty, and still takes the lowest value afterwards (%s)', async (_name, pickOther, pickLowest) => {
+        const { f, el, settle } = await render({ type: 'slider', props: { range } }, { value: null });
+        const received: unknown[] = [];
+        f.formControl!.valueChanges.subscribe((value) => {
+          received.push(value);
+          if (JSON.stringify(value) !== JSON.stringify(lowest)) {
+            f.formControl!.setValue(null, { emitEvent: false });
+          }
+        });
+        pickOther(el);
+        await settle();
+        expect(received.length).toBe(1);
+        expect(received[0]).not.toEqual(lowest);
+        expect(f.formControl!.value).toBeNull();
+        pickLowest(el);
+        await settle();
+        expect(f.formControl!.value).toEqual(lowest);
+      });
+    });
+
     it.each([
       [false, 0],
       [true, [0, 100]],

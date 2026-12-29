@@ -11,7 +11,7 @@ import {
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldTypeConfig, FormlyAttributes } from '@ngx-formly/core';
 import { FormlySelectOption, FormlySelectOptionsPipe } from '@ngx-formly/core/select';
-import { injectBrnAutocompleteConfig } from '@spartan-ng/brain/autocomplete';
+import { BrnAutocomplete, injectBrnAutocompleteConfig } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { FormlySpartanAttributes } from './formly-spartan-attributes';
 import { provideFormlySpartanErrorState } from './formly-spartan-error-state';
@@ -93,7 +93,7 @@ export interface FormlySpartanAutocompleteProps extends FormlySpartanOptionProps
                   <div hlmAutocompleteLabel>{{ group.label }}</div>
                 }
                 @for (option of group.options; track option) {
-                  <hlm-autocomplete-item [value]="option" [disabled]="!!option.disabled">{{
+                  <hlm-autocomplete-item [value]="option" [disabled]="!!option.disabled || !!props.readonly">{{
                     option.label
                   }}</hlm-autocomplete-item>
                 }
@@ -110,6 +110,7 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
 > {
   private readonly config = injectBrnAutocompleteConfig();
   private readonly control = viewChild.required(FormlySpartanValue);
+  private readonly autocomplete = viewChild.required(BrnAutocomplete);
   /** The text the user typed or picked, and the value and options it was for. */
   private typed?: { text: string; value: unknown; list: OptionList; isOption: boolean };
 
@@ -132,7 +133,13 @@ export class FormlySpartanAutocomplete extends FormlySpartanOptionsFieldType<
 
   constructor() {
     super();
-    afterEveryRender(() => this.matchLateOptions());
+    afterEveryRender(() => {
+      this.matchLateOptions();
+      // The field can become read-only while its list is open.
+      if (this.props.readonly) {
+        this.autocomplete().close();
+      }
+    });
     // spartan opens the list and clears the value from the keyboard, also when the input is read-only.
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
       'keydown',

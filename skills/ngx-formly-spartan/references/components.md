@@ -169,7 +169,7 @@ spartan adds form controls over time, and projects write their own. This skill d
 - A value that has no option can be shown as text only when it is a string or a number. Show nothing for an object.
 - Clearing a field writes `null`. If an option has the value `null`, that option must not appear in the field the user just emptied: write `undefined` instead. This includes the empty option of a native `select`.
 - Rendering a field never changes the model. An empty field stays empty until the user does something.
-- Some controls show a value for an empty field, such as a slider at its lowest number, and report nothing when the user picks that same value. Store it when the user presses one of the control's keys or clicks it.
+- Some controls show a value for an empty field, such as a slider at its lowest number, and report nothing when the user picks that same value. Store it when the user presses one of the control's keys or clicks it, but only if the control reported nothing during that key press or pointer gesture. If it did report a value and the field is empty, the app rejected that value, so leave the field empty.
 
 **Props:** use the names Formly already has (`options`, `min`, `max`, `step`, `placeholder`, `multiple`, `compareWith`), then helm's own input names. Formly treats `min` and `max` as numbers and validates them, so use helm's names for other kinds of limit. Add only inputs a form author would set, and give text shown to users a prop.
 

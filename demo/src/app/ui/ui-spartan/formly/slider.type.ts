@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldTypeConfig, FormlyAttributes } from '@ngx-formly/core';
 import { HlmSlider } from '@spartan-ng/helm/slider';
@@ -61,13 +61,15 @@ export interface FormlySpartanSliderProps extends FormlySpartanFieldProps {
         [formatTick]="props.formatTick ?? formatTick"
         [value]="thumbs(control.value())"
         [disabled]="control.disabled()"
-        (valueChange)="control.pick(props.range ? $event : $event[0])"
+        (valueChange)="pickThumbs(control, $event)"
       />
     </div>
   `,
 })
 export class FormlySpartanSlider extends FormlySpartanFieldType<FieldTypeConfig<FormlySpartanSliderProps>> {
   private shown: number[] = [];
+  /** Whether helm reported a value for the current key press or pointer gesture. */
+  private reported = false;
 
   protected get min(): number {
     return this.props.min ?? 0;
@@ -83,11 +85,29 @@ export class FormlySpartanSlider extends FormlySpartanFieldType<FieldTypeConfig<
 
   protected readonly formatTick = (tick: number): string => `${tick}`;
 
-  /** spartan reports nothing when the user picks the number that an empty field already shows. */
+  constructor() {
+    super();
+    // Capture, so this runs before helm handles the event.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    for (const type of ['keydown', 'pointerdown']) {
+      host.addEventListener(type, () => (this.reported = false), true);
+    }
+  }
+
+  protected pickThumbs(control: FormlySpartanValue, thumbs: readonly number[]): void {
+    this.reported = true;
+    control.pick(this.props.range ? thumbs : thumbs[0]);
+  }
+
+  /**
+   * spartan reports nothing when the user picks the number that an empty field already shows.
+   * If it did report a value and the field is empty, the app rejected that value.
+   */
   protected confirmShown(control: FormlySpartanValue): void {
-    if (control.value() == null && !control.disabled()) {
+    if (!this.reported && control.value() == null && !control.disabled()) {
       control.pick(this.props.range ? [...this.shown] : this.shown[0]);
     }
+    this.reported = false;
   }
 
   protected isOnSlider({ target }: Event): boolean {
