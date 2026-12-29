@@ -309,6 +309,94 @@ describe('ng-add-schematic', () => {
 
     const providerCall = "provideFormlyCore([withFormlyFieldExpression({ functions: { label: () => 'City' } })])";
     it.each([
+      ['class AuthService {}', 'AuthService'],
+      ["import { AuthService as Auth } from './auth';", 'Auth'],
+      ["import { ToastrModule } from 'ngx-toastr';", 'importProvidersFrom(ToastrModule)'],
+      ["import { provideStoreDevtools } from '@ngrx/store-devtools';", 'isDevMode() ? provideStoreDevtools() : []'],
+      ['class AuthService {} function services() { return [AuthService]; }', '...services(), services()'],
+    ])('adds Formly once alongside %s', async (declaration, provider) => {
+      const manifest = JSON.parse(appTree.readContent('/package.json'));
+      manifest.dependencies['ngx-toastr'] = '*';
+      manifest.devDependencies['@ngrx/store-devtools'] = '*';
+      appTree.overwrite('/package.json', JSON.stringify(manifest));
+      appTree.create('/projects/standalone/src/app/auth.ts', 'export class AuthService {}');
+      appTree.overwrite(
+        configPath,
+        `
+        import { importProvidersFrom, isDevMode } from '@angular/core';
+        ${declaration}
+        export const appConfig = { providers: [${provider}] };
+      `,
+      );
+      const tree = await runner.runSchematic('ng-add', { project }, appTree);
+      const config = tree.readContent(configPath);
+      expect(config).toContain(`${provider}, provideFormlyCore([withFormlyFieldExpression()])`);
+      const rerun = await runner.runSchematic('ng-add', { project }, tree);
+      expect(rerun.readContent(configPath)).toBe(config);
+    });
+
+    it.each([
+      ['function forms() { return [register()]; }', 'forms()'],
+      [`function getProviders() { return [${providerCall}]; }`, '...getProviders()'],
+      ['const forms = () => [register()]; const alias = forms;', '...alias()'],
+      ['const forms = function () { return [register()]; };', 'forms()'],
+      ['const providers = [register()]; function forms() { return providers; }', 'forms()'],
+      ['const forms = () => [register()];', 'isDevMode() ? [] : forms()'],
+    ])('preserves Formly behind %s', async (helper, provider) => {
+      const config = `
+        import { isDevMode } from '@angular/core';
+        import { provideFormlyCore, withFormlyFieldExpression } from '@ngx-formly/core';
+        const register = provideFormlyCore;
+        ${helper}
+        export const appConfig = { providers: [${provider}] };
+      `;
+      appTree.overwrite(configPath, config);
+      const tree = await runner.runSchematic('ng-add', { project }, appTree);
+      expect(tree.readContent(configPath)).toBe(config);
+    });
+
+    it.each([
+      ["import { provideShared } from './shared';", 'provideShared()', 'provideShared'],
+      ["import { provideShared as load } from './shared';", '...load()', 'load'],
+      ["import * as shared from './shared';", '...shared.provideShared()', 'shared.provideShared'],
+      ["import { shared } from '@app/shared';", 'shared', 'shared'],
+      ["import { shared } from '@app/shared'; const list = shared;", '...list', 'shared'],
+      ["import { provideShared } from '@app/shared';", 'provideShared()', 'provideShared'],
+      ["import { provideShared } from '@app/shared';", '...provideShared()', 'provideShared'],
+      ['function load(value) { return value; }', 'load([])', 'load'],
+      ['function first() { return second(); } function second() { return first(); }', 'first()', 'second'],
+      ['function load() { return load(); }', '...load()', 'load'],
+      ['const list = [list];', 'list', 'list'],
+      ['const owner = owner.child;', 'owner.factory()', 'owner.factory'],
+      ['function choose() { const list = []; return list; }', 'choose()', 'choose'],
+      ['', '...unknownProviders()', 'unknownProviders'],
+    ])('identifies unresolved providers in %s [%s] before any changes', async (declaration, provider, name) => {
+      appTree.create(
+        '/projects/standalone/src/app/shared.ts',
+        `
+        import { provideFormlyCore } from '@ngx-formly/core';
+        export const shared = [provideFormlyCore()];
+        export function provideShared() { return shared; }
+      `,
+      );
+      appTree.overwrite(
+        '/tsconfig.json',
+        JSON.stringify({
+          compilerOptions: { paths: { '@app/*': ['./projects/standalone/src/app/*'] } },
+        }),
+      );
+      const config = `${declaration}\nexport const appConfig = { providers: [${provider}] };`;
+      appTree.overwrite(configPath, config);
+      const original = appTree.readContent('/package.json');
+      await expect(runner.runSchematic('ng-add', { project }, appTree)).rejects.toThrow(
+        `"${name}". Register provideFormlyCore manually.`,
+      );
+      expect(appTree.readContent(configPath)).toBe(config);
+      expect(appTree.readContent('/package.json')).toBe(original);
+      expect(runner.tasks).toHaveLength(0);
+    });
+
+    it.each([
       ['a local constant', providerCall, 'formly'],
       ['a spread array', `[${providerCall}]`, '...formly'],
       ['a nested array', `[${providerCall}]`, 'formly'],

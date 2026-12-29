@@ -26,7 +26,9 @@ ng add @ngx-formly/schematics@^11 --project=my-app --ui-theme=material
 - In a standalone app, adds `provideFormlyCore([withFormlyFieldExpression(), ...withFormlyBootstrap()])` to the application providers for the Bootstrap example above. Without a theme, only `withFormlyFieldExpression()` is passed to core. Import `ReactiveFormsModule` and `FormlyForm` in the component that displays the form.
 - In an NgModule app, imports `ReactiveFormsModule`, `FormlyModule.forRoot()` and the selected Formly theme module into the application module.
 
-If the standalone providers already include a `provideFormlyCore` call, the schematic leaves it unchanged. Add any new theme to that call manually. For dynamic provider lists or imports the schematic cannot safely update, follow the [manual setup guide](https://formly.dev/guide).
+If the standalone providers already include a `provideFormlyCore` call, the schematic leaves it unchanged. Add any new theme to that call manually.
+
+The schematic checks local constants and simple zero-argument helpers with a single return expression. If it cannot check a provider list or helper imported from another application file, it names the unresolved reference and asks for [manual setup](https://formly.dev/guide). It does not inspect the internals of third-party packages.
 
 Complete the UI library's setup, including its dependencies, global styles, and providers. The schematic does not configure those or create a form component.
 
