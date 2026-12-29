@@ -181,6 +181,7 @@ export class FieldLoader {
 
     return (
       this.formState.isPending !== this.hasVisiblePendingField() ||
+      this.formState.ancestorsChanged ||
       this.getFormFields().some((field) => this.pendingFields.get(field).hidden !== this.visibility.isHidden(field))
     );
   }

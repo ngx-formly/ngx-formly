@@ -27,21 +27,38 @@ function findNewField(root: FormlyFieldConfigCache, previous: FormlyFieldConfigC
   return hasParent ? previous : undefined;
 }
 
+/** The forms that contain the form. Angular keeps the parent of a control that is removed. */
+function getAncestors(form: AbstractControl | undefined): AbstractControl[] {
+  const parent = form?.parent;
+
+  return parent && Object.values(parent.controls).includes(form) ? [parent, ...getAncestors(parent)] : [];
+}
+
 /** Keeps the form invalid while it is incomplete, and remembers what the application does with it meanwhile. */
 export class PendingFormState {
   /** Follows the controls of the previous fields, which are not displayed while the form waits for the new ones. */
   private controlChanges = new Subscription();
   private lastChange?: FormlyValueChangeEvent;
+  /** The model that `lastChange` was written to. */
+  private changedModel?: unknown;
   private fieldsMarked = false;
   private invalidForm?: AbstractControl;
   // Every form component adds its own validators, because several of them can share a form.
   private readonly formValidator = () => ({ formlyLoading: true });
   /** The forms that contain the invalid form. */
   private ancestors: AbstractControl[] = [];
-  private readonly ancestorValidator = () => (this.isIgnoredByAncestors() ? { formlyLoading: true } : null);
+  private readonly ancestorValidator = (form: AbstractControl) =>
+    this.isIgnoredByAncestors() && getAncestors(this.invalidForm).includes(form) ? { formlyLoading: true } : null;
 
   get isPending() {
     return !!this.invalidForm;
+  }
+
+  /** Whether the form was added to another form, or removed from it. */
+  get ancestorsChanged() {
+    const ancestors = getAncestors(this.invalidForm);
+
+    return ancestors.length !== this.ancestors.length || ancestors.some((form, i) => form !== this.ancestors[i]);
   }
 
   /**
@@ -73,11 +90,7 @@ export class PendingFormState {
   }
 
   private updateAncestors() {
-    const ancestors: AbstractControl[] = [];
-    for (let form = this.invalidForm?.parent; form; form = form.parent) {
-      ancestors.push(form);
-    }
-
+    const ancestors = getAncestors(this.invalidForm);
     this.ancestors
       .filter((form) => !ancestors.includes(form))
       .forEach((form) => this.removeFormError(form, this.ancestorValidator));
@@ -133,6 +146,11 @@ export class PendingFormState {
   /** Starts to follow the controls of the previous fields, while the root already has the new ones. */
   followControls(root: FormlyFieldConfigCache) {
     this.controlChanges = new Subscription();
+    if (this.lastChange && this.changedModel !== root.model) {
+      // The new model replaces the change.
+      this.lastChange = undefined;
+    }
+    this.changedModel = root.model;
     this.followControl(root.form, root);
   }
 

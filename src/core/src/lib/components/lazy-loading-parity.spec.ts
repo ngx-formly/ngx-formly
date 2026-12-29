@@ -272,6 +272,17 @@ describe.each(['eager', 'lazy'])('loadComponent gives the same result with an %s
       expect(inputs(fixture)).toEqual(['NEW', '', 'z']);
     });
 
+    it('do not report a value that a new model replaced', async () => {
+      const { late, fixture, form, modelChange } = await renderNewFields();
+      form.get('top').setValue('new');
+      fixture.componentInstance.model.set({ top: 'MODEL', z: 'z' });
+      await flush();
+      modelChange.mockClear();
+      await late.resolve();
+
+      expect(modelChange).not.toHaveBeenCalled();
+    });
+
     it('use the parsers of the new fields', async () => {
       const { late, fixture, form } = await renderNewFields();
       const top: FormlyFieldConfig = {
@@ -879,6 +890,19 @@ describe.each(['eager', 'lazy'])('loadComponent gives the same result with an %s
 
         group.enable();
         expect(outer.valid).toBe(false);
+      });
+
+      it('follows the form to another form', async () => {
+        const { outer, group, fixture } = await renderNested();
+        (outer.get('nested') as FormGroup).removeControl('group');
+        expect(outer.valid).toBe(true);
+
+        const other: FormGroup = new FormGroup({ name: new FormControl('name') });
+        other.addControl('group', group);
+        typeInto(fixture.nativeElement.querySelector('input'), 'typed');
+        await flush();
+        expect(other.valid).toBe(false);
+        expect(outer.valid).toBe(true);
       });
 
       it('leaves nothing behind when it is destroyed', async () => {
