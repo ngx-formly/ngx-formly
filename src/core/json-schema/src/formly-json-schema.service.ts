@@ -18,6 +18,13 @@ export interface FormlyJsonschemaOptions {
   ignoreImplicitStringDefaults?: boolean;
 
   /**
+   * Preserve required-ness of child fields inside optional objects, multischemas, and arrays
+   * instead of marking them optional when the parent model is empty.
+   * Defaults to false.
+   */
+  strictRequired?: boolean;
+
+  /**
    * allows to intercept the mapping, taking the already mapped
    * formly field and the original JSONSchema source from which it
    * was mapped.
@@ -313,27 +320,31 @@ export class FormlyJsonschema {
 
           field.fieldGroup.push(f);
           if (isRequired || propDeps[property]) {
-            f.expressions = {
-              ...(f.expressions || {}),
-              'props.required': (f) => {
-                let parent = f.parent;
-                const model = f.fieldGroup && f.key != null ? parent.model : f.model;
-                while (parent.key == null && parent.parent) {
-                  parent = parent.parent;
-                }
+            if (options.strictRequired && isRequired) {
+              f.props.required ??= true;
+            } else {
+              f.expressions = {
+                ...(f.expressions || {}),
+                'props.required': (f) => {
+                  let parent = f.parent;
+                  const model = f.fieldGroup && f.key != null ? parent.model : f.model;
+                  while (parent.key == null && parent.parent) {
+                    parent = parent.parent;
+                  }
 
-                const required = parent && parent.props ? parent.props.required : false;
-                if (!model && !required) {
-                  return false;
-                }
+                  const required = parent && parent.props ? parent.props.required : false;
+                  if (!model && !required) {
+                    return false;
+                  }
 
-                if (Array.isArray(schema.required) && schema.required.indexOf(property) !== -1) {
-                  return true;
-                }
+                  if (Array.isArray(schema.required) && schema.required.indexOf(property) !== -1) {
+                    return true;
+                  }
 
-                return propDeps[property] && f.model && propDeps[property].some((k) => !isEmpty(f.model[k]));
-              },
-            };
+                  return propDeps[property] && f.model && propDeps[property].some((k) => !isEmpty(f.model[k]));
+                },
+              };
+            }
           }
 
           if (schemaDeps[property]) {
@@ -415,6 +426,9 @@ export class FormlyJsonschema {
                   isOptional: !isRequired,
                   resetOnHide: true,
                 });
+                if (options.strictRequired && isRequired) {
+                  conditionalField.props.required ??= true;
+                }
                 conditionalFieldGroup.fieldGroup.push(conditionalField);
               });
 
