@@ -1048,6 +1048,74 @@ describe('FieldExpressionExtension', () => {
         expect(field.fieldGroup[1].formControl.enabled).toBe(true);
       });
 
+      it('should cascade disabled state to children of a fieldGroup without key', () => {
+        let groupDisabled = true;
+        const field = buildField({
+          expressions: { 'props.disabled': () => groupDisabled },
+          fieldGroup: [{ key: 'city' }, { key: 'street' }],
+        });
+
+        field.options.checkExpressions(field.parent);
+        expect(field.props.disabled).toBe(true);
+        expect(field.fieldGroup[0].props.disabled).toBe(true);
+        expect(field.fieldGroup[0].formControl.disabled).toBe(true);
+        expect(field.fieldGroup[1].formControl.disabled).toBe(true);
+
+        groupDisabled = false;
+        field.options.checkExpressions(field.parent);
+        expect(field.props.disabled).toBe(false);
+        expect(field.fieldGroup[0].props.disabled).toBe(false);
+        expect(field.fieldGroup[0].formControl.enabled).toBe(true);
+        expect(field.fieldGroup[1].formControl.enabled).toBe(true);
+      });
+
+      it('should preserve a nested keyless legacy disabled expression when the parent is enabled', () => {
+        let groupDisabled = true;
+        const field = buildField({
+          expressions: { 'props.disabled': () => groupDisabled },
+          fieldGroup: [
+            {
+              expressionProperties: { 'templateOptions.disabled': () => true },
+              fieldGroup: [{ key: 'city' }],
+            },
+            { key: 'street' },
+          ],
+        });
+
+        field.options.checkExpressions(field.parent);
+        const [nested, sibling] = field.fieldGroup;
+        expect(nested.fieldGroup[0].formControl.disabled).toBe(true);
+        expect(sibling.formControl.disabled).toBe(true);
+
+        groupDisabled = false;
+        field.options.checkExpressions(field.parent);
+        expect(nested.fieldGroup[0].formControl.disabled).toBe(true);
+        expect(sibling.formControl.enabled).toBe(true);
+      });
+
+      it.each([
+        [undefined, false],
+        ['locked', true],
+      ])('should not repeatedly toggle keyless children for disabled expression %s', (value, disabled) => {
+        const field = buildField({
+          model: { locked: !disabled },
+          expressions: { 'props.disabled': 'model.locked' },
+          fieldGroup: [{ key: 'city' }],
+        });
+        const child = field.fieldGroup[0].formControl;
+        field.model.locked = value;
+        field.options.checkExpressions(field.parent);
+        expect(child.disabled).toBe(disabled);
+        expect(field.props.disabled).toBe(disabled);
+
+        const events = vi.fn();
+        const subscription = child.statusChanges.subscribe(events);
+        field.options.checkExpressions(field.parent);
+        field.options.checkExpressions(field.parent);
+        expect(events).not.toHaveBeenCalled();
+        subscription.unsubscribe();
+      });
+
       it('should stop disabled lookup when an intermediate group has cascadeDisabled set to false', () => {
         let outerDisabled = true;
         const field = buildField({

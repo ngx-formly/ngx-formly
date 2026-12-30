@@ -263,6 +263,28 @@ describe('FieldFormExtension', () => {
       expect(control.get('street').disabled).toBe(true);
     });
 
+    it('should disable sub-fields when a parent without key is disabled', () => {
+      const field = buildField({
+        props: { disabled: true },
+        fieldGroup: [{ key: 'city' }, { key: 'street' }, { fieldGroup: [{ key: 'zip' }] }],
+      });
+
+      expect(field.fieldGroup[0].formControl.disabled).toBe(true);
+      expect(field.fieldGroup[1].formControl.disabled).toBe(true);
+      expect(field.fieldGroup[2].fieldGroup[0].formControl.disabled).toBe(true);
+    });
+
+    it('should not disable sub-fields when a parent without key has cascadeDisabled set to false', () => {
+      const field = buildField({
+        cascadeDisabled: false,
+        props: { disabled: true },
+        fieldGroup: [{ key: 'city' }, { key: 'street' }],
+      });
+
+      expect(field.fieldGroup[0].formControl.disabled).toBe(false);
+      expect(field.fieldGroup[1].formControl.disabled).toBe(false);
+    });
+
     it('should not disable sub-fields when parent has cascadeDisabled set to false', () => {
       const field = buildField({
         key: 'address',

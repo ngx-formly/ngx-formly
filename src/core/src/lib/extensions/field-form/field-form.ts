@@ -82,7 +82,7 @@ export class FieldFormExtension implements FormlyExtension {
   }
 
   private setValidators(field: FormlyFieldConfigCache, disabled = false) {
-    if (disabled === false && field.cascadeDisabled !== false && hasKey(field) && field.props?.disabled) {
+    if (disabled === false && field.cascadeDisabled !== false && field.props?.disabled) {
       disabled = true;
     }
 

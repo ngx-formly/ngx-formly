@@ -305,7 +305,11 @@ export class FieldExpressionExtension implements FormlyExtension {
   private changeDisabledState(field: FormlyFieldConfigCache, value: boolean) {
     if (field.fieldGroup && field.cascadeDisabled !== false) {
       field.fieldGroup
-        .filter((f: FormlyFieldConfigCache) => !f._expressions.hasOwnProperty('props.disabled'))
+        .filter(
+          (f: FormlyFieldConfigCache) =>
+            !f._expressions.hasOwnProperty('props.disabled') &&
+            !f._expressions.hasOwnProperty('templateOptions.disabled'),
+        )
         .forEach((f) => this.changeDisabledState(f, value));
     }
 
@@ -364,6 +368,10 @@ export class FieldExpressionExtension implements FormlyExtension {
   }
 
   private evalExpr(field: FormlyFieldConfigCache, prop: string, value: any) {
+    if (['templateOptions.disabled', 'props.disabled'].includes(prop)) {
+      value = !!value;
+    }
+
     if (prop.indexOf('model.') === 0) {
       const key = prop.replace(/^model\./, ''),
         parent = field.fieldGroup ? field : field.parent;
@@ -391,9 +399,10 @@ export class FieldExpressionExtension implements FormlyExtension {
         throw error;
       }
 
-      if (['templateOptions.disabled', 'props.disabled'].includes(prop) && hasKey(field)) {
+      if (['templateOptions.disabled', 'props.disabled'].includes(prop) && (hasKey(field) || field.fieldGroup)) {
         // Angular enables descendants without updating a group's disabled property.
-        if (value && field.cascadeDisabled !== false && field.formControl?.enabled) {
+        // A group without a key shares its parent form, so only its children are toggled.
+        if (value && hasKey(field) && field.cascadeDisabled !== false && field.formControl?.enabled) {
           field.formControl.disable();
         }
         this.changeDisabledState(field, value);
