@@ -777,6 +777,139 @@ describe('Service: FormlyJsonschema', () => {
           expect(childField.props.required).toBe(true);
         });
 
+        describe('strictRequired option', () => {
+          it('should preserve required-ness for children of optional objects', () => {
+            const { field, fixture } = renderComponent({
+              schema: {
+                type: 'object',
+                properties: {
+                  address: {
+                    type: 'object',
+                    required: ['location'],
+                    properties: {
+                      location: {
+                        type: 'object',
+                        required: ['city'],
+                        properties: {
+                          city: { type: 'string' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              options: { strictRequired: true },
+            });
+
+            const locationField = field.fieldGroup[0].fieldGroup[0];
+            const cityField = locationField.fieldGroup[0];
+
+            expect(locationField.props.required).toBe(true);
+            expect(cityField.props.required).toBe(true);
+            expect(cityField.formControl.hasError('required')).toBe(true);
+            expect(field.form.valid).toBe(false);
+
+            cityField.formControl.setValue('Paris');
+            fixture.detectChanges();
+            expect(field.form.valid).toBe(true);
+          });
+
+          it.each(['oneOf', 'anyOf'])(
+            'should preserve required-ness for children of optional %s multischemas',
+            (container) => {
+              const { field } = renderComponent({
+                schema: {
+                  type: 'object',
+                  properties: {
+                    choice: {
+                      type: 'object',
+                      [container]: [
+                        {
+                          title: 'Option 1',
+                          required: ['count'],
+                          properties: {
+                            count: { type: 'number' },
+                          },
+                        },
+                        {
+                          title: 'Option 2',
+                          required: ['label'],
+                          properties: {
+                            label: { type: 'string' },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+                options: { strictRequired: true },
+              });
+
+              const countControl = field.form.get('choice.count');
+              expect(countControl.hasError('required')).toBe(true);
+              expect(field.form.valid).toBe(false);
+            },
+          );
+
+          it('should preserve required-ness for children of optional arrays', () => {
+            const { field, fixture } = renderComponent({
+              schema: {
+                type: 'object',
+                properties: {
+                  items: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['name'],
+                      properties: {
+                        name: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+              },
+              options: { strictRequired: true },
+            });
+
+            expect(field.form.valid).toBe(true);
+
+            field.options.resetModel({ items: [undefined] });
+            fixture.detectChanges();
+
+            const itemNameField = field.fieldGroup[0].fieldGroup[0].fieldGroup[0];
+            expect(itemNameField.props.required).toBe(true);
+            expect(itemNameField.formControl.hasError('required')).toBe(true);
+            expect(field.form.valid).toBe(false);
+          });
+
+          it('should preserve required-ness for conditional if/then fields', () => {
+            const { field } = renderComponent({
+              model: { type: 'A' },
+              schema: {
+                type: 'object',
+                properties: {
+                  type: { type: 'string' },
+                },
+                if: {
+                  properties: { type: { const: 'A' } },
+                },
+                then: {
+                  required: ['detail'],
+                  properties: {
+                    detail: { type: 'string' },
+                  },
+                },
+              },
+              options: { strictRequired: true },
+            });
+
+            const detailField = field.fieldGroup[1].fieldGroup[0];
+            expect(detailField.props.required).toBe(true);
+            expect(detailField.formControl.hasError('required')).toBe(true);
+            expect(field.form.valid).toBe(false);
+          });
+        });
+
         it('required with oneOf/anyOf', () => {
           const { field } = renderComponent({
             schema: {
