@@ -305,7 +305,11 @@ export class FieldExpressionExtension implements FormlyExtension {
   private changeDisabledState(field: FormlyFieldConfigCache, value: boolean) {
     if (field.fieldGroup && field.cascadeDisabled !== false) {
       field.fieldGroup
-        .filter((f: FormlyFieldConfigCache) => !f._expressions.hasOwnProperty('props.disabled'))
+        .filter(
+          (f: FormlyFieldConfigCache) =>
+            !f._expressions.hasOwnProperty('props.disabled') &&
+            !f._expressions.hasOwnProperty('templateOptions.disabled'),
+        )
         .forEach((f) => this.changeDisabledState(f, value));
     }
 
@@ -364,6 +368,10 @@ export class FieldExpressionExtension implements FormlyExtension {
   }
 
   private evalExpr(field: FormlyFieldConfigCache, prop: string, value: any) {
+    if (['templateOptions.disabled', 'props.disabled'].includes(prop)) {
+      value = !!value;
+    }
+
     if (prop.indexOf('model.') === 0) {
       const key = prop.replace(/^model\./, ''),
         parent = field.fieldGroup ? field : field.parent;
